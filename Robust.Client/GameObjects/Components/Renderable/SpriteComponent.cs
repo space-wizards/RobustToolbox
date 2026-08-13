@@ -477,7 +477,9 @@ namespace Robust.Client.GameObjects
         internal bool _snapCardinals = false;
 
         /// <summary>
-        /// If the sprite only has 1 direction should it snap at cardinals if rotated.
+        /// Snap drawing rotation to cardinals (sharp 90° jumps) instead of rotating continuously with the eye.
+        /// RSI direction still follows the snapped angle (works with 1-/4-/8-dir states).
+        /// Prefer this over <see cref="NoRotation"/> when upright orientation should jump, not slide.
         /// </summary>
         [ViewVariables(VVAccess.ReadWrite)]
         public bool SnapCardinals

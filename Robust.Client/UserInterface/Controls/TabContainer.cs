@@ -195,7 +195,10 @@ namespace Robust.Client.UserInterface.Controls
             _tabBoxes.Clear();
 
             if (!_tabsVisible)
+            {
+                _enclosingTabHeight = 0;
                 return;
+            }
 
             for (var i = 0; i < ChildCount; i++)
             {
@@ -272,7 +275,8 @@ namespace Robust.Client.UserInterface.Controls
             var panel = _getPanel();
             var panelSize = (panel?.MinimumSize ?? Vector2.Zero);
 
-            var contentsSize = availableSize - headerSize - panelSize;
+            // Parent may give less height than the tab header needs (e.g. ScrollContainer).
+            var contentsSize = Vector2.Max(Vector2.Zero, availableSize - headerSize - panelSize);
 
             var total = Vector2.Zero;
             foreach (var child in Children)
@@ -295,9 +299,14 @@ namespace Robust.Client.UserInterface.Controls
                 return finalSize;
             }
 
-            var headerSize = (int)_enclosingTabHeight;
+            var pixelW = Math.Max(0, (int) (finalSize.X * UIScale));
+            var pixelH = Math.Max(0, (int) (finalSize.Y * UIScale));
+            // Header can exceed allocated height when tabs wrap or the parent clamps us.
+            var headerPx = TabsVisible
+                ? Math.Clamp((int) MathF.Ceiling(_enclosingTabHeight), 0, pixelH)
+                : 0;
+            var contentBox = new UIBox2i(0, headerPx, pixelW, pixelH);
             var panel = _getPanel();
-            var contentBox = new UIBox2i(0, headerSize, (int) (finalSize.X * UIScale), (int) (finalSize.Y * UIScale));
             if (panel != null)
             {
                 contentBox = (UIBox2i) panel.GetContentBox(contentBox, UIScale);

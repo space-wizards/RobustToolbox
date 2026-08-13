@@ -115,6 +115,7 @@ namespace Robust.Client.Graphics.Clyde
         private readonly List<Vector2> _occluderRenderVertices = new();
         private readonly List<Vector4> _occluderRenderEdges = new();
         private readonly List<bool> _occluderRenderSharedEdges = new();
+        private readonly HashSet<OccluderEdgeKey> _occluderSeenBoundaryEdges = new();
 
         private float _maxLightRadius;
 
@@ -373,8 +374,7 @@ namespace Robust.Client.Graphics.Clyde
                 (count, expandedBounds) = GetLightsToRender(mapId, worldBounds, worldAABB);
             }
 
-            UpdateOcclusionGeometry(mapId, expandedBounds, eye.Position.Position);
-
+            UpdateOcclusionGeometry(mapId, expandedBounds, eye.Position.Position, OcclusionPass.Fov, eye);
             DrawFov(viewport, eye);
 
             if (!_lightManager.DrawLighting)
@@ -384,6 +384,8 @@ namespace Robust.Client.Graphics.Clyde
                 CheckGlError();
                 return;
             }
+
+            UpdateOcclusionGeometry(mapId, expandedBounds, eye.Position.Position, OcclusionPass.Lighting, eye);
 
             using (DebugGroup("Draw shadow depth"))
             using (_prof.Group("Draw shadow depth"))
@@ -1575,7 +1577,18 @@ namespace Robust.Client.Graphics.Clyde
             return new Vector4(a.X, a.Y, b.X, b.Y);
         }
 
-        private void UpdateOcclusionGeometry(MapId map, Box2 expandedBounds, Vector2 eyePosition)
+        private enum OcclusionPass : byte
+        {
+            Fov,
+            Lighting,
+        }
+
+        private void UpdateOcclusionGeometry(
+            MapId map,
+            Box2 expandedBounds,
+            Vector2 eyePosition,
+            OcclusionPass pass,
+            IEye eye)
         {
             using var _ = _prof.Group("UpdateOcclusionGeometry");
             using var _p = DebugGroup(nameof(UpdateOcclusionGeometry));
@@ -1598,7 +1611,10 @@ namespace Robust.Client.Graphics.Clyde
             _occluderRenderEdges.Clear();
             _occluderRenderSharedEdges.Clear();
 
-            BuildFrameOccluderGeometry(map, expandedBounds, xforms);
+            BuildFrameOccluderGeometry(map, expandedBounds, xforms, pass, eye);
+            // Tall visuals / openings: mark any exactly coincident edges as shared so neighbour
+            // tiles merge like a normal occluder wall run (mask bits alone miss rotated frames).
+            MarkGeometricallySharedOccluderEdges();
 
             BuildSharedVertexEdges(
                 boundarySegments,
@@ -1618,16 +1634,23 @@ namespace Robust.Client.Graphics.Clyde
         private void BuildFrameOccluderGeometry(
             MapId map,
             Box2 expandedBounds,
-            EntityQuery<TransformComponent> xforms)
+            EntityQuery<TransformComponent> xforms,
+            OcclusionPass pass,
+            IEye eye)
         {
-            // This builds source-independent frame geometry:
-            // - exact occluder edges, later classified into source-specific depth geometry using master's rule;
-            // - flat 2D mask geometry used to apply wall bleed.
+            // AlignVisualToEye / tall visual — client Clyde only.
+            // FOV: gameplay Polygon 32×32 + full OccludingEdges (full neighbour merge).
+            // Lighting: footprint (full merge) + extra-height strip toward this eye's screen-up
+            // cardinal in entity-local space (matches 4-dir wall sprites; no single tall AABB overlap).
+            // Vision: Polygon / BlockVision.
+            var eyeRotation = eye.Rotation;
+
             var maxDepthFaces = _maxOccluders * PhysicsConstants.MaxPolygonVertices;
             var maxMaskVertices = _maxOccluders * PhysicsConstants.MaxPolygonVertices;
             var maxMaskIndices = _maxOccluders * (PhysicsConstants.MaxPolygonVertices - 2) * 3;
             var arrayMaskBuffer = ArrayPool<Vector2>.Shared.Rent(maxMaskVertices);
             var indexMaskBuffer = ArrayPool<ushort>.Shared.Rent(maxMaskIndices);
+            var renderLocalBuffer = ArrayPool<Vector2>.Shared.Rent(PhysicsConstants.MaxPolygonVertices);
 
             var ami = 0;
             var imi = 0;
@@ -1683,6 +1706,67 @@ namespace Robust.Client.Graphics.Clyde
                 return true;
             }
 
+            bool TryEmitOccluder(
+                ReadOnlySpan<Vector2> renderPoly,
+                Matrix3x2 worldTransform,
+                Box2 localQueryBounds,
+                byte sharedMask,
+                bool queryBoundsAreWorld = false)
+            {
+                AddOccluderBoundaryEdges(
+                    renderPoly,
+                    worldTransform,
+                    sharedMask,
+                    _occluderSharedBoundaryEdges,
+                    _occluderBoundarySegments);
+
+                if (geometryFull)
+                    return false;
+
+                var worldBounds = queryBoundsAreWorld
+                    ? localQueryBounds
+                    : worldTransform.TransformBox(localQueryBounds);
+
+                if (!worldBounds.Intersects(expandedBounds))
+                    return true;
+
+                var renderCount = renderPoly.Length;
+                if (_occluderRenderEntries.Count >= _maxOccluders
+                    || _occluderRenderVertices.Count + renderCount > maxMaskVertices
+                    || imi + (renderCount - 2) * 3 > indexMaskBuffer.Length)
+                {
+                    geometryFull = true;
+                    return false;
+                }
+
+                var vertexOffset = _occluderRenderVertices.Count;
+                var clockwise = SignedArea(renderPoly) < 0f;
+                for (var i = 0; i < renderCount; i++)
+                {
+                    var sourceIndex = clockwise ? i : renderCount - 1 - i;
+                    var worldVertex = queryBoundsAreWorld
+                        ? renderPoly[sourceIndex]
+                        : Vector2.Transform(renderPoly[sourceIndex], worldTransform);
+                    _occluderRenderVertices.Add(worldVertex);
+                }
+
+                if (!TryWriteMaskPolygon(vertexOffset, renderCount))
+                {
+                    geometryFull = true;
+                    return false;
+                }
+
+                occluderCount += 1;
+
+                if (!TryCacheDepthEdges(vertexOffset, renderCount, sharedMask))
+                {
+                    geometryFull = true;
+                    return false;
+                }
+
+                return true;
+            }
+
             try
             {
                 // Include one tile around the rendered area so shared corners on the edge of the viewport have
@@ -1698,57 +1782,78 @@ namespace Robust.Client.Graphics.Clyde
                         if (!occluder.Enabled)
                             return true;
 
-                        var polygon = occluder.Polygon;
-                        if (polygon.Length < 3)
+                        if (pass == OcclusionPass.Fov && !occluder.DrawFov)
+                            return true;
+                        if (pass == OcclusionPass.Lighting && !occluder.BlockLight)
                             return true;
 
                         var worldTransform = _transformSystem.GetWorldMatrix(transform, xforms);
+                        var hasVisual = OccluderSystem.HasVisualSize(occluder);
 
-                        // Build source-dependent corner topology from the cached client-side shared edge mask.
-                        AddOccluderBoundaryEdges(
-                            polygon,
-                            worldTransform,
+                        // Hard FOV: always gameplay polygon so neighbour walls merge on every side.
+                        if (pass == OcclusionPass.Fov)
+                        {
+                            var poly = occluder.Polygon;
+                            if (poly.Length < 3 || renderLocalBuffer.Length < poly.Length)
+                                return true;
+
+                            poly.CopyTo(renderLocalBuffer);
+                            TryEmitOccluder(
+                                renderLocalBuffer.AsSpan(0, poly.Length),
+                                worldTransform,
+                                occluder.LocalBounds,
+                                occluder.OccludingEdges);
+                            return true;
+                        }
+
+                        // Lighting without tall visual: same gameplay polygon as FOV.
+                        if (!hasVisual)
+                        {
+                            var poly = occluder.Polygon;
+                            if (poly.Length < 3 || renderLocalBuffer.Length < poly.Length)
+                                return true;
+
+                            poly.CopyTo(renderLocalBuffer);
+                            TryEmitOccluder(
+                                renderLocalBuffer.AsSpan(0, poly.Length),
+                                worldTransform,
+                                occluder.LocalBounds,
+                                occluder.OccludingEdges);
+                            return true;
+                        }
+
+                        // Tall lighting: footprint (full merge) + extra-height strip.
+                        var foot = occluder.Polygon;
+                        if (foot.Length >= 3 && renderLocalBuffer.Length >= foot.Length)
+                        {
+                            foot.CopyTo(renderLocalBuffer);
+                            TryEmitOccluder(
+                                renderLocalBuffer.AsSpan(0, foot.Length),
+                                worldTransform,
+                                occluder.LocalBounds,
+                                occluder.OccludingEdges);
+                        }
+
+                        // Extra height toward snapCardinals sprite texture-up (or North if not eye-aligned).
+                        var tallAxis = Direction.North;
+                        if (occluder.AlignVisualToEye)
+                        {
+                            var worldRot = _transformSystem.GetWorldRotation(transform, xforms);
+                            tallAxis = OccluderSystem.GetLocalScreenUpCardinal(worldRot, eyeRotation);
+                        }
+
+                        if (!OccluderSystem.TryCopyExtraHeightStrip(
+                                occluder, renderLocalBuffer, tallAxis, out var stripCount))
+                            return true;
+
+                        var stripShared = OccluderSystem.GetTallVisualSharedEdgeMask(
                             occluder.OccludingEdges,
-                            _occluderSharedBoundaryEdges,
-                            _occluderBoundarySegments);
-
-                        if (geometryFull
-                            || !worldTransform.TransformBox(occluder.LocalBounds).Intersects(expandedBounds))
-                        {
-                            return true;
-                        }
-
-                        if (_occluderRenderEntries.Count >= _maxOccluders
-                            || _occluderRenderVertices.Count + polygon.Length > maxMaskVertices
-                            || imi + (polygon.Length - 2) * 3 > indexMaskBuffer.Length)
-                        {
-                            geometryFull = true;
-                            return true;
-                        }
-
-                        var vertexOffset = _occluderRenderVertices.Count;
-                        var clockwise = SignedArea(polygon) < 0f;
-                        for (var i = 0; i < polygon.Length; i++)
-                        {
-                            var sourceIndex = clockwise ? i : polygon.Length - 1 - i;
-                            var worldVertex = Vector2.Transform(polygon[sourceIndex], worldTransform);
-                            _occluderRenderVertices.Add(worldVertex);
-                        }
-
-                        if (!TryWriteMaskPolygon(vertexOffset, polygon.Length))
-                        {
-                            geometryFull = true;
-                            return true;
-                        }
-
-                        occluderCount += 1;
-
-                        if (!TryCacheDepthEdges(vertexOffset, polygon.Length, occluder.OccludingEdges))
-                        {
-                            geometryFull = true;
-                            return true;
-                        }
-
+                            tallAxis);
+                        TryEmitOccluder(
+                            renderLocalBuffer.AsSpan(0, stripCount),
+                            worldTransform,
+                            OccluderSystem.GetTreeLocalBounds(occluder),
+                            stripShared);
                         return true;
                     }, treeBounds);
                 }
@@ -1765,9 +1870,36 @@ namespace Robust.Client.Graphics.Clyde
             {
                 ArrayPool<Vector2>.Shared.Return(arrayMaskBuffer);
                 ArrayPool<ushort>.Shared.Return(indexMaskBuffer);
+                ArrayPool<Vector2>.Shared.Return(renderLocalBuffer);
             }
 
             _debugStats.Occluders += occluderCount;
+        }
+
+        /// <summary>
+        /// Any boundary edge that appears on more than one occluder is shared (neighbour merge),
+        /// matching normal wall runs even when tall visuals are rebuilt in world/camera space.
+        /// </summary>
+        private void MarkGeometricallySharedOccluderEdges()
+        {
+            var seen = _occluderSeenBoundaryEdges;
+            seen.Clear();
+            var shared = _occluderSharedBoundaryEdges;
+
+            foreach (var edge in _occluderBoundarySegments)
+            {
+                var key = OccluderEdgeKey.From(edge);
+                if (!seen.Add(key))
+                    shared.Add(key);
+            }
+
+            var renderEdges = CollectionsMarshal.AsSpan(_occluderRenderEdges);
+            var renderShared = CollectionsMarshal.AsSpan(_occluderRenderSharedEdges);
+            for (var i = 0; i < renderEdges.Length; i++)
+            {
+                if (shared.Contains(OccluderEdgeKey.From(renderEdges[i])))
+                    renderShared[i] = true;
+            }
         }
 
         private void UploadSourceOcclusionDepthGeometry(Vector2 sourcePosition)

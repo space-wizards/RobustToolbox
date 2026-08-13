@@ -79,10 +79,8 @@ public sealed partial class SpriteSystem
 
         if (snapToCardinals)
         {
-            // Snapping to cardinals only makes sense for 1-directional layers/sprites
-            DebugTools.Assert(layer._actualState == null || layer._actualState.RsiDirections == RsiDirectionType.Dir1);
-
-            // We won't know the actual direction it snaps to, so we ahve to assume the box is given by the longest side.
+            // Axis-aligned on screen in 90° steps. Box must cover any cardinal after the snap
+            // (same footprint as Dir4). Works for 1-/4-/8-dir RSI states.
             size = new Vector2(longestSide, longestSide);
             return Box2.CenteredAround(layer.Offset, size * Vector2.Abs(layer._scale));
         }

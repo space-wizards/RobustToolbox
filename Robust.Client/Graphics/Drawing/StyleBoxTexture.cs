@@ -240,34 +240,43 @@ namespace Robust.Client.Graphics
             var innerRight = MathF.Max(scaledMargin.Left, box.Width - scaledMargin.Right);
             var innerBottom = MathF.Max(scaledMargin.Top, box.Height - scaledMargin.Bottom);
 
+            // Clamp patch insets to the texture so UV UIBox2s stay valid after Box2 validation (#6668).
+            // e.g. lineedit.png is 7×7 with patch 3 — still fine; larger patches or tiny textures must not assert.
+            var texW = Texture.Width;
+            var texH = Texture.Height;
+            var pL = MathF.Min(PatchMarginLeft, texW);
+            var pR = MathF.Min(PatchMarginRight, MathF.Max(0f, texW - pL));
+            var pT = MathF.Min(PatchMarginTop, texH);
+            var pB = MathF.Min(PatchMarginBottom, MathF.Max(0f, texH - pT));
+
             if (PatchMarginLeft > 0)
             {
                 if (PatchMarginTop > 0)
                 {
                     // Draw top left
-                    var topLeftBox = new UIBox2(0, 0, scaledMargin.Left, scaledMargin.Top)
+                    var topLeftBox = MakeBox(0, 0, scaledMargin.Left, scaledMargin.Top)
                         .Translated(box.TopLeft);
                     handle.DrawTextureRectRegion(Texture, topLeftBox,
-                        new UIBox2(0, 0, PatchMarginLeft, PatchMarginTop), Modulate);
+                        MakeBox(0, 0, pL, pT), Modulate);
                 }
 
                 {
                     // Draw left
                     var leftBox =
-                        new UIBox2(0, scaledMargin.Top, scaledMargin.Left, innerBottom)
+                        MakeBox(0, scaledMargin.Top, scaledMargin.Left, innerBottom)
                             .Translated(box.TopLeft);
                     DrawStretchingArea(handle, leftBox,
-                        new UIBox2(0, PatchMarginTop, PatchMarginLeft, Texture.Height - PatchMarginBottom), uiScale);
+                        MakeBox(0, pT, pL, texH - pB), uiScale);
                 }
 
                 if (PatchMarginBottom > 0)
                 {
                     // Draw bottom left
                     var bottomLeftBox =
-                        new UIBox2(0, box.Height - scaledMargin.Bottom, scaledMargin.Left, box.Height)
+                        MakeBox(0, box.Height - scaledMargin.Bottom, scaledMargin.Left, box.Height)
                             .Translated(box.TopLeft);
                     handle.DrawTextureRectRegion(Texture, bottomLeftBox,
-                        new UIBox2(0, Texture.Height - PatchMarginBottom, PatchMarginLeft, Texture.Height), Modulate);
+                        MakeBox(0, texH - pB, pL, texH), Modulate);
                 }
             }
 
@@ -276,34 +285,31 @@ namespace Robust.Client.Graphics
                 if (PatchMarginTop > 0)
                 {
                     // Draw top right
-                    var topRightBox = new UIBox2(box.Width - scaledMargin.Right, 0, box.Width, scaledMargin.Top)
+                    var topRightBox = MakeBox(box.Width - scaledMargin.Right, 0, box.Width, scaledMargin.Top)
                         .Translated(box.TopLeft);
                     handle.DrawTextureRectRegion(Texture, topRightBox,
-                        new UIBox2(Texture.Width - PatchMarginRight, 0, Texture.Width, PatchMarginTop), Modulate);
+                        MakeBox(texW - pR, 0, texW, pT), Modulate);
                 }
 
                 {
                     // Draw right
                     var rightBox =
-                        new UIBox2(box.Width - scaledMargin.Right, scaledMargin.Top, box.Width,
+                        MakeBox(box.Width - scaledMargin.Right, scaledMargin.Top, box.Width,
                                 innerBottom)
                             .Translated(box.TopLeft);
 
                     DrawStretchingArea(handle, rightBox,
-                        new UIBox2(Texture.Width - PatchMarginRight, PatchMarginTop,
-                            Texture.Width,
-                            Texture.Height - PatchMarginBottom), uiScale);
+                        MakeBox(texW - pR, pT, texW, texH - pB), uiScale);
                 }
 
                 if (PatchMarginBottom > 0)
                 {
                     // Draw bottom right
                     var bottomRightBox =
-                        new UIBox2(box.Width - scaledMargin.Right, box.Height - scaledMargin.Bottom, box.Width, box.Height)
+                        MakeBox(box.Width - scaledMargin.Right, box.Height - scaledMargin.Bottom, box.Width, box.Height)
                             .Translated(box.TopLeft);
                     handle.DrawTextureRectRegion(Texture, bottomRightBox,
-                        new UIBox2(Texture.Width - PatchMarginRight, Texture.Height - PatchMarginBottom, Texture.Width,
-                            Texture.Height), Modulate);
+                        MakeBox(texW - pR, texH - pB, texW, texH), Modulate);
                 }
             }
 
@@ -311,38 +317,46 @@ namespace Robust.Client.Graphics
             {
                 // Draw top
                 var topBox =
-                    new UIBox2(scaledMargin.Left, 0, innerRight, scaledMargin.Top)
+                    MakeBox(scaledMargin.Left, 0, innerRight, scaledMargin.Top)
                         .Translated(box.TopLeft);
                 DrawStretchingArea(handle, topBox,
-                    new UIBox2(PatchMarginLeft, 0, Texture.Width - PatchMarginRight, PatchMarginTop), uiScale);
+                    MakeBox(pL, 0, texW - pR, pT), uiScale);
             }
 
             if (PatchMarginBottom > 0)
             {
                 // Draw bottom
                 var bottomBox =
-                    new UIBox2(scaledMargin.Left, box.Height - scaledMargin.Bottom, innerRight,
+                    MakeBox(scaledMargin.Left, box.Height - scaledMargin.Bottom, innerRight,
                             box.Height)
                         .Translated(box.TopLeft);
 
                 DrawStretchingArea(handle, bottomBox,
-                    new UIBox2(PatchMarginLeft, Texture.Height - PatchMarginBottom,
-                        Texture.Width - PatchMarginRight,
-                        Texture.Height), uiScale);
+                    MakeBox(pL, texH - pB, texW - pR, texH), uiScale);
             }
 
             // Draw center
             {
-                var centerBox = new UIBox2(scaledMargin.Left, scaledMargin.Top, innerRight,
+                var centerBox = MakeBox(scaledMargin.Left, scaledMargin.Top, innerRight,
                     innerBottom).Translated(box.TopLeft);
 
-                DrawStretchingArea(handle, centerBox, new UIBox2(PatchMarginLeft, PatchMarginTop, Texture.Width - PatchMarginRight,
-                    Texture.Height - PatchMarginBottom), uiScale);
+                DrawStretchingArea(handle, centerBox, MakeBox(pL, pT, texW - pR, texH - pB), uiScale);
             }
+        }
+
+        /// <summary>
+        /// Builds a <see cref="UIBox2"/> without asserting when margins collapse the region to empty/inverted.
+        /// </summary>
+        private static UIBox2 MakeBox(float left, float top, float right, float bottom)
+        {
+            return new UIBox2(left, top, MathF.Max(left, right), MathF.Max(top, bottom));
         }
 
         private void DrawStretchingArea(DrawingHandleScreen handle, UIBox2 area, UIBox2 texCoords, float uiScale)
         {
+            if (area.Width <= 0f || area.Height <= 0f || texCoords.Width <= 0f || texCoords.Height <= 0f)
+                return;
+
             if (Mode == StretchMode.Stretch)
             {
                 handle.DrawTextureRectRegion(Texture!, area, texCoords, Modulate);
@@ -356,6 +370,9 @@ namespace Robust.Client.Graphics
 
             var sectionWidth = texCoords.Width * TextureScale.X * uiScale;
             var sectionHeight = texCoords.Height * TextureScale.Y * uiScale;
+            if (sectionWidth <= 0f || sectionHeight <= 0f)
+                return;
+
             var invScale = Vector2.One / TextureScale;
 
             for (var x = area.Left; area.Right - x > 0; x += sectionWidth)

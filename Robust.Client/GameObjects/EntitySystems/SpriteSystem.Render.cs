@@ -66,10 +66,14 @@ public sealed partial class SpriteSystem
         angle = angle.Reduced().FlipPositive();  // Reduce the angles to fix math shenanigans
 
         var cardinal = Angle.Zero;
+        var dirAngle = angle;
 
-        // If we have a 1-directional sprite then snap it to try and always face it south if applicable.
+        // Snap entity orientation (and RSI face) to cardinals — sharp 90° jumps, unlike smooth noRot.
         if (sprite.Comp is {NoRotation: false, SnapCardinals: true})
+        {
             cardinal = angle.RoundToCardinalAngle();
+            dirAngle = cardinal.Reduced().FlipPositive();
+        }
 
         // worldRotation + eyeRotation should be the angle of the entity on-screen. If no-rot is enabled this is just set to zero.
         // However, at some point later the eye-matrix is applied separately, so we subtract -eye rotation for now:
@@ -81,7 +85,7 @@ public sealed partial class SpriteSystem
         {
             foreach (var layer in sprite.Comp.Layers)
             {
-                RenderLayer(layer, drawingHandle, ref spriteMatrix, angle, overrideDirection);
+                RenderLayer(layer, drawingHandle, ref spriteMatrix, dirAngle, overrideDirection);
             }
             return;
         }
@@ -103,7 +107,7 @@ public sealed partial class SpriteSystem
             switch (layer.RenderingStrategy)
             {
                 case LayerRenderingStrategy.UseSpriteStrategy:
-                    RenderLayer(layer, drawingHandle, ref spriteMatrix, angle, overrideDirection);
+                    RenderLayer(layer, drawingHandle, ref spriteMatrix, dirAngle, overrideDirection);
                     break;
                 case LayerRenderingStrategy.Default:
                     RenderLayer(layer, drawingHandle, ref transformDefault, angle, overrideDirection);
@@ -132,8 +136,11 @@ public sealed partial class SpriteSystem
         var state = layer._actualState;
         var dir = state == null ? RsiDirection.South : Layer.GetDirection(state.RsiDirections, angle);
 
-        // Set the drawing transform for this layer
-        layer.GetLayerDrawMatrix(dir, out var layerMatrix, layer.Owner.Comp.NoRotation);
+        // Set the drawing transform for this layer.
+        // SnapCardinals keeps sprites upright in 90° steps like noRot — skip the 8-dir RSI
+        // orientation matrix or 4-dir frames get double-rotated against the entity snap.
+        var skipDirMatrix = layer.Owner.Comp.NoRotation || layer.Owner.Comp.SnapCardinals;
+        layer.GetLayerDrawMatrix(dir, out var layerMatrix, skipDirMatrix);
 
         // The direction used to draw the sprite can differ from the one that the angle would naively suggest,
         // due to direction overrides or offsets.

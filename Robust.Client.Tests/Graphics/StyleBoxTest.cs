@@ -81,6 +81,25 @@ namespace Robust.Client.Tests.Graphics
             Assert.That(handle.Rects, Is.Not.Empty);
         }
 
+        [Test]
+        public void TestTextureDrawClampsWhenPatchMarginsExceedTexture()
+        {
+            // lineedit.png is 7×7; patch margins that meet/exceed that used to assert in UIBox2.
+            var texture = new TestTexture(new Vector2i(7, 7));
+            var handle = new TestDrawingHandle(texture);
+            var styleBox = new StyleBoxTexture
+            {
+                Texture = texture,
+                PatchMarginLeft = 4,
+                PatchMarginTop = 4,
+                PatchMarginRight = 4,
+                PatchMarginBottom = 4,
+            };
+
+            Assert.DoesNotThrow(() => styleBox.Draw(handle, new UIBox2(0, 0, 40, 20), 1));
+            Assert.That(handle.Rects, Is.Not.Empty);
+        }
+
         private sealed class TestTexture(Vector2i size) : Texture(size)
         {
             public override Color GetPixel(int x, int y) => default;

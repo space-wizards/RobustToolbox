@@ -17,6 +17,25 @@ public sealed partial class EntityRelationsSystem : EntitySystem
 
     [Dependency] private EntityQuery<EntityRelationsComponent> _relationsQuery;
 
+    public override void Initialize()
+    {
+        EntityManager.ComponentAdded += args =>
+        {
+            if (args.BaseArgs.Component is not IRelationsComponent comp)
+                return;
+
+            comp.StartupRelations(args.BaseArgs.Owner, this, EntityManager);
+        };
+
+        EntityManager.ComponentRemoved += args =>
+        {
+            if (args.BaseArgs.Component is not IRelationsComponent comp)
+                return;
+
+            comp.ShutdownRelations(args.BaseArgs.Owner, this, EntityManager, args.Terminating);
+        };
+    }
+
     /// <summary>
     /// An array cache needed to iterate through <see cref="ICollection{T}"/>s without allocating.
     /// </summary>

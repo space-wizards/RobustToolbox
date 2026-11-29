@@ -58,8 +58,7 @@ public sealed class EntityRelationsGenerator : IIncrementalGenerator
                  nullable = false,
                  dictionaryKey = false,
                  dictionaryValue = false,
-                 list = false,
-                 set = false;
+                 collection = false;
 
             ITypeSymbol? dictSymbol = null;
 
@@ -78,10 +77,8 @@ public sealed class EntityRelationsGenerator : IIncrementalGenerator
                         dictionaryValue = true;
                         break;
                     case { Name: "List", TypeArguments: [{ Name: "EntityRelation" }]}:
-                        list = true;
-                        break;
                     case { Name: "HashSet", TypeArguments: [{ Name: "EntityRelation" }]}:
-                        set = true;
+                        collection = true;
                         break;
                     default:
                         invalid = true;
@@ -89,21 +86,11 @@ public sealed class EntityRelationsGenerator : IIncrementalGenerator
                 }
             }
 
-            byte collectionOption = 0;
-            foreach (var attributeData in member.GetAttributes())
-            {
-                if (attributeData.AttributeClass?.ToString() != AutoRelationFieldAttributeName)
-                    continue;
-
-                if (attributeData.ConstructorArguments[0].Value is byte collectionOptionByte)
-                    collectionOption = collectionOptionByte;
-            }
-
             // If any relation field has [AutoNetworkedField], automatically mark it to dirty on reference reset.
             if (AttributeHelper.HasAttribute(member, AutoNetworkFieldAttributeName, out var _))
                 dirty = true;
 
-            fieldBuilder.Add(new FieldInfo(member.Name, nullable, invalid, dictionaryKey, dictionaryValue, list, set, collectionOption, dictSymbol));
+            fieldBuilder.Add(new FieldInfo(member.Name, nullable, invalid, collection, dictionaryKey, dictionaryValue, dictSymbol));
         }
 
         return new ComponentInfo(partialTypeInfo,
@@ -185,78 +172,32 @@ public sealed class EntityRelationsGenerator : IIncrementalGenerator
             }
             else if (field.DictionaryValue)
             {
-                if (field.CollectionOption == 1)
-                {
-                    relationBuilder.AppendLine($$"""
-                                foreach (var (key, value) in ent.Comp.{{field.Name}})
-                                {
-                                    if (value == args.Relation)
-                                        ent.Comp.{{field.Name}}[key] = EntityRelation.Null;
-                                }
-                        """);
+                // This does allocate a list every run here, but it's inevitable.
+                // If you feel brave today, solve this by adding collection pooling. In codegen. Good luck.
+                relationBuilder.AppendLine(
+                    $$"""
+                              var toRemove{{counter.ToString()}} = new List<{{field.DictSymbol!}}>();
+                              foreach (var (key, value) in ent.Comp.{{field.Name}})
+                              {
+                                  if (value == args.Relation)
+                                      toRemove{{counter.ToString()}}.Add(key);
+                              }
 
-                    clearBuilder.AppendLine($$"""
-                                foreach (var key in ent.Comp.{{field.Name}}.Keys)
-                                {
-                                    ent.Comp.{{field.Name}}[key] = EntityRelation.Null;
-                                }
-                        """);
-                }
-                else
-                {
-                    // This does allocate a list every run here, but it's inevitable.
-                    // If you feel brave today, solve this by adding collection pooling. In codegen. Good luck.
-                    relationBuilder.AppendLine($$"""
-                                var toRemove{{counter.ToString()}} = new List<{{field.DictSymbol!}}>();
-                                foreach (var (key, value) in ent.Comp.{{field.Name}})
-                                {
-                                    if (value == args.Relation)
-                                        toRemove{{counter.ToString()}}.Add(key);
-                                }
+                              foreach (var key in toRemove{{counter.ToString()}})
+                              {
+                                  ent.Comp.{{field.Name}}.Remove(key);
+                              }
+                      """);
 
-                                foreach (var key in toRemove{{counter.ToString()}})
-                                {
-                                    ent.Comp.{{field.Name}}.Remove(key);
-                                }
-                        """);
-
-                    counter++;
-                    clearBuilder.AppendLine($"        ent.Comp.{field.Name}.Clear();");
-                }
+                counter++;
+                clearBuilder.AppendLine($"        ent.Comp.{field.Name}.Clear();");
 
                 shutdownBuilder.AppendLine($"        ClearRelations(ent.Owner, ent.Comp.{field.Name});");
             }
-            else if (field.Set)
+            else if (field.Collection)
             {
                 relationBuilder.AppendLine($"        ent.Comp.{field.Name}.Remove(args.Relation);");
                 clearBuilder.AppendLine($"        ent.Comp.{field.Name}.Clear();");
-                shutdownBuilder.AppendLine($"        ClearRelations(ent.Owner, ent.Comp.{field.Name});");
-            }
-            else if (field.List)
-            {
-                if (field.CollectionOption == 1)
-                {
-                    relationBuilder.AppendLine($"        ent.Comp.{field.Name}.Remove(args.Relation);");
-                    relationBuilder.AppendLine($"        ent.Comp.{field.Name}.Add(EntityRelation.Null);");
-
-                    clearBuilder.AppendLine($"        var count{counter.ToString()} = ent.Comp.{field.Name}.Count;");
-                    clearBuilder.AppendLine($"        ent.Comp.{field.Name}.Clear();");
-                    clearBuilder.AppendLine($$"""
-                                for (var i = 0; i < count{{counter.ToString()}}; i++)
-                                {
-                                    ent.Comp.{{field.Name}}.Add(EntityRelation.Null);
-                                }
-                        """);
-
-                    counter++;
-                }
-                else
-                {
-                    relationBuilder.AppendLine($"        ent.Comp.{field.Name}.Remove(args.Relation);");
-
-                    clearBuilder.AppendLine($"        ent.Comp.{field.Name}.Clear();");
-                }
-
                 shutdownBuilder.AppendLine($"        ClearRelations(ent.Owner, ent.Comp.{field.Name});");
             }
             else
@@ -282,7 +223,7 @@ public sealed class EntityRelationsGenerator : IIncrementalGenerator
             relationBuilder.AppendLine("        Dirty(ent);");
             clearBuilder.AppendLine("        Dirty(ent);");
             shutdownBuilder.AppendLine("""
-                        if (GetEntityQuery<MetaDataComponent>().Comp(ent.Owner).EntityLifeStage < EntityLifeStage.Terminating)
+                        if (MetaData(ent.Owner).EntityLifeStage < EntityLifeStage.Terminating)
                             Dirty(ent);
                 """);
         }
@@ -347,11 +288,9 @@ public sealed class EntityRelationsGenerator : IIncrementalGenerator
         string Name,
         bool Nullable,
         bool Invalid,
+        bool Collection,
         bool DictionaryKey,
         bool DictionaryValue,
-        bool List,
-        bool Set,
-        byte CollectionOption,
         ITypeSymbol? DictSymbol = null
     );
 }

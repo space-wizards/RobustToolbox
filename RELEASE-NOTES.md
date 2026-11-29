@@ -14,7 +14,7 @@ Don't change the format without looking at the script!
 
 ### New features
 
-*None yet*
+* Made `WordWrap` public.
 
 ### Bugfixes
 
@@ -35,23 +35,33 @@ END TEMPLATE-->
 
 ### Breaking changes
 
-*None yet*
+* Entities no longer directly store their EventTables for the EventBus and they are stored as an archetype.
+- All events are now also ordered with no additional cost.
+- This may expose some ordering-specific behavior and require ordering subscriptions.
+- Memory usage for entities is expected to drop by almost half.
 
 ### New features
 
-*None yet*
+* EntityQueries now contain methods to ensure and remove components, using the faster TryComps of the queries.
+* Added Reanchoring field to AnchorStateChangedEvent. Also added Reanchor arg to Unanchor if you are manually re-anchoring entities.
+* Added client-side `ReenteredPvsEvent` raised directed on entities after they re-enter PVS.
 
 ### Bugfixes
 
-*None yet*
+* Fix appearance updates that were pending when an entity left PVS never running after it re-entered.
+* Fix input exceptions on replays.
+* Fix replay errors due to entity re-entry on checkpoints when scrubbing.
+* Fix chunk entity bugs around networked states.
 
 ### Other
 
-*None yet*
+* ContainerSystem.CleanContainer now skips deleting entities during state application.
+* Marginally speedup eventbus subscriptions by using the concrete implementation and not interface.
 
 ### Internal
 
 * Avoid cloning appearance data on client appearance state if it's unchanged.
+* `TransformComponent.Children` exposes a shared empty set across instances and only allocates when children are added, saving memory.
 
 
 ## 297.0.0

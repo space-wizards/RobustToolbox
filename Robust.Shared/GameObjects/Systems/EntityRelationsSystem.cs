@@ -1,5 +1,6 @@
 using JetBrains.Annotations;
 using Robust.Shared.IoC;
+using Robust.Shared.Network;
 
 namespace Robust.Shared.GameObjects;
 
@@ -9,6 +10,8 @@ namespace Robust.Shared.GameObjects;
 /// </summary>
 public sealed partial class EntityRelationsSystem : EntitySystem
 {
+    [Dependency] private INetManager _net = default!;
+
     [Dependency] private EntityQuery<EntityRelationsComponent> _relationsQuery;
 
     /// <summary>
@@ -32,7 +35,6 @@ public sealed partial class EntityRelationsSystem : EntitySystem
         }
 
         ent.Comp!.RemoveOnEmpty = value;
-        DirtyField(ent, nameof(ent.Comp.RemoveOnEmpty));
 
         if (value && ent.Comp.Relations.Count == 0 && ent.Comp.LifeStage < ComponentLifeStage.Stopping)
             RemComp(ent.Owner, ent.Comp);
@@ -42,7 +44,6 @@ public sealed partial class EntityRelationsSystem : EntitySystem
     private static void OnEntityRelationDelete(Entity<EntityRelationsComponent> ent, ref EntityRelationDeleteEvent args)
     {
         ent.Comp.Relations.Remove(args.Relation);
-        ent.Comp.LocalRelations.Remove(args.Relation);
     }
 
     [SubscribeLocalEvent]

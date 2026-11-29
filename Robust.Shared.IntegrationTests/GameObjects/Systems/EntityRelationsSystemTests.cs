@@ -1,7 +1,6 @@
 ﻿using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
-using Robust.Shared.IoC;
 using Robust.Shared.Reflection;
 using Robust.Shared.Serialization.Manager.Attributes;
 using Robust.UnitTesting;
@@ -513,7 +512,7 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
     }
 
     [Reflect(false), NetworkedComponent]
-    private sealed partial class EntityRelationsTestComponent : Component
+    private sealed partial class EntityRelationsTestComponent : Component, IRelationsComponent
     {
         public const int FieldCount = 5;
 
@@ -531,19 +530,33 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
 
         [DataField]
         public Dictionary<int, EntityUid> DictValue = new();
+
+        public void StartupRelations(EntityUid owner, EntityRelationsSystem relations, EntityManager entMan)
+        {
+            relations.AutoIncludeRelation(owner, Value);
+            relations.AutoIncludeRelation(owner, List);
+            relations.AutoIncludeRelation(owner, Set);
+            relations.AutoIncludeRelation(owner, DictKey);
+            relations.AutoIncludeRelation(owner, DictValue);
+        }
+
+        public void ShutdownRelations(EntityUid owner, EntityRelationsSystem relations, EntityManager entMan, bool terminating)
+        {
+            relations.ClearRelation(owner, ref Value);
+            relations.ClearRelations(owner, List);
+            relations.ClearRelations(owner, Set);
+            relations.ClearRelations(owner, DictKey);
+            relations.ClearRelations(owner, DictValue);
+        }
     }
 
     // This exists just because auto-generated code doesn't work for private test components and systems
     [Reflect(false)]
     private sealed partial class EntityRelationsTestSystem : EntitySystem
     {
-        [Dependency] private EntityRelationsSystem _relations = default!;
-
         public override void Initialize()
         {
             base.Initialize();
-            SubscribeLocalEvent<EntityRelationsTestComponent, ComponentStartup>(OnRelationStartup);
-            SubscribeLocalEvent<EntityRelationsTestComponent, ComponentRemove>(OnRelationRemove);
             SubscribeLocalEvent<EntityRelationsTestComponent, EntityRelationDeleteEvent>(OnRelationDeleted);
             SubscribeLocalEvent<EntityRelationsTestComponent, EntityRelationShutdownEvent>(OnRelationsClear);
         }
@@ -574,24 +587,6 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
             ent.Comp.Set.Clear();
             ent.Comp.DictKey.Clear();
             ent.Comp.DictValue.Clear();
-        }
-
-        private void OnRelationStartup(Entity<EntityRelationsTestComponent> ent, ref ComponentStartup args)
-        {
-            _relations.AutoIncludeRelation(ent.Owner, ent.Comp.Value);
-            _relations.AutoIncludeRelation(ent.Owner, ent.Comp.List);
-            _relations.AutoIncludeRelation(ent.Owner, ent.Comp.Set);
-            _relations.AutoIncludeRelation(ent.Owner, ent.Comp.DictKey);
-            _relations.AutoIncludeRelation(ent.Owner, ent.Comp.DictValue);
-        }
-
-        private void OnRelationRemove(Entity<EntityRelationsTestComponent> ent, ref ComponentRemove args)
-        {
-            _relations.ClearRelation(ent.Owner, ref ent.Comp.Value);
-            _relations.ClearRelations(ent.Owner, ent.Comp.List);
-            _relations.ClearRelations(ent.Owner, ent.Comp.Set);
-            _relations.ClearRelations(ent.Owner, ent.Comp.DictKey);
-            _relations.ClearRelations(ent.Owner, ent.Comp.DictValue);
         }
     }
 }

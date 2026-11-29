@@ -214,8 +214,8 @@ public sealed class EntityRelationsGenerator : IIncrementalGenerator
             relationBuilder.AppendLine("        Dirty(ent);");
             clearBuilder.AppendLine("        Dirty(ent);");
             shutdownBuilder.AppendLine("""
-                        if (!terminating)
-                            entMan.Dirty(owner, this);
+                    if (!terminating)
+                        entMan.Dirty(owner, this);
                 """);
         }
 

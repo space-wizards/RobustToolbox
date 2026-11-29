@@ -37,12 +37,8 @@ public sealed partial class EntityRelationsSystem
 
         var ent = entity.Value;
 
-        // TODO add EnsureComp methods to EntityQuery
-        if (!_relationsQuery.Resolve(ent.Owner, ref ent.Comp, false))
-            EnsureComp(ref ent);
-
-        if (!_relationsQuery.Resolve(owner.Owner, ref owner.Comp, false))
-            EnsureComp(ref owner);
+        _relationsQuery.EnsureComp(ref ent);
+        _relationsQuery.EnsureComp(ref owner);
 
         if (relation != null)
             ClearRelation(owner, ref relation);
@@ -74,12 +70,8 @@ public sealed partial class EntityRelationsSystem
         DebugTools.Assert(owner.Owner != entity.Owner,
             $"Entity {ToPrettyString(owner.Owner)} attempted to set an Entity Relation to itself!");
 
-        // TODO add EnsureComp methods to EntityQuery
-        if (!_relationsQuery.Resolve(entity.Owner, ref entity.Comp, false))
-            EnsureComp(ref entity);
-
-        if (!_relationsQuery.Resolve(owner.Owner, ref owner.Comp, false))
-            EnsureComp(ref owner);
+        _relationsQuery.EnsureComp(ref owner);
+        _relationsQuery.EnsureComp(ref entity);
 
         if (relation != null)
             ClearRelation(owner, ref relation);

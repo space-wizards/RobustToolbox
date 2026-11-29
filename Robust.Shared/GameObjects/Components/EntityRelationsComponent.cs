@@ -21,5 +21,5 @@ public sealed partial class EntityRelationsComponent : Component
     /// the relation is listed multiple times.
     /// </remarks>
     [DataField]
-    public List<EntityUid?> Relations = new();
+    public List<EntityUid> Relations = new();
 }

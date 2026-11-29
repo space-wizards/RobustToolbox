@@ -542,6 +542,7 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
         public override void Initialize()
         {
             base.Initialize();
+            SubscribeLocalEvent<EntityRelationsTestComponent, ComponentStartup>(OnRelationStartup);
             SubscribeLocalEvent<EntityRelationsTestComponent, ComponentRemove>(OnRelationRemove);
             SubscribeLocalEvent<EntityRelationsTestComponent, EntityRelationDeleteEvent>(OnRelationDeleted);
             SubscribeLocalEvent<EntityRelationsTestComponent, EntityRelationShutdownEvent>(OnRelationsClear);
@@ -573,6 +574,15 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
             ent.Comp.Set.Clear();
             ent.Comp.DictKey.Clear();
             ent.Comp.DictValue.Clear();
+        }
+
+        private void OnRelationStartup(Entity<EntityRelationsTestComponent> ent, ref ComponentStartup args)
+        {
+            _relations.AutoIncludeRelation(ent.Owner, ent.Comp.Value);
+            _relations.AutoIncludeRelation(ent.Owner, ent.Comp.List);
+            _relations.AutoIncludeRelation(ent.Owner, ent.Comp.Set);
+            _relations.AutoIncludeRelation(ent.Owner, ent.Comp.DictKey);
+            _relations.AutoIncludeRelation(ent.Owner, ent.Comp.DictValue);
         }
 
         private void OnRelationRemove(Entity<EntityRelationsTestComponent> ent, ref ComponentRemove args)

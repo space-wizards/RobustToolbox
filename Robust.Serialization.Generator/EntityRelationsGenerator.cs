@@ -138,6 +138,9 @@ public sealed class EntityRelationsGenerator : IIncrementalGenerator
         // Properly clears all EntityRelations and fixes them in target entities
         var shutdownBuilder = new StringBuilder();
 
+        // Builds relations if they were previously serialized in a component
+        var startupBuilder = new StringBuilder();
+
         // A counter for the amount of variables initialized in the current context.
         var counter = 0;
 
@@ -146,6 +149,8 @@ public sealed class EntityRelationsGenerator : IIncrementalGenerator
         {
             if (field.Invalid)
                 continue;
+
+            startupBuilder.AppendLine($"        _relations.AutoIncludeRelation(ent.Owner, ent.Comp.{field.Name});");
 
             if (field.DictionaryKey)
             {
@@ -183,6 +188,7 @@ public sealed class EntityRelationsGenerator : IIncrementalGenerator
             {
                 relationBuilder.AppendLine($"        ent.Comp.{field.Name}.Remove(args.Relation);");
                 clearBuilder.AppendLine($"        ent.Comp.{field.Name}.Clear();");
+
                 shutdownBuilder.AppendLine($"        _relations.ClearRelations(ent.Owner, ent.Comp.{field.Name});");
             }
             else
@@ -239,6 +245,7 @@ public sealed class EntityRelationsGenerator : IIncrementalGenerator
                     SubscribeLocalEvent<{{info.PartialTypeInfo.Name}}, EntityRelationDeleteEvent>(OnRelationDeleted);
                     SubscribeLocalEvent<{{info.PartialTypeInfo.Name}}, EntityRelationShutdownEvent>(OnRelationsClear);
                     SubscribeLocalEvent<{{info.PartialTypeInfo.Name}}, ComponentRemove>(OnRelationRemove);
+                    SubscribeLocalEvent<{{info.PartialTypeInfo.Name}}, ComponentStartup>(OnRelationStartup);
                 }
 
                 private void OnRelationDeleted(Entity<{{info.PartialTypeInfo.Name}}> ent, ref EntityRelationDeleteEvent args)
@@ -254,6 +261,11 @@ public sealed class EntityRelationsGenerator : IIncrementalGenerator
                 private void OnRelationRemove(Entity<{{info.PartialTypeInfo.Name}}> ent, ref ComponentRemove args)
                 {
             {{shutdownBuilder}}
+                }
+
+                private void OnRelationStartup(Entity<{{info.PartialTypeInfo.Name}}> ent, ref ComponentStartup args)
+                {
+            {{startupBuilder}}
                 }
             }
             }

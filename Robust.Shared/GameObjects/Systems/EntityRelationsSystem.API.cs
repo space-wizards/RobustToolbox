@@ -46,7 +46,7 @@ public sealed partial class EntityRelationsSystem
 
         relation = entity;
         ent.Comp!.Relations.Add(owner);
-        owner.Comp!.Relations.Add(relation);
+        owner.Comp!.Relations.Add(relation.Value);
     }
 
     /// <summary>
@@ -77,7 +77,7 @@ public sealed partial class EntityRelationsSystem
 
         relation = entity;
         entity.Comp!.Relations.Add(owner);
-        owner.Comp!.Relations.Add(relation);
+        owner.Comp!.Relations.Add(relation.Value);
     }
 
     /// <summary>
@@ -419,10 +419,7 @@ public sealed partial class EntityRelationsSystem
         var ev = new EntityRelationDeleteEvent(ent.Owner);
         foreach (var related in ent.Comp.Relations)
         {
-            if (!related.HasValue)
-                continue;
-
-            RaiseLocalEvent(related.Value, ref ev);
+            RaiseLocalEvent(related, ref ev);
         }
 
         if (MetaData(ent.Owner).EntityLifeStage >= EntityLifeStage.Terminating)
@@ -444,7 +441,7 @@ public sealed partial class EntityRelationsSystem
         if (!_relationsQuery.Resolve(ent.Owner, ref ent.Comp, false))
             return;
 
-        ent.Comp.Relations.Remove(relation);
+        ent.Comp.Relations.Remove(relation.Value);
 
         if (_relationsQuery.TryComp(relation.Value, out var relationComp))
             relationComp.Relations.Remove(ent.Owner);
@@ -591,6 +588,79 @@ public sealed partial class EntityRelationsSystem
         foreach (var remove in toRemove)
         {
             relations.Remove(remove);
+        }
+    }
+
+    /// <summary>
+    /// Adds a relation between two entities with no condition checking.
+    /// Used exclusively on component startup to not save any relations,
+    /// but reconstruct them from custom components instead.
+    /// </summary>
+    public void AutoIncludeRelation(EntityUid owner, EntityUid? related)
+    {
+        if (related == null)
+            return;
+
+        DebugTools.Assert(MetaData(owner).EntityLifeStage == EntityLifeStage.Initializing);
+        DebugTools.Assert(MetaData(related.Value).EntityLifeStage == EntityLifeStage.Initializing);
+        EnsureComp<EntityRelationsComponent>(owner).Relations.Add(related.Value);
+        EnsureComp<EntityRelationsComponent>(related.Value).Relations.Add(owner);
+    }
+
+    /// <summary>
+    /// Adds a relation between an entity and a collection of entities with no condition checking.
+    /// Used exclusively on component startup to not save any relations,
+    /// but reconstruct them from custom components instead.
+    /// </summary>
+    public void AutoIncludeRelation(EntityUid owner, ICollection<EntityUid> related)
+    {
+        var ownerComp = EnsureComp<EntityRelationsComponent>(owner);
+        DebugTools.Assert(MetaData(owner).EntityLifeStage == EntityLifeStage.Initializing);
+        Extensions.EnsureLength(ref _uidCache, related.Count);
+        related.CopyTo(_uidCache, 0);
+        foreach (var rel in _uidCache.AsSpan(0, related.Count))
+        {
+            DebugTools.Assert(MetaData(rel).EntityLifeStage == EntityLifeStage.Initializing);
+            ownerComp.Relations.Add(rel);
+            EnsureComp<EntityRelationsComponent>(rel).Relations.Add(owner);
+        }
+    }
+
+    /// <summary>
+    /// Adds a relation between an entity and a dictionary of entities with no condition checking.
+    /// Used exclusively on component startup to not save any relations,
+    /// but reconstruct them from custom components instead.
+    /// </summary>
+    public void AutoIncludeRelation<T>(EntityUid owner, Dictionary<EntityUid, T> related)
+    {
+        var ownerComp = EnsureComp<EntityRelationsComponent>(owner);
+        DebugTools.Assert(MetaData(owner).EntityLifeStage == EntityLifeStage.Initializing);
+        Extensions.EnsureLength(ref _uidCache, related.Count);
+        related.Keys.CopyTo(_uidCache, 0);
+        foreach (var rel in _uidCache.AsSpan(0, related.Count))
+        {
+            DebugTools.Assert(MetaData(rel).EntityLifeStage == EntityLifeStage.Initializing);
+            ownerComp.Relations.Add(rel);
+            EnsureComp<EntityRelationsComponent>(rel).Relations.Add(owner);
+        }
+    }
+
+    /// <summary>
+    /// Adds a relation between an entity and a dictionary of entities with no condition checking.
+    /// Used exclusively on component startup to not save any relations,
+    /// but reconstruct them from custom components instead.
+    /// </summary>
+    public void AutoIncludeRelation<T>(EntityUid owner, Dictionary<T, EntityUid> related) where T : notnull
+    {
+        var ownerComp = EnsureComp<EntityRelationsComponent>(owner);
+        DebugTools.Assert(MetaData(owner).EntityLifeStage == EntityLifeStage.Initializing);
+        Extensions.EnsureLength(ref _uidCache, related.Count);
+        related.Values.CopyTo(_uidCache, 0);
+        foreach (var rel in _uidCache.AsSpan(0, related.Count))
+        {
+            DebugTools.Assert(MetaData(rel).EntityLifeStage == EntityLifeStage.Initializing);
+            ownerComp.Relations.Add(rel);
+            EnsureComp<EntityRelationsComponent>(rel).Relations.Add(owner);
         }
     }
 }

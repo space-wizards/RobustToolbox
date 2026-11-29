@@ -56,12 +56,15 @@ public sealed class EntityRelationsGeneratorTest
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     public sealed partial class FooComponent_AutoRelationsSystem : EntitySystem
     {
+        [Dependency] private EntityRelationsSystem _relations = default!;
+
         public override void Initialize()
         {
             base.Initialize();
             SubscribeLocalEvent<FooComponent, EntityRelationDeleteEvent>(OnRelationDeleted);
             SubscribeLocalEvent<FooComponent, EntityRelationShutdownEvent>(OnRelationsClear);
             SubscribeLocalEvent<FooComponent, ComponentRemove>(OnRelationRemove);
+            SubscribeLocalEvent<FooComponent, ComponentStartup>(OnRelationStartup);
         }
 
         private void OnRelationDeleted(Entity<FooComponent> ent, ref EntityRelationDeleteEvent args)
@@ -78,7 +81,13 @@ public sealed class EntityRelationsGeneratorTest
 
         private void OnRelationRemove(Entity<FooComponent> ent, ref ComponentRemove args)
         {
-            ClearRelations(ent.Owner, ent.Comp.Foo);
+            _relations.ClearRelations(ent.Owner, ent.Comp.Foo);
+
+        }
+
+        private void OnRelationStartup(Entity<FooComponent> ent, ref ComponentStartup args)
+        {
+            _relations.AutoIncludeRelation(ent.Owner, ent.Comp.Foo);
 
         }
     }
@@ -112,12 +121,15 @@ public sealed class EntityRelationsGeneratorTest
             [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
             public sealed partial class FooComponent_AutoRelationsSystem : EntitySystem
             {
+                [Dependency] private EntityRelationsSystem _relations = default!;
+
                 public override void Initialize()
                 {
                     base.Initialize();
                     SubscribeLocalEvent<FooComponent, EntityRelationDeleteEvent>(OnRelationDeleted);
                     SubscribeLocalEvent<FooComponent, EntityRelationShutdownEvent>(OnRelationsClear);
                     SubscribeLocalEvent<FooComponent, ComponentRemove>(OnRelationRemove);
+                    SubscribeLocalEvent<FooComponent, ComponentStartup>(OnRelationStartup);
                 }
 
                 private void OnRelationDeleted(Entity<FooComponent> ent, ref EntityRelationDeleteEvent args)
@@ -135,7 +147,13 @@ public sealed class EntityRelationsGeneratorTest
 
                 private void OnRelationRemove(Entity<FooComponent> ent, ref ComponentRemove args)
                 {
-                    ClearRelation(ent.Owner, ref ent.Comp.Foo);
+                    _relations.ClearRelation(ent.Owner, ref ent.Comp.Foo);
+
+                }
+
+                private void OnRelationStartup(Entity<FooComponent> ent, ref ComponentStartup args)
+                {
+                    _relations.AutoIncludeRelation(ent.Owner, ent.Comp.Foo);
 
                 }
             }
@@ -224,12 +242,15 @@ public sealed class EntityRelationsGeneratorTest
             [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
             public sealed partial class FooComponent_AutoRelationsSystem : EntitySystem
             {
+                [Dependency] private EntityRelationsSystem _relations = default!;
+
                 public override void Initialize()
                 {
                     base.Initialize();
                     SubscribeLocalEvent<FooComponent, EntityRelationDeleteEvent>(OnRelationDeleted);
                     SubscribeLocalEvent<FooComponent, EntityRelationShutdownEvent>(OnRelationsClear);
                     SubscribeLocalEvent<FooComponent, ComponentRemove>(OnRelationRemove);
+                    SubscribeLocalEvent<FooComponent, ComponentStartup>(OnRelationStartup);
                 }
 
                 private void OnRelationDeleted(Entity<FooComponent> ent, ref EntityRelationDeleteEvent args)
@@ -256,7 +277,13 @@ public sealed class EntityRelationsGeneratorTest
 
                 private void OnRelationRemove(Entity<FooComponent> ent, ref ComponentRemove args)
                 {
-                    ClearRelations(ent.Owner, ent.Comp.Foo);
+                    _relations.ClearRelations(ent.Owner, ent.Comp.Foo);
+
+                }
+
+                private void OnRelationStartup(Entity<FooComponent> ent, ref ComponentStartup args)
+                {
+                    _relations.AutoIncludeRelation(ent.Owner, ent.Comp.Foo);
 
                 }
             }
@@ -291,12 +318,15 @@ public sealed class EntityRelationsGeneratorTest
             [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
             public sealed partial class FooComponent_AutoRelationsSystem : EntitySystem
             {
+                [Dependency] private EntityRelationsSystem _relations = default!;
+
                 public override void Initialize()
                 {
                     base.Initialize();
                     SubscribeLocalEvent<FooComponent, EntityRelationDeleteEvent>(OnRelationDeleted);
                     SubscribeLocalEvent<FooComponent, EntityRelationShutdownEvent>(OnRelationsClear);
                     SubscribeLocalEvent<FooComponent, ComponentRemove>(OnRelationRemove);
+                    SubscribeLocalEvent<FooComponent, ComponentStartup>(OnRelationStartup);
                 }
 
                 private void OnRelationDeleted(Entity<FooComponent> ent, ref EntityRelationDeleteEvent args)
@@ -316,9 +346,15 @@ public sealed class EntityRelationsGeneratorTest
 
                 private void OnRelationRemove(Entity<FooComponent> ent, ref ComponentRemove args)
                 {
-                    ClearRelation(ent.Owner, ref ent.Comp.Foo);
+                    _relations.ClearRelation(ent.Owner, ref ent.Comp.Foo);
                     if (MetaData(ent.Owner).EntityLifeStage < EntityLifeStage.Terminating)
                         Dirty(ent);
+
+                }
+
+                private void OnRelationStartup(Entity<FooComponent> ent, ref ComponentStartup args)
+                {
+                    _relations.AutoIncludeRelation(ent.Owner, ent.Comp.Foo);
 
                 }
             }
@@ -353,12 +389,15 @@ public sealed class EntityRelationsGeneratorTest
             [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
             public sealed partial class FooComponent_AutoRelationsSystem : EntitySystem
             {
+                [Dependency] private EntityRelationsSystem _relations = default!;
+
                 public override void Initialize()
                 {
                     base.Initialize();
                     SubscribeLocalEvent<FooComponent, EntityRelationDeleteEvent>(OnRelationDeleted);
                     SubscribeLocalEvent<FooComponent, EntityRelationShutdownEvent>(OnRelationsClear);
                     SubscribeLocalEvent<FooComponent, ComponentRemove>(OnRelationRemove);
+                    SubscribeLocalEvent<FooComponent, ComponentStartup>(OnRelationStartup);
                 }
 
                 private void OnRelationDeleted(Entity<FooComponent> ent, ref EntityRelationDeleteEvent args)
@@ -378,9 +417,15 @@ public sealed class EntityRelationsGeneratorTest
 
                 private void OnRelationRemove(Entity<FooComponent> ent, ref ComponentRemove args)
                 {
-                    ClearRelation(ent.Owner, ref ent.Comp.Foo);
+                    _relations.ClearRelation(ent.Owner, ref ent.Comp.Foo);
                     if (MetaData(ent.Owner).EntityLifeStage < EntityLifeStage.Terminating)
                         Dirty(ent);
+
+                }
+
+                private void OnRelationStartup(Entity<FooComponent> ent, ref ComponentStartup args)
+                {
+                    _relations.AutoIncludeRelation(ent.Owner, ent.Comp.Foo);
 
                 }
             }

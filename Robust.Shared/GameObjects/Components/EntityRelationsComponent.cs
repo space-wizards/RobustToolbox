@@ -5,10 +5,11 @@ namespace Robust.Shared.GameObjects;
 
 /// <summary>
 /// Tracks entities that are currently related to the Owner of this component.
-/// Used for tracking <see cref="EntityRelation"/>s in other components to
+/// Used for tracking Entity Relations in other components to
 /// properly clean them when the entity is terminated.
 /// </summary>
-[RegisterComponent, Access(typeof(EntityManager), typeof(EntityRelationsSystem))]
+[RegisterComponent, UnsavedComponent]
+[Access(typeof(EntityManager), typeof(EntityRelationsSystem))]
 public sealed partial class EntityRelationsComponent : Component
 {
     /// <summary>
@@ -20,12 +21,5 @@ public sealed partial class EntityRelationsComponent : Component
     /// the relation is listed multiple times.
     /// </remarks>
     [DataField]
-    public List<EntityRelation> Relations = new();
-
-    /// <summary>
-    /// If true, will remove the component when <see cref="Relations"/> list becomes empty.
-    /// Setting this to false may be useful for custom performance sensitive EntityRelation interactions.
-    /// </summary>
-    [DataField]
-    public bool RemoveOnEmpty = true;
+    public List<EntityUid?> Relations = new();
 }

@@ -3,14 +3,13 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
 using Robust.Shared.IoC;
 using Robust.Shared.Reflection;
-using Robust.Shared.Serialization;
 using Robust.Shared.Serialization.Manager.Attributes;
 using Robust.UnitTesting;
 using Robust.UnitTesting.Server;
 
 namespace Robust.Shared.IntegrationTests.GameObjects.Systems;
 
-[TestFixture, Parallelizable, TestOf(typeof(EntityRelation))]
+[TestFixture, Parallelizable, TestOf(typeof(EntityRelationsSystem))]
 internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
 {
     private const string RelationProto = "relationEnt";
@@ -310,7 +309,7 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
     /// <item>EntityRelationsComponent was added to both entities</item>
     /// <item>The owner's <see cref="EntityRelationsComponent"/> that stores the reference is removed</item>
     /// <item><see cref="EntityRelationsComponent"/> was removed from the target</item>
-    /// <item>Test component is clear from any EntityRelation references</item>
+    /// <item>Test component is clear from any Entity Relation references</item>
     /// </list>
     /// </summary>
     [Test]
@@ -464,7 +463,6 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
     private static void SetRelations(EntityUid ownerEnt, EntityRelationsTestComponent testComp, EntityUid targetEnt, EntityRelationsSystem sys)
     {
         sys.SetRelation(ownerEnt, ref testComp.Value, targetEnt);
-        sys.SetRelation(ownerEnt, ref testComp.NullableValue, targetEnt);
         sys.AddRelation(ownerEnt, testComp.List, targetEnt);
         sys.AddRelation(ownerEnt, testComp.Set, targetEnt);
         sys.AddRelation(ownerEnt, testComp.DictKey, targetEnt, 1);
@@ -475,16 +473,15 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
     {
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(testComp.Value.Entity, Is.EqualTo(targetEnt));
-            Assert.That(testComp.NullableValue?.Entity, Is.EqualTo(targetEnt));
+            Assert.That(testComp.Value, Is.EqualTo(targetEnt));
             Assert.That(testComp.List, Has.Count.EqualTo(1));
             Assert.That(testComp.Set, Has.Count.EqualTo(1));
-            Assert.That(testComp.List, Does.Contain(new EntityRelation(targetEnt)));
-            Assert.That(testComp.Set, Does.Contain(new EntityRelation(targetEnt)));
+            Assert.That(testComp.List, Does.Contain(targetEnt));
+            Assert.That(testComp.Set, Does.Contain(targetEnt));
             Assert.That(testComp.DictKey, Has.Count.EqualTo(1));
             Assert.That(testComp.DictValue, Has.Count.EqualTo(1));
-            Assert.That(testComp.DictKey, Does.ContainKey(new EntityRelation(targetEnt)));
-            Assert.That(testComp.DictValue, Does.ContainValue(new EntityRelation(targetEnt)));
+            Assert.That(testComp.DictKey, Does.ContainKey(targetEnt));
+            Assert.That(testComp.DictValue, Does.ContainValue(targetEnt));
         }
     }
 
@@ -492,8 +489,7 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
     {
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(testComp.Value.Entity, Is.Null);
-            Assert.That(testComp.NullableValue, Is.Null);
+            Assert.That(testComp.Value, Is.Null);
             Assert.That(testComp.List, Is.Empty);
             Assert.That(testComp.Set, Is.Empty);
             Assert.That(testComp.DictKey, Is.Empty);
@@ -519,36 +515,22 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
     [Reflect(false), NetworkedComponent]
     private sealed partial class EntityRelationsTestComponent : Component
     {
-        public const int FieldCount = 6;
+        public const int FieldCount = 5;
 
         [DataField]
-        public EntityRelation Value;
+        public EntityUid? Value;
 
         [DataField]
-        public EntityRelation? NullableValue;
+        public List<EntityUid> List = new();
 
         [DataField]
-        public List<EntityRelation> List = new();
+        public HashSet<EntityUid> Set = new();
 
         [DataField]
-        public HashSet<EntityRelation> Set = new();
+        public Dictionary<EntityUid, int> DictKey = new();
 
         [DataField]
-        public Dictionary<EntityRelation, int> DictKey = new();
-
-        [DataField]
-        public Dictionary<int, EntityRelation> DictValue = new();
-    }
-
-    [Serializable, NetSerializable]
-    private sealed partial class EntityRelationsTestComponentState : IComponentState
-    {
-        public NetEntity? Value = default!;
-        public NetEntity? NullableValue = default!;
-        public List<NetEntity> List = default!;
-        public HashSet<NetEntity> Set = default!;
-        public Dictionary<NetEntity, int> DictKey = default!;
-        public Dictionary<int, NetEntity?> DictValue = default!;
+        public Dictionary<int, EntityUid> DictValue = new();
     }
 
     // This exists just because auto-generated code doesn't work for private test components and systems
@@ -563,16 +545,12 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
             SubscribeLocalEvent<EntityRelationsTestComponent, ComponentRemove>(OnRelationRemove);
             SubscribeLocalEvent<EntityRelationsTestComponent, EntityRelationDeleteEvent>(OnRelationDeleted);
             SubscribeLocalEvent<EntityRelationsTestComponent, EntityRelationShutdownEvent>(OnRelationsClear);
-            SubscribeLocalEvent<EntityRelationsTestComponent, ComponentGetState>(OnGetState);
-            SubscribeLocalEvent<EntityRelationsTestComponent, ComponentHandleState>(OnHandleState);
         }
 
         private void OnRelationDeleted(Entity<EntityRelationsTestComponent> ent, ref EntityRelationDeleteEvent args)
         {
             if (ent.Comp.Value == args.Relation)
-                ent.Comp.Value = EntityRelation.Null;
-            if (ent.Comp.NullableValue == args.Relation)
-                ent.Comp.NullableValue = null;
+                ent.Comp.Value = null;
             ent.Comp.List.Remove(args.Relation);
             ent.Comp.Set.Remove(args.Relation);
             ent.Comp.DictKey.Remove(args.Relation);
@@ -590,8 +568,7 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
 
         private void OnRelationsClear(Entity<EntityRelationsTestComponent> ent, ref EntityRelationShutdownEvent args)
         {
-            ent.Comp.Value = EntityRelation.Null;
-            ent.Comp.NullableValue = null;
+            ent.Comp.Value = null;
             ent.Comp.List.Clear();
             ent.Comp.Set.Clear();
             ent.Comp.DictKey.Clear();
@@ -601,38 +578,10 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
         private void OnRelationRemove(Entity<EntityRelationsTestComponent> ent, ref ComponentRemove args)
         {
             _relations.ClearRelation(ent.Owner, ref ent.Comp.Value);
-            _relations.ClearRelation(ent.Owner, ref ent.Comp.NullableValue);
             _relations.ClearRelations(ent.Owner, ent.Comp.List);
             _relations.ClearRelations(ent.Owner, ent.Comp.Set);
             _relations.ClearRelations(ent.Owner, ent.Comp.DictKey);
             _relations.ClearRelations(ent.Owner, ent.Comp.DictValue);
-        }
-
-        private void OnGetState(EntityUid uid, EntityRelationsTestComponent component, ref ComponentGetState args)
-        {
-            // Get full state
-            args.State = new EntityRelationsTestComponentState
-            {
-                Value = GetNetEntity(component.Value),
-                NullableValue = GetNetEntity(component.NullableValue),
-                List = GetNetEntityList(component.List),
-                Set = GetNetEntitySet(component.Set),
-                DictKey = GetNetEntityDictionary(component.DictKey),
-                DictValue = GetNetEntityDictionary(component.DictValue),
-            };
-        }
-
-        private void OnHandleState(EntityUid uid, EntityRelationsTestComponent component, ref ComponentHandleState args)
-        {
-            if (args.Current is not EntityRelationsTestComponentState state)
-                return;
-
-            component.Value = EnsureEntityRelation<EntityRelationsTestComponent>(state.Value, uid);
-            component.NullableValue = EnsureEntityRelation<EntityRelationsTestComponent>(state.NullableValue, uid);
-            EnsureEntityListRelation<EntityRelationsTestComponent>(state.List, uid, component.List);
-            EnsureEntitySetRelation<EntityRelationsTestComponent>(state.Set, uid, component.Set);
-            EnsureEntityDictionary<EntityRelationsTestComponent, int>(state.DictKey, uid, component.DictKey);
-            EnsureEntityDictionary<EntityRelationsTestComponent, int>(state.DictValue, uid, component.DictValue);
         }
     }
 }

@@ -1457,13 +1457,6 @@ public partial class EntitySystem
         return EntityManager.EnsureEntity<T>(netEntity, callerEntity);
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    [ProxyFor(typeof(EntityManager))]
-    protected EntityRelation EnsureEntityRelation<T>(NetEntity? netEntity, EntityUid callerEntity)
-    {
-        return EntityManager.EnsureEntityRelation<T>(netEntity, callerEntity);
-    }
-
     /// <summary>
     ///     Returns the <see cref="NetCoordinates"/> of an entity or creates a new entity if none exists.
     /// </summary>
@@ -1514,34 +1507,6 @@ public partial class EntitySystem
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     [ProxyFor(typeof(EntityManager))]
-    protected HashSet<EntityRelation> EnsureEntitySetRelation<T>(HashSet<NetEntity> netEntities, EntityUid callerEntity)
-    {
-        return EntityManager.EnsureEntitySetRelation<T>(netEntities, callerEntity);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    [ProxyFor(typeof(EntityManager))]
-    protected void EnsureEntitySetRelation<T>(HashSet<NetEntity> netEntities, EntityUid callerEntity, HashSet<EntityRelation> entities)
-    {
-        EntityManager.EnsureEntitySetRelation<T>(netEntities, callerEntity, entities);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    [ProxyFor(typeof(EntityManager))]
-    protected List<EntityRelation> EnsureEntityListRelation<T>(List<NetEntity> netEntities, EntityUid callerEntity)
-    {
-        return EntityManager.EnsureEntityListRelation<T>(netEntities, callerEntity);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    [ProxyFor(typeof(EntityManager))]
-    protected void EnsureEntityListRelation<T>(List<NetEntity> netEntities, EntityUid callerEntity, List<EntityRelation> entities)
-    {
-        EntityManager.EnsureEntityListRelation<T>(netEntities, callerEntity, entities);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    [ProxyFor(typeof(EntityManager))]
     protected void EnsureEntityDictionary<TComp, TValue>(Dictionary<NetEntity, TValue> netEntities, EntityUid callerEntity, Dictionary<EntityUid, TValue> entities)
     {
         EntityManager.EnsureEntityDictionary<TComp, TValue>(netEntities, callerEntity, entities);
@@ -1564,34 +1529,6 @@ public partial class EntitySystem
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     [ProxyFor(typeof(EntityManager))]
     protected void EnsureEntityDictionary<TComp, TKey>(Dictionary<TKey, NetEntity?> netEntities, EntityUid callerEntity, Dictionary<TKey, EntityUid?> entities) where TKey : notnull
-    {
-        EntityManager.EnsureEntityDictionary<TComp, TKey>(netEntities, callerEntity, entities);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    [ProxyFor(typeof(EntityManager))]
-    protected void EnsureEntityDictionary<TComp, TValue>(Dictionary<NetEntity, TValue> netEntities, EntityUid callerEntity, Dictionary<EntityRelation, TValue> entities)
-    {
-        EntityManager.EnsureEntityDictionary<TComp, TValue>(netEntities, callerEntity, entities);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    [ProxyFor(typeof(EntityManager))]
-    protected void EnsureEntityDictionaryNullableValue<TComp, TValue>(Dictionary<NetEntity, TValue?> netEntities, EntityUid callerEntity, Dictionary<EntityRelation, TValue?> entities)
-    {
-        EntityManager.EnsureEntityDictionaryNullableValue<TComp, TValue>(netEntities, callerEntity, entities);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    [ProxyFor(typeof(EntityManager))]
-    protected void EnsureEntityDictionary<TComp, TKey>(Dictionary<TKey, NetEntity?> netEntities, EntityUid callerEntity, Dictionary<TKey, EntityRelation> entities) where TKey : notnull
-    {
-        EntityManager.EnsureEntityDictionary<TComp, TKey>(netEntities, callerEntity, entities);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    [ProxyFor(typeof(EntityManager))]
-    protected void EnsureEntityDictionary<TComp, TKey>(Dictionary<TKey, NetEntity?> netEntities, EntityUid callerEntity, Dictionary<TKey, EntityRelation?> entities) where TKey : notnull
     {
         EntityManager.EnsureEntityDictionary<TComp, TKey>(netEntities, callerEntity, entities);
     }
@@ -1651,16 +1588,6 @@ public partial class EntitySystem
     }
 
     /// <summary>
-    ///     Returns the <see cref="NetEntity"/> versions of the supplied entity relations. Logs an error if the entities do not exist.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    [ProxyFor(typeof(EntityManager))]
-    protected HashSet<NetEntity> GetNetEntitySet(HashSet<EntityRelation> uids)
-    {
-        return EntityManager.GetNetEntitySet(uids);
-    }
-
-    /// <summary>
     ///     Returns the <see cref="NetEntity"/> versions of the supplied entities. Logs an error if the entities do not exist.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1696,16 +1623,6 @@ public partial class EntitySystem
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     [ProxyFor(typeof(EntityManager))]
     protected List<NetEntity> GetNetEntityList(List<EntityUid> uids)
-    {
-        return EntityManager.GetNetEntityList(uids);
-    }
-
-    /// <summary>
-    ///     Returns the <see cref="NetEntity"/> versions of the supplied entity relations. Logs an error if the entities do not exist.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    [ProxyFor(typeof(EntityManager))]
-    protected List<NetEntity> GetNetEntityList(List<EntityRelation> uids)
     {
         return EntityManager.GetNetEntityList(uids);
     }
@@ -1806,36 +1723,6 @@ public partial class EntitySystem
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     [ProxyFor(typeof(EntityManager))]
     protected Dictionary<T, NetEntity?> GetNetEntityDictionary<T>(Dictionary<T, EntityUid?> uids) where T : notnull
-    {
-        return EntityManager.GetNetEntityDictionary(uids);
-    }
-
-    /// <summary>
-    ///     Returns the <see cref="NetEntity"/> versions of the supplied entities.  Logs an error if the entities do not exist.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    [ProxyFor(typeof(EntityManager))]
-    protected Dictionary<NetEntity, T> GetNetEntityDictionary<T>(Dictionary<EntityRelation, T> uids)
-    {
-        return EntityManager.GetNetEntityDictionary(uids);
-    }
-
-    /// <summary>
-    ///     Returns the <see cref="NetEntity"/> versions of the supplied entities.  Logs an error if the entities do not exist.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    [ProxyFor(typeof(EntityManager))]
-    protected Dictionary<T, NetEntity?> GetNetEntityDictionary<T>(Dictionary<T, EntityRelation> uids) where T : notnull
-    {
-        return EntityManager.GetNetEntityDictionary(uids);
-    }
-
-    /// <summary>
-    ///     Returns the <see cref="NetEntity"/> versions of the supplied entities.  Logs an error if the entities do not exist.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    [ProxyFor(typeof(EntityManager))]
-    protected Dictionary<T, NetEntity?> GetNetEntityDictionary<T>(Dictionary<T, EntityRelation?> uids) where T : notnull
     {
         return EntityManager.GetNetEntityDictionary(uids);
     }

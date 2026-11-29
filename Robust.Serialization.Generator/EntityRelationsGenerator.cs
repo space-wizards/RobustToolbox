@@ -55,29 +55,25 @@ public sealed class EntityRelationsGenerator : IIncrementalGenerator
                 continue;
 
             bool invalid = false,
-                 nullable = false,
                  dictionaryKey = false,
                  dictionaryValue = false,
                  collection = false;
 
             ITypeSymbol? dictSymbol = null;
 
-            if (namedType.Name != "EntityRelation")
+            if (namedType is not { Name: "Nullable", TypeArguments: [{ Name: "EntityUid" }] })
             {
                 switch (namedType)
                 {
-                    case { Name: "Nullable", TypeArguments: [{ Name: "EntityRelation" }] }:
-                        nullable = true;
-                        break;
-                    case { Name: "Dictionary", TypeArguments: [{ Name: "EntityRelation" }, not null] }:
+                    case { Name: "Dictionary", TypeArguments: [{ Name: "EntityUid" }, not null] }:
                         dictionaryKey = true;
                         break;
-                    case { Name: "Dictionary", TypeArguments: [not null , { Name: "EntityRelation" }] }:
+                    case { Name: "Dictionary", TypeArguments: [not null , { Name: "EntityUid" }] }:
                         dictSymbol = namedType.TypeArguments[0];
                         dictionaryValue = true;
                         break;
-                    case { Name: "List", TypeArguments: [{ Name: "EntityRelation" }]}:
-                    case { Name: "HashSet", TypeArguments: [{ Name: "EntityRelation" }]}:
+                    case { Name: "List", TypeArguments: [{ Name: "EntityUid" }]}:
+                    case { Name: "HashSet", TypeArguments: [{ Name: "EntityUid" }]}:
                         collection = true;
                         break;
                     default:
@@ -90,7 +86,7 @@ public sealed class EntityRelationsGenerator : IIncrementalGenerator
             if (AttributeHelper.HasAttribute(member, AutoNetworkFieldAttributeName, out var _))
                 dirty = true;
 
-            fieldBuilder.Add(new FieldInfo(member.Name, nullable, invalid, collection, dictionaryKey, dictionaryValue, dictSymbol));
+            fieldBuilder.Add(new FieldInfo(member.Name, invalid, collection, dictionaryKey, dictionaryValue, dictSymbol));
         }
 
         return new ComponentInfo(partialTypeInfo,
@@ -133,7 +129,7 @@ public sealed class EntityRelationsGenerator : IIncrementalGenerator
         if (info.Fields.AsImmutableArray().Length == 0)
             return;
 
-        // Clears a specific EntityRelation from all fields
+        // Clears a specific Entity Relation from all fields
         var relationBuilder = new StringBuilder();
 
         // Silently sets all EntityRelations to null
@@ -151,24 +147,13 @@ public sealed class EntityRelationsGenerator : IIncrementalGenerator
             if (field.Invalid)
                 continue;
 
-            if (field.Nullable)
-            {
-                relationBuilder.AppendLine($"""
-                            if (ent.Comp.{field.Name}.HasValue && ent.Comp.{field.Name}.Value == args.Relation)
-                                ent.Comp.{field.Name} = null;
-                    """);
-
-                clearBuilder.AppendLine($"        ent.Comp.{field.Name} = null;");
-
-                shutdownBuilder.AppendLine($"        ClearRelation(ent.Owner, ref ent.Comp.{field.Name});");
-            }
-            else if (field.DictionaryKey)
+            if (field.DictionaryKey)
             {
                 relationBuilder.AppendLine($"        ent.Comp.{field.Name}.Remove(args.Relation);");
 
                 clearBuilder.AppendLine($"        ent.Comp.{field.Name}.Clear();");
 
-                shutdownBuilder.AppendLine($"        ClearRelations(ent.Owner, ent.Comp.{field.Name});");
+                shutdownBuilder.AppendLine($"        _relations.ClearRelations(ent.Owner, ent.Comp.{field.Name});");
             }
             else if (field.DictionaryValue)
             {
@@ -192,24 +177,24 @@ public sealed class EntityRelationsGenerator : IIncrementalGenerator
                 counter++;
                 clearBuilder.AppendLine($"        ent.Comp.{field.Name}.Clear();");
 
-                shutdownBuilder.AppendLine($"        ClearRelations(ent.Owner, ent.Comp.{field.Name});");
+                shutdownBuilder.AppendLine($"        _relations.ClearRelations(ent.Owner, ent.Comp.{field.Name});");
             }
             else if (field.Collection)
             {
                 relationBuilder.AppendLine($"        ent.Comp.{field.Name}.Remove(args.Relation);");
                 clearBuilder.AppendLine($"        ent.Comp.{field.Name}.Clear();");
-                shutdownBuilder.AppendLine($"        ClearRelations(ent.Owner, ent.Comp.{field.Name});");
+                shutdownBuilder.AppendLine($"        _relations.ClearRelations(ent.Owner, ent.Comp.{field.Name});");
             }
             else
             {
                 relationBuilder.AppendLine($"""
                             if (ent.Comp.{field.Name} == args.Relation)
-                                ent.Comp.{field.Name} = EntityRelation.Null;
+                                ent.Comp.{field.Name} = null;
                     """);
 
-                clearBuilder.AppendLine($"        ent.Comp.{field.Name} = EntityRelation.Null;");
+                clearBuilder.AppendLine($"        ent.Comp.{field.Name} = null;");
 
-                shutdownBuilder.AppendLine($"        ClearRelation(ent.Owner, ref ent.Comp.{field.Name});");
+                shutdownBuilder.AppendLine($"        _relations.ClearRelation(ent.Owner, ref ent.Comp.{field.Name});");
             }
 
             anyValidField = true;
@@ -246,6 +231,8 @@ public sealed class EntityRelationsGenerator : IIncrementalGenerator
             [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
             public sealed partial class {{info.PartialTypeInfo.Name}}_AutoRelationsSystem : EntitySystem
             {
+                [Dependency] private EntityRelationsSystem _relations = default!;
+
                 public override void Initialize()
                 {
                     base.Initialize();
@@ -286,7 +273,6 @@ public sealed class EntityRelationsGenerator : IIncrementalGenerator
 
     private record struct FieldInfo(
         string Name,
-        bool Nullable,
         bool Invalid,
         bool Collection,
         bool DictionaryKey,

@@ -41,7 +41,7 @@ public sealed class EntityRelationsAnalyzer : DiagnosticAnalyzer
     private static readonly DiagnosticDescriptor WrongTypeAttributeDiagnostic = new(
         Diagnostics.IdComponentRelationWrongTypeAttribute,
         "AutoRelationField has wrong type",
-        "Field '{0}' has [AutoRelationField] but is not of type EntityRelation, EntityRelation? or any supported collection containing EntityRelation",
+        "Field '{0}' has [AutoRelationField] but is not of type 'EntityUid?' or any supported collection containing 'EntityUid?'",
         "Usage",
         DiagnosticSeverity.Error,
         true);
@@ -135,16 +135,13 @@ public sealed class EntityRelationsAnalyzer : DiagnosticAnalyzer
         if (type is not INamedTypeSymbol namedType)
             return;
 
-        if (namedType.Name == "EntityRelation")
-            return;
-
         switch (namedType)
         {
-            case { Name: "Nullable", TypeArguments: [{ Name: "EntityRelation" }] }:
-            case { Name: "List", TypeArguments: [{ Name: "EntityRelation" }] }:
-            case { Name: "HashSet", TypeArguments: [{ Name: "EntityRelation" }] }:
-            case { Name: "Dictionary", TypeArguments: [{ Name: "EntityRelation" }, _] }:
-            case { Name: "Dictionary", TypeArguments: [_, { Name: "EntityRelation" }] }:
+            case { Name: "Nullable", TypeArguments: [{ Name: "EntityUid" }] }:
+            case { Name: "List", TypeArguments: [{ Name: "EntityUid" }] }:
+            case { Name: "HashSet", TypeArguments: [{ Name: "EntityUid" }] }:
+            case { Name: "Dictionary", TypeArguments: [{ Name: "EntityUid" }, _] }:
+            case { Name: "Dictionary", TypeArguments: [_, { Name: "EntityUid" }] }:
                 return;
         }
 

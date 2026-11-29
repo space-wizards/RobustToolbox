@@ -33,9 +33,9 @@ public sealed class AutoGenerateEntityRelationsAttribute(bool dirty = false) : A
 /// Mark a field or property to automatically handle setting an entity relation to null when the related entity is deleted.
 /// </summary>
 /// <remarks>
-/// The type of the field must be <see cref="EntityRelation"/>, <see cref="Nullable{EntityRelation}"/>,
-/// <see cref="List{EntityRelation}"/>, <see cref="HashSet{EntityRelation}"/>,
-/// or a Dictionary with EntityRelation as a key or a value.
+/// The type of the field must be <see cref="EntityUid"/>,
+/// an <see cref="ICollection{T}"/> of <see cref="EntityUid"/>,
+/// or a <see cref="Dictionary{TKey, TValue}"/> with <see cref="EntityUid"/> as a key or a value.
 /// For all other use cases handle the relations deletion manually using
 /// <see cref="EntityRelationDeleteEvent"/>, <see cref="ComponentShutdown"/> and <see cref="EntityRelationShutdownEvent"/>.
 /// </remarks>

@@ -20,6 +20,9 @@ public sealed partial class EntityRelationsSystem
         ref EntityUid? relation,
         Entity<EntityRelationsComponent?>? entity)
     {
+        if (_net.IsClient)
+            return;
+
         DebugTools.Assert(owner.Owner != entity,
             $"Entity {ToPrettyString(owner.Owner)} attempted to set an Entity Relation to itself!");
 
@@ -62,6 +65,12 @@ public sealed partial class EntityRelationsSystem
         ref EntityUid? relation,
         Entity<EntityRelationsComponent?> entity)
     {
+        if (_net.IsClient)
+        {
+            relation = entity;
+            return;
+        }
+
         DebugTools.Assert(owner.Owner != entity.Owner,
             $"Entity {ToPrettyString(owner.Owner)} attempted to set an Entity Relation to itself!");
 
@@ -93,6 +102,9 @@ public sealed partial class EntityRelationsSystem
         ICollection<EntityUid> relations,
         Entity<EntityRelationsComponent?>? entity)
     {
+        if (_net.IsClient)
+            return;
+
         if (entity == null)
             return;
 
@@ -116,6 +128,9 @@ public sealed partial class EntityRelationsSystem
         Entity<EntityRelationsComponent?>? entity,
         T value)
     {
+        if (_net.IsClient)
+            return;
+
         if (entity == null)
             return;
 
@@ -139,6 +154,9 @@ public sealed partial class EntityRelationsSystem
         Entity<EntityRelationsComponent?>? entity,
         T key) where T : notnull
     {
+        if (_net.IsClient)
+            return;
+
         if (entity == null)
             return;
 
@@ -159,6 +177,9 @@ public sealed partial class EntityRelationsSystem
         ICollection<EntityUid> relations,
         ICollection<EntityUid> entities)
     {
+        if (_net.IsClient)
+            return;
+
         if (!_relationsQuery.Resolve(owner.Owner, ref owner.Comp, false))
             EnsureComp(ref owner);
 
@@ -188,6 +209,9 @@ public sealed partial class EntityRelationsSystem
         ICollection<EntityUid> relations,
         params ReadOnlySpan<Entity<EntityRelationsComponent?>?> entities)
     {
+        if (_net.IsClient)
+            return;
+
         if (!_relationsQuery.Resolve(owner.Owner, ref owner.Comp, false))
             EnsureComp(ref owner);
 
@@ -217,6 +241,9 @@ public sealed partial class EntityRelationsSystem
         Dictionary<EntityUid, T> relations,
         Dictionary<EntityUid, T> entities)
     {
+        if (_net.IsClient)
+            return;
+
         if (!_relationsQuery.Resolve(owner.Owner, ref owner.Comp, false))
             EnsureComp(ref owner);
 
@@ -243,6 +270,9 @@ public sealed partial class EntityRelationsSystem
         Dictionary<T, EntityUid?> relations,
         Dictionary<T, EntityUid> entities) where T : notnull
     {
+        if (_net.IsClient)
+            return;
+
         if (!_relationsQuery.Resolve(owner.Owner, ref owner.Comp, false))
             EnsureComp(ref owner);
 
@@ -269,6 +299,9 @@ public sealed partial class EntityRelationsSystem
         ICollection<EntityUid> relations,
         ICollection<EntityUid> entities)
     {
+        if (_net.IsClient)
+            return;
+
         Extensions.EnsureLength(ref _uidCache, relations.Count);
         relations.CopyTo(_uidCache, 0);
         foreach (var relation in _uidCache.AsSpan(0, relations.Count))
@@ -300,6 +333,9 @@ public sealed partial class EntityRelationsSystem
         ICollection<EntityUid> relations,
         params ReadOnlySpan<Entity<EntityRelationsComponent?>?> entities)
     {
+        if (_net.IsClient)
+            return;
+
         Extensions.EnsureLength(ref _uidCache, relations.Count);
         relations.CopyTo(_uidCache, 0);
         foreach (var relation in _uidCache.AsSpan(0, relations.Count))
@@ -332,6 +368,9 @@ public sealed partial class EntityRelationsSystem
         Dictionary<EntityUid, T> relations,
         Dictionary<EntityUid, T> entities)
     {
+        if (_net.IsClient)
+            return;
+
         Extensions.EnsureLength(ref _uidCache, relations.Count);
         relations.Keys.CopyTo(_uidCache, 0);
         foreach (var relation in _uidCache.AsSpan(0, relations.Count))
@@ -365,6 +404,9 @@ public sealed partial class EntityRelationsSystem
         Dictionary<T, EntityUid> relations,
         Dictionary<T, EntityUid> entities) where T : notnull
     {
+        if (_net.IsClient)
+            return;
+
         Extensions.EnsureLength(ref _uidCache, relations.Count);
         relations.Values.CopyTo(_uidCache, 0);
         foreach (var relation in _uidCache.AsSpan(0, relations.Count))
@@ -393,6 +435,9 @@ public sealed partial class EntityRelationsSystem
     [PublicAPI]
     public void ClearRelations(EntityUid? relation, EntityRelationsComponent? relations = null)
     {
+        if (_net.IsClient)
+            return;
+
         if (relation == null)
             return;
 
@@ -413,6 +458,9 @@ public sealed partial class EntityRelationsSystem
     [PublicAPI]
     public void ClearRelations(Entity<EntityRelationsComponent?> ent)
     {
+        if (_net.IsClient)
+            return;
+
         if (!_relationsQuery.Resolve(ent.Owner, ref ent.Comp, false))
             return;
 
@@ -435,6 +483,9 @@ public sealed partial class EntityRelationsSystem
     [PublicAPI]
     public void ClearRelation(Entity<EntityRelationsComponent?> ent, ref EntityUid? relation)
     {
+        if (_net.IsClient)
+            return;
+
         if (relation == null)
             return;
 
@@ -456,6 +507,9 @@ public sealed partial class EntityRelationsSystem
     [PublicAPI]
     public void ClearRelations(Entity<EntityRelationsComponent?> ent, ICollection<EntityUid> relations)
     {
+        if (_net.IsClient)
+            return;
+
         Extensions.EnsureLength(ref _uidCache, relations.Count);
         relations.CopyTo(_uidCache, 0);
         foreach (var relation in _uidCache.AsSpan(0, relations.Count))
@@ -475,6 +529,9 @@ public sealed partial class EntityRelationsSystem
         Entity<EntityRelationsComponent?> ent,
         Dictionary<EntityUid, T> relations)
     {
+        if (_net.IsClient)
+            return;
+
         Extensions.EnsureLength(ref _uidCache, relations.Count);
         relations.Keys.CopyTo(_uidCache, 0);
         foreach (var relation in _uidCache.AsSpan(0, relations.Count))
@@ -495,6 +552,9 @@ public sealed partial class EntityRelationsSystem
         Dictionary<T, EntityUid> relations)
         where T : notnull
     {
+        if (_net.IsClient)
+            return;
+
         Extensions.EnsureLength(ref _uidCache, relations.Count);
         relations.Values.CopyTo(_uidCache, 0);
         foreach (var relation in _uidCache.AsSpan(0, relations.Count))
@@ -514,6 +574,9 @@ public sealed partial class EntityRelationsSystem
         ICollection<EntityUid> relations,
         Entity<EntityRelationsComponent?> entity)
     {
+        if (_net.IsClient)
+            return;
+
         if (!_relationsQuery.Resolve(owner.Owner, ref owner.Comp, false)
             || !_relationsQuery.Resolve(entity.Owner, ref entity.Comp, false))
             return;
@@ -548,6 +611,9 @@ public sealed partial class EntityRelationsSystem
         Dictionary<EntityUid, T> relations,
         Entity<EntityRelationsComponent?> entity)
     {
+        if (_net.IsClient)
+            return;
+
         if (!_relationsQuery.Resolve(owner.Owner, ref owner.Comp, false)
             || !_relationsQuery.Resolve(entity.Owner, ref entity.Comp, false))
             return;
@@ -570,6 +636,9 @@ public sealed partial class EntityRelationsSystem
         Dictionary<T, EntityUid> relations,
         Entity<EntityRelationsComponent?> entity) where T : notnull
     {
+        if (_net.IsClient)
+            return;
+
         if (!_relationsQuery.Resolve(owner.Owner, ref owner.Comp, false)
             || !_relationsQuery.Resolve(entity.Owner, ref entity.Comp, false))
             return;
@@ -598,6 +667,9 @@ public sealed partial class EntityRelationsSystem
     /// </summary>
     public void AutoIncludeRelation(EntityUid owner, EntityUid? related)
     {
+        if (_net.IsClient)
+            return;
+
         if (related == null)
             return;
 
@@ -614,6 +686,9 @@ public sealed partial class EntityRelationsSystem
     /// </summary>
     public void AutoIncludeRelation(EntityUid owner, ICollection<EntityUid> related)
     {
+        if (_net.IsClient)
+            return;
+
         var ownerComp = EnsureComp<EntityRelationsComponent>(owner);
         DebugTools.Assert(MetaData(owner).EntityLifeStage == EntityLifeStage.Initializing);
         Extensions.EnsureLength(ref _uidCache, related.Count);
@@ -633,6 +708,9 @@ public sealed partial class EntityRelationsSystem
     /// </summary>
     public void AutoIncludeRelation<T>(EntityUid owner, Dictionary<EntityUid, T> related)
     {
+        if (_net.IsClient)
+            return;
+
         var ownerComp = EnsureComp<EntityRelationsComponent>(owner);
         DebugTools.Assert(MetaData(owner).EntityLifeStage == EntityLifeStage.Initializing);
         Extensions.EnsureLength(ref _uidCache, related.Count);
@@ -652,6 +730,9 @@ public sealed partial class EntityRelationsSystem
     /// </summary>
     public void AutoIncludeRelation<T>(EntityUid owner, Dictionary<T, EntityUid> related) where T : notnull
     {
+        if (_net.IsClient)
+            return;
+
         var ownerComp = EnsureComp<EntityRelationsComponent>(owner);
         DebugTools.Assert(MetaData(owner).EntityLifeStage == EntityLifeStage.Initializing);
         Extensions.EnsureLength(ref _uidCache, related.Count);

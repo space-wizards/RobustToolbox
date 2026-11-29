@@ -571,15 +571,20 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
         {
             if (ent.Comp.Value == args.Relation)
                 ent.Comp.Value = EntityRelation.Null;
-            if (ent.Comp.NullableValue.HasValue && ent.Comp.NullableValue.Value == args.Relation)
+            if (ent.Comp.NullableValue == args.Relation)
                 ent.Comp.NullableValue = null;
             ent.Comp.List.Remove(args.Relation);
             ent.Comp.Set.Remove(args.Relation);
             ent.Comp.DictKey.Remove(args.Relation);
+            var cache = new List<int>();
             foreach (var (key, value) in ent.Comp.DictValue)
             {
                 if (value == args.Relation)
-                    ent.Comp.DictValue[key] = EntityRelation.Null;
+                    cache.Add(key);
+            }
+            foreach (var key in cache)
+            {
+                ent.Comp.DictValue.Remove(key);
             }
         }
 
@@ -590,10 +595,7 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
             ent.Comp.List.Clear();
             ent.Comp.Set.Clear();
             ent.Comp.DictKey.Clear();
-            foreach (var key in ent.Comp.DictValue.Keys)
-            {
-                ent.Comp.DictValue[key] = EntityRelation.Null;
-            }
+            ent.Comp.DictValue.Clear();
         }
 
         private void OnRelationRemove(Entity<EntityRelationsTestComponent> ent, ref ComponentRemove args)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Robust.Shared.Collections;
 using Robust.Shared.Utility;
 
 namespace Robust.Shared.GameObjects;
@@ -140,10 +141,12 @@ public sealed partial class EntityRelationsSystem
     /// <summary>
     /// Sets an array of entities to have a relation with an <see cref="owner"/> entity.
     /// </summary>
+    /// <remarks>
+    /// The overload exists as a 0-allocation alternative via using span params.
+    /// </remarks>
     /// <param name="owner">Owner of all provided relations.</param>
     /// <param name="relations">A list of relations to store the result in.</param>
     /// <param name="entities">An array of entities to add to the relations list.</param>
-    // The overload exists as a 0-allocation alternative via using span params
     public void AddRelations(
         Entity<EntityRelationsComponent?> owner,
         ICollection<EntityRelation> relations,
@@ -174,7 +177,18 @@ public sealed partial class EntityRelationsSystem
         Dictionary<EntityRelation, T> relations,
         Dictionary<EntityUid, T> entities)
     {
+        if (!_relationsQuery.Resolve(owner.Owner, ref owner.Comp, false))
+            EnsureComp(ref owner);
 
+        foreach (var (entity, value) in entities)
+        {
+            DebugTools.Assert(owner.Owner != entity,
+                $"Entity {ToPrettyString(owner.Owner)} attempted to set an {nameof(EntityRelation)} to itself!");
+
+            var relation = EntityRelation.Null;
+            SetRelation(owner, ref relation, entity);
+            relations.Add(relation, value);
+        }
     }
 
     /// <summary>
@@ -186,7 +200,21 @@ public sealed partial class EntityRelationsSystem
     public void AddRelations<T>(
         Entity<EntityRelationsComponent?> owner,
         Dictionary<T, EntityRelation> relations,
-        Dictionary<T, EntityUid> entities) where T : notnull;
+        Dictionary<T, EntityUid> entities) where T : notnull
+    {
+        if (!_relationsQuery.Resolve(owner.Owner, ref owner.Comp, false))
+            EnsureComp(ref owner);
+
+        foreach (var (key, entity) in entities)
+        {
+            DebugTools.Assert(owner.Owner != entity,
+                $"Entity {ToPrettyString(owner.Owner)} attempted to set an {nameof(EntityRelation)} to itself!");
+
+            var relation = EntityRelation.Null;
+            SetRelation(owner, ref relation, entity);
+            relations.Add(key, relation);
+        }
+    }
 
     /// <summary>
     /// Sets a list of entities to have a relation with an <see cref="owner"/> entity.
@@ -196,10 +224,54 @@ public sealed partial class EntityRelationsSystem
     /// <param name="entities">A list of entities to add to the relations list.</param>
     public void SetRelations(
         Entity<EntityRelationsComponent?> owner,
-        List<EntityRelation> relations,
-        List<EntityUid> entities)
+        ICollection<EntityRelation> relations,
+        ICollection<EntityUid> entities)
     {
+        Extensions.EnsureLength(ref _relationCache, relations.Count);
+        relations.CopyTo(_relationCache, 0);
+        foreach (var relation in _relationCache.AsSpan(0, relations.Count))
+        {
+            var copy = relation;
+            ClearRelation(owner, ref copy);
+        }
+        relations.Clear();
 
+        Extensions.EnsureLength(ref _uidCache, entities.Count);
+        entities.CopyTo(_uidCache, 0);
+        foreach (var entity in _uidCache.AsSpan(0, entities.Count))
+        {
+            var copy = EntityRelation.Null;
+            SetRelation(owner, ref copy, entity);
+            relations.Add(copy);
+        }
+    }
+
+    /// <summary>
+    /// Sets a list of entities to have a relation with an <see cref="owner"/> entity.
+    /// </summary>
+    /// <param name="owner">Owner of all provided relations.</param>
+    /// <param name="relations">A list of relations to store the result in.</param>
+    /// <param name="entities">A list of entities to add to the relations list.</param>
+    public void SetRelations(
+        Entity<EntityRelationsComponent?> owner,
+        ICollection<EntityRelation> relations,
+        params ReadOnlySpan<Entity<EntityRelationsComponent?>?> entities)
+    {
+        Extensions.EnsureLength(ref _relationCache, relations.Count);
+        relations.CopyTo(_relationCache, 0);
+        foreach (var relation in _relationCache.AsSpan(0, relations.Count))
+        {
+            var copy = relation;
+            ClearRelation(owner, ref copy);
+        }
+        relations.Clear();
+
+        foreach (var entity in entities)
+        {
+            var copy = EntityRelation.Null;
+            SetRelation(owner, ref copy, entity);
+            relations.Add(copy);
+        }
     }
 
     /// <summary>
@@ -213,7 +285,21 @@ public sealed partial class EntityRelationsSystem
         Dictionary<EntityRelation, T> relations,
         Dictionary<EntityUid, T> entities)
     {
+        Extensions.EnsureLength(ref _relationCache, relations.Count);
+        relations.Keys.CopyTo(_relationCache, 0);
+        foreach (var relation in _relationCache.AsSpan(0, relations.Count))
+        {
+            var copy = relation;
+            ClearRelation(owner, ref copy);
+        }
+        relations.Clear();
 
+        foreach (var (entity, value) in entities)
+        {
+            var copy = EntityRelation.Null;
+            SetRelation(owner, ref copy, entity);
+            relations.Add(copy, value);
+        }
     }
 
     /// <summary>
@@ -229,7 +315,24 @@ public sealed partial class EntityRelationsSystem
     public void SetRelations<T>(
         Entity<EntityRelationsComponent?> owner,
         Dictionary<T, EntityRelation> relations,
-        Dictionary<T, EntityUid> entities) where T : notnull;
+        Dictionary<T, EntityUid> entities) where T : notnull
+    {
+        Extensions.EnsureLength(ref _relationCache, relations.Count);
+        relations.Values.CopyTo(_relationCache, 0);
+        foreach (var relation in _relationCache.AsSpan(0, relations.Count))
+        {
+            var copy = relation;
+            ClearRelation(owner, ref copy);
+        }
+        relations.Clear();
+
+        foreach (var (key, entity) in entities)
+        {
+            var copy = EntityRelation.Null;
+            SetRelation(owner, ref copy, entity);
+            relations.Add(key, copy);
+        }
+    }
 
     /// <summary>
     /// Removes all relations to an <see cref="EntityRelation"/>.
@@ -241,7 +344,13 @@ public sealed partial class EntityRelationsSystem
     /// </remarks>
     public void ClearRelations(EntityRelation relation, EntityRelationsComponent? relations = null)
     {
+        if (relation.Entity == null)
+            return;
 
+        if (!_relationsQuery.Resolve(relation.Entity.Value, ref relations, false))
+            return;
+
+        ClearRelations((relation.Entity.Value, relations));
     }
 
     /// <summary>
@@ -254,7 +363,23 @@ public sealed partial class EntityRelationsSystem
     /// </remarks>
     public void ClearRelations(Entity<EntityRelationsComponent?> ent)
     {
+        if (!_relationsQuery.Resolve(ent.Owner, ref ent.Comp, false))
+            return;
 
+        var ev = new EntityRelationDeleteEvent(new EntityRelation(ent.Owner));
+        foreach (var related in ent.Comp.Relations)
+        {
+            if (!related.Entity.HasValue)
+                continue;
+
+            RaiseLocalEvent(related.Entity.Value, ref ev);
+        }
+
+        if (MetaData(ent.Owner).EntityLifeStage >= EntityLifeStage.Terminating)
+            return;
+
+        var selfEv = new EntityRelationShutdownEvent();
+        RaiseLocalEvent(ent.Owner, ref selfEv);
     }
 
     /// <summary>
@@ -266,7 +391,7 @@ public sealed partial class EntityRelationsSystem
         if (relation.Entity == null)
             return;
 
-        if (!_relationsQuery.Resolve(ent.Owner, ref ent.Comp))
+        if (!_relationsQuery.Resolve(ent.Owner, ref ent.Comp, false))
             return;
 
         ent.Comp.Relations.Remove(relation);
@@ -293,58 +418,88 @@ public sealed partial class EntityRelationsSystem
 
     /// <summary>
     /// Removes a list of relations from an entity with <see cref="EntityRelationsComponent"/>.
-    /// If <paramref name="remove"/> is true, clears the list;
-    /// otherwise sets all relation values to <see cref="EntityRelation.Null"/> and keeps the element count.
+    /// Collection is cleared after the call.
     /// </summary>
     public void ClearRelations(Entity<EntityRelationsComponent?> ent, ICollection<EntityRelation> relations)
     {
-
+        Extensions.EnsureLength(ref _relationCache, relations.Count);
+        relations.CopyTo(_relationCache, 0);
+        foreach (var relation in _relationCache.AsSpan(0, relations.Count))
+        {
+            var copy = relation;
+            ClearRelation(ent, ref copy);
+        }
+        relations.Clear();
     }
 
     /// <summary>
     /// Removes all dictionary keys of relations from an entity with <see cref="EntityRelationsComponent"/>.
     /// The dictionary is always cleared after the call.
     /// </summary>
-    public void ClearRelations<T>(Entity<EntityRelationsComponent?> ent, Dictionary<EntityRelation, T> relations)
+    public void ClearRelations<T>(
+        Entity<EntityRelationsComponent?> ent,
+        Dictionary<EntityRelation, T> relations)
     {
-
+        Extensions.EnsureLength(ref _relationCache, relations.Count);
+        relations.Keys.CopyTo(_relationCache, 0);
+        foreach (var relation in _relationCache.AsSpan(0, relations.Count))
+        {
+            var copy = relation;
+            ClearRelation(ent, ref copy);
+        }
+        relations.Clear();
     }
 
     /// <summary>
     /// Removes all dictionary values relations from an entity with <see cref="EntityRelationsComponent"/>.
-    /// If <paramref name="removeKeys"/> is true, clears the dictionary;
-    /// otherwise sets all relation values to <see cref="EntityRelation.Null"/>.
+    /// The dictionary is always cleared after the call.
     /// </summary>
     public void ClearRelations<T>(
         Entity<EntityRelationsComponent?> ent,
         Dictionary<T, EntityRelation> relations)
         where T : notnull
     {
-
+        Extensions.EnsureLength(ref _relationCache, relations.Count);
+        relations.Values.CopyTo(_relationCache, 0);
+        foreach (var relation in _relationCache.AsSpan(0, relations.Count))
+        {
+            var copy = relation;
+            ClearRelation(ent, ref copy);
+        }
+        relations.Clear();
     }
 
     /// <summary>
-    /// Removes a list of relations from an entity with <see cref="EntityRelationsComponent"/>.
-    /// The list is cleared after the call.
+    /// Removes a relation to a certain <paramref name="entity"/> from a collection of relations.
     /// </summary>
     public void ClearRelation(
         Entity<EntityRelationsComponent?> owner,
-        List<EntityRelation> relations,
+        ICollection<EntityRelation> relations,
         Entity<EntityRelationsComponent?> entity)
     {
+        if (!_relationsQuery.Resolve(owner.Owner, ref owner.Comp, false)
+            || !_relationsQuery.Resolve(entity.Owner, ref entity.Comp, false))
+            return;
 
-    }
+        var count = 0;
+        var relation = new EntityRelation(entity.Owner);
 
-    /// <summary>
-    /// Removes a set of relations from an entity with <see cref="EntityRelationsComponent"/>.
-    /// The set is cleared after the call.
-    /// </summary>
-    public void ClearRelation(
-        Entity<EntityRelationsComponent?> owner,
-        HashSet<EntityRelation> relations,
-        Entity<EntityRelationsComponent?> entity)
-    {
+        Extensions.EnsureLength(ref _relationCache, relations.Count);
+        relations.CopyTo(_relationCache, 0);
+        foreach (var rel in _relationCache.AsSpan(0, relations.Count))
+        {
+            if (rel != relation)
+                continue;
 
+            var copy = relation;
+            ClearRelation(owner, ref copy);
+            count++;
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            relations.Remove(relation);
+        }
     }
 
     /// <summary>
@@ -355,7 +510,17 @@ public sealed partial class EntityRelationsSystem
         Dictionary<EntityRelation, T> relations,
         Entity<EntityRelationsComponent?> entity)
     {
+        if (!_relationsQuery.Resolve(owner.Owner, ref owner.Comp, false)
+            || !_relationsQuery.Resolve(entity.Owner, ref entity.Comp, false))
+            return;
 
+        var relation = new EntityRelation(entity.Owner);
+        if (!relations.ContainsKey(relation))
+            return;
+
+        var copy = relation;
+        ClearRelation(owner, ref copy);
+        relations.Remove(relation);
     }
 
     /// <summary>
@@ -364,10 +529,27 @@ public sealed partial class EntityRelationsSystem
     public void ClearRelation<T>(
         Entity<EntityRelationsComponent?> owner,
         Dictionary<T, EntityRelation> relations,
-        Entity<EntityRelationsComponent?> entity,
-        bool removeKey = false) where T : notnull
+        Entity<EntityRelationsComponent?> entity) where T : notnull
     {
+        if (!_relationsQuery.Resolve(owner.Owner, ref owner.Comp, false)
+            || !_relationsQuery.Resolve(entity.Owner, ref entity.Comp, false))
+            return;
 
+        var toRemove = new ValueList<T>(relations.Count);
+        foreach (var (key, relation) in relations)
+        {
+            if (relation.Entity != entity.Owner)
+                continue;
+
+            var copy = relation;
+            ClearRelation(owner, ref copy);
+            toRemove.Add(key);
+        }
+
+        foreach (var remove in toRemove)
+        {
+            relations.Remove(remove);
+        }
     }
 
     /// <summary>

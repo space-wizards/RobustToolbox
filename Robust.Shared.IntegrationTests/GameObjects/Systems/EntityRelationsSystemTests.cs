@@ -1,6 +1,7 @@
 ﻿using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
+using Robust.Shared.IoC;
 using Robust.Shared.Reflection;
 using Robust.Shared.Serialization;
 using Robust.Shared.Serialization.Manager.Attributes;
@@ -27,9 +28,9 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
     [Test]
     public void Relation_SetRelation_Test()
     {
-        Setup(out var entMan, out var ownerEnt, out var testComp, out var targetEnt);
+        Setup(out var entMan, out var sys, out var ownerEnt, out var testComp, out var targetEnt);
 
-        SetRelations(ownerEnt, testComp, targetEnt, entMan);
+        SetRelations(ownerEnt, testComp, targetEnt, sys);
 
         using (Assert.EnterMultipleScope())
         {
@@ -57,14 +58,15 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
     {
         SetupMany(
             out var entMan,
+            out var sys,
             out var ownerEnt1,
             out var testComp1,
             out var ownerEnt2,
             out var testComp2,
             out var targetEnt);
 
-        SetRelations(ownerEnt1, testComp1, targetEnt, entMan);
-        SetRelations(ownerEnt2, testComp2, targetEnt, entMan);
+        SetRelations(ownerEnt1, testComp1, targetEnt, sys);
+        SetRelations(ownerEnt2, testComp2, targetEnt, sys);
 
         using (Assert.EnterMultipleScope())
         {
@@ -101,18 +103,13 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
     [Test]
     public void Relation_DeleteTarget_Test()
     {
-        Setup(out var entMan, out var ownerEnt, out var testComp, out var targetEnt);
+        Setup(out var entMan, out var sys, out var ownerEnt, out var testComp, out var targetEnt);
 
-        SetRelations(ownerEnt, testComp, targetEnt, entMan);
+        SetRelations(ownerEnt, testComp, targetEnt, sys);
 
         entMan.DeleteEntity(targetEnt);
 
-        using (Assert.EnterMultipleScope())
-        {
-            AssertTestCompEmpty(testComp);
-
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(ownerEnt), Is.False);
-        }
+        AssertTestCompEmpty(testComp);
     }
 
     /// <summary>
@@ -130,14 +127,15 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
     {
         SetupMany(
             out var entMan,
+            out var sys,
             out var ownerEnt1,
             out var testComp1,
             out var ownerEnt2,
             out var testComp2,
             out var targetEnt);
 
-        SetRelations(ownerEnt1, testComp1, targetEnt, entMan);
-        SetRelations(ownerEnt2, testComp2, targetEnt, entMan);
+        SetRelations(ownerEnt1, testComp1, targetEnt, sys);
+        SetRelations(ownerEnt2, testComp2, targetEnt, sys);
 
         entMan.DeleteEntity(targetEnt);
 
@@ -145,8 +143,6 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
         {
             AssertTestCompEmpty(testComp1);
             AssertTestCompEmpty(testComp2);
-
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(ownerEnt2), Is.False);
         }
     }
 
@@ -163,13 +159,13 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
     [Test]
     public void Relation_DeleteOwner_Test()
     {
-        Setup(out var entMan, out var ownerEnt, out var testComp, out var targetEnt);
+        Setup(out var entMan, out var sys, out var ownerEnt, out var testComp, out var targetEnt);
 
-        SetRelations(ownerEnt, testComp, targetEnt, entMan);
+        SetRelations(ownerEnt, testComp, targetEnt, sys);
 
         entMan.DeleteEntity(ownerEnt);
 
-        Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt), Is.False);
+        AssertTestCompEmpty(testComp);
     }
 
     /// <summary>
@@ -189,21 +185,22 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
     {
         SetupMany(
             out var entMan,
+            out var sys,
             out var ownerEnt1,
             out var testComp1,
             out var ownerEnt2,
             out var testComp2,
             out var targetEnt);
 
-        SetRelations(ownerEnt1, testComp1, targetEnt, entMan);
-        SetRelations(ownerEnt2, testComp2, targetEnt, entMan);
+        SetRelations(ownerEnt1, testComp1, targetEnt, sys);
+        SetRelations(ownerEnt2, testComp2, targetEnt, sys);
 
         entMan.DeleteEntity(ownerEnt1);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt), Is.True);
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(ownerEnt2), Is.True);
+            Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt));
+            Assert.That(entMan.HasComponent<EntityRelationsComponent>(ownerEnt2));
         }
 
         var relationsComp2 = entMan.GetComponent<EntityRelationsComponent>(ownerEnt2);
@@ -219,7 +216,7 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
 
         entMan.DeleteEntity(ownerEnt2);
 
-        Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt), Is.False);
+        Assert.That(targetRelationsComp.Relations, Has.Count.EqualTo(0));
     }
 
     /// <summary>
@@ -235,16 +232,22 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
     [Test]
     public void Relation_RemoveTestComponent_Test()
     {
-        Setup(out var entMan, out var ownerEnt, out var testComp, out var targetEnt);
+        Setup(out var entMan, out var sys, out var ownerEnt, out var testComp, out var targetEnt);
 
-        SetRelations(ownerEnt, testComp, targetEnt, entMan);
+        SetRelations(ownerEnt, testComp, targetEnt, sys);
 
         entMan.RemoveComponent<EntityRelationsTestComponent>(ownerEnt);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(ownerEnt), Is.False);
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt), Is.False);
+            Assert.That(entMan.HasComponent<EntityRelationsComponent>(ownerEnt));
+            Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt));
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(entMan.GetComponent<EntityRelationsComponent>(ownerEnt).Relations, Has.Count.EqualTo(0));
+            Assert.That(entMan.GetComponent<EntityRelationsComponent>(targetEnt).Relations, Has.Count.EqualTo(0));
         }
     }
 
@@ -265,21 +268,22 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
     {
         SetupMany(
             out var entMan,
+            out var sys,
             out var ownerEnt1,
             out var testComp1,
             out var ownerEnt2,
             out var testComp2,
             out var targetEnt);
 
-        SetRelations(ownerEnt1, testComp1, targetEnt, entMan);
-        SetRelations(ownerEnt2, testComp2, targetEnt, entMan);
+        SetRelations(ownerEnt1, testComp1, targetEnt, sys);
+        SetRelations(ownerEnt2, testComp2, targetEnt, sys);
 
         entMan.RemoveComponent(ownerEnt1, testComp1);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt), Is.True);
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(ownerEnt2), Is.True);
+            Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt));
+            Assert.That(entMan.HasComponent<EntityRelationsComponent>(ownerEnt2));
         }
 
         var relationsComp2 = entMan.GetComponent<EntityRelationsComponent>(ownerEnt2);
@@ -295,7 +299,7 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
 
         entMan.RemoveComponent(ownerEnt2, testComp2);
 
-        Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt), Is.False);
+        Assert.That(targetRelationsComp.Relations, Has.Count.EqualTo(0));
     }
 
     /// <summary>
@@ -312,16 +316,17 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
     [Test]
     public void Relation_RemoveRelationsComponent_Test()
     {
-        Setup(out var entMan, out var ownerEnt, out var testComp, out var targetEnt);
+        Setup(out var entMan, out var sys, out var ownerEnt, out var testComp, out var targetEnt);
 
-        SetRelations(ownerEnt, testComp, targetEnt, entMan);
+        SetRelations(ownerEnt, testComp, targetEnt, sys);
 
         entMan.RemoveComponent<EntityRelationsComponent>(ownerEnt);
 
+        Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt), Is.True);
+
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt), Is.False);
-
+            Assert.That(entMan.GetComponent<EntityRelationsComponent>(targetEnt).Relations, Has.Count.EqualTo(0));
             AssertTestCompEmpty(testComp);
         }
     }
@@ -343,14 +348,15 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
     {
         SetupMany(
             out var entMan,
+            out var sys,
             out var ownerEnt1,
             out var testComp1,
             out var ownerEnt2,
             out var testComp2,
             out var targetEnt);
 
-        SetRelations(ownerEnt1, testComp1, targetEnt, entMan);
-        SetRelations(ownerEnt2, testComp2, targetEnt, entMan);
+        SetRelations(ownerEnt1, testComp1, targetEnt, sys);
+        SetRelations(ownerEnt2, testComp2, targetEnt, sys);
 
         entMan.RemoveComponent<EntityRelationsComponent>(ownerEnt1);
 
@@ -374,11 +380,12 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
 
         entMan.RemoveComponent<EntityRelationsComponent>(ownerEnt2);
 
+        Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt));
+
         using (Assert.EnterMultipleScope())
         {
             AssertTestCompEmpty(testComp2);
-
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt), Is.False);
+            Assert.That(entMan.GetComponent<EntityRelationsComponent>(targetEnt).Relations, Has.Count.EqualTo(0));
         }
     }
 
@@ -389,24 +396,23 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
     [Test]
     public void Relation_ReplaceRelation_Test()
     {
-        Setup(out var entMan, out var ownerEnt, out var testComp, out var targetEnt1);
+        Setup(out var entMan, out var sys, out var ownerEnt, out var testComp, out var targetEnt1);
         var targetEnt2 = entMan.Spawn();
 
-        SetRelations(ownerEnt, testComp, targetEnt1, entMan);
+        SetRelations(ownerEnt, testComp, targetEnt1, sys);
 
         // Collections have to be cleared manually since there's no way to know which entity is being replaced.
-        entMan.ClearRelation(ownerEnt, testComp.List, targetEnt1);
-        entMan.ClearRelation(ownerEnt, testComp.Set, targetEnt1);
-        entMan.ClearRelation(ownerEnt, testComp.DictKey, targetEnt1);
-        entMan.ClearRelation(ownerEnt, testComp.DictValue, targetEnt1, true);
+        sys.ClearRelation(ownerEnt, testComp.List, targetEnt1);
+        sys.ClearRelation(ownerEnt, testComp.Set, targetEnt1);
+        sys.ClearRelation(ownerEnt, testComp.DictKey, targetEnt1);
+        sys.ClearRelation(ownerEnt, testComp.DictValue, targetEnt1);
 
-        SetRelations(ownerEnt, testComp, targetEnt2, entMan);
+        SetRelations(ownerEnt, testComp, targetEnt2, sys);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(entMan.HasComponent<EntityRelationsComponent>(ownerEnt), Is.True);
             Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt2), Is.True);
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt1), Is.False);
         }
 
         var relationsComp = entMan.GetComponent<EntityRelationsComponent>(ownerEnt);
@@ -421,266 +427,16 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
         }
     }
 
-    /// <summary>
-    /// Sets relations between two entities and checks if the setup is correct.
-    /// </summary>
-    [Test]
-    public void Relation_Local_SetRelation_Test()
-    {
-        Setup(out var entMan, out var ownerEnt, out var testComp, out var targetEnt);
-
-        SetLocalRelations(ownerEnt, testComp, targetEnt, entMan);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(ownerEnt));
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt));
-        }
-
-        var relationsComp = entMan.GetComponent<EntityRelationsComponent>(ownerEnt);
-        var targetRelationsComp = entMan.GetComponent<EntityRelationsComponent>(targetEnt);
-
-        using (Assert.EnterMultipleScope())
-        {
-            AssertLocalTestCompTarget(testComp, targetEnt);
-
-            Assert.That(relationsComp.LocalRelations, Has.Count.EqualTo(EntityRelationsTestComponent.FieldCount));
-            Assert.That(targetRelationsComp.LocalRelations, Has.Count.EqualTo(EntityRelationsTestComponent.FieldCount));
-        }
-    }
-
-    /// <summary>
-    /// Sets relations between a single target and multiple owners and checks if the setup is correct.
-    /// </summary>
-    [Test]
-    public void Relation_Local_SetRelationsMany_Test()
-    {
-        SetupMany(
-            out var entMan,
-            out var ownerEnt1,
-            out var testComp1,
-            out var ownerEnt2,
-            out var testComp2,
-            out var targetEnt);
-
-        SetLocalRelations(ownerEnt1, testComp1, targetEnt, entMan);
-        SetLocalRelations(ownerEnt2, testComp2, targetEnt, entMan);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(ownerEnt1));
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(ownerEnt2));
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt));
-        }
-
-        var relationsComp1 = entMan.GetComponent<EntityRelationsComponent>(ownerEnt1);
-        var relationsComp2 = entMan.GetComponent<EntityRelationsComponent>(ownerEnt2);
-        var targetRelationsComp = entMan.GetComponent<EntityRelationsComponent>(targetEnt);
-
-        using (Assert.EnterMultipleScope())
-        {
-            AssertLocalTestCompTarget(testComp1, targetEnt);
-            AssertLocalTestCompTarget(testComp2, targetEnt);
-
-            Assert.That(relationsComp1.LocalRelations, Has.Count.EqualTo(EntityRelationsTestComponent.FieldCount));
-            Assert.That(relationsComp2.LocalRelations, Has.Count.EqualTo(EntityRelationsTestComponent.FieldCount));
-            Assert.That(targetRelationsComp.LocalRelations, Has.Count.EqualTo(EntityRelationsTestComponent.FieldCount * 2));
-        }
-    }
-
-    /// <summary>
-    /// Set relations between two entities and deletes the target entity.
-    /// The test plan is:
-    /// <list type="number">
-    /// <item>An entity is assigned to a field in the component</item>
-    /// <item>EntityRelationsComponent was added to all entities</item>
-    /// <item>The related entity is deleted</item>
-    /// <item>Component field is now empty, EntityRelationsComponent was removed from the owner</item>
-    /// </list>
-    /// </summary>
-    [Test]
-    public void Relation_Local_DeleteTarget_Test()
-    {
-        Setup(out var entMan, out var ownerEnt, out var testComp, out var targetEnt);
-
-        SetLocalRelations(ownerEnt, testComp, targetEnt, entMan);
-
-        entMan.DeleteEntity(targetEnt);
-
-        using (Assert.EnterMultipleScope())
-        {
-            AssertLocalTestCompEmpty(testComp);
-
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(ownerEnt), Is.True);
-            Assert.That(entMan.GetComponent<EntityRelationsComponent>(ownerEnt).LocalRelations, Has.Count.EqualTo(0));
-        }
-    }
-
-    /// <summary>
-    /// Set relations between 2 owner and 1 target entities and deletes the target entity.
-    /// The test plan is:
-    /// <list type="number">
-    /// <item>An entity is assigned to a field in 2 test components</item>
-    /// <item>EntityRelationsComponent was added to all entities</item>
-    /// <item>The target entity is deleted</item>
-    /// <item>Component fields are now empty, EntityRelationsComponent was removed from both owners</item>
-    /// </list>
-    /// </summary>
-    [Test]
-    public void Relation_Local_DeleteTargetMany_Test()
-    {
-        SetupMany(
-            out var entMan,
-            out var ownerEnt1,
-            out var testComp1,
-            out var ownerEnt2,
-            out var testComp2,
-            out var targetEnt);
-
-        SetLocalRelations(ownerEnt1, testComp1, targetEnt, entMan);
-        SetLocalRelations(ownerEnt2, testComp2, targetEnt, entMan);
-
-        entMan.DeleteEntity(targetEnt);
-
-        using (Assert.EnterMultipleScope())
-        {
-            AssertLocalTestCompEmpty(testComp1);
-            AssertLocalTestCompEmpty(testComp2);
-
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(ownerEnt1), Is.True);
-            Assert.That(entMan.GetComponent<EntityRelationsComponent>(ownerEnt1).LocalRelations, Has.Count.EqualTo(0));
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(ownerEnt2), Is.True);
-            Assert.That(entMan.GetComponent<EntityRelationsComponent>(ownerEnt2).LocalRelations, Has.Count.EqualTo(0));
-        }
-    }
-
-    /// <summary>
-    /// Set relations between two entities and deletes the owner entity.
-    /// The test plan is:
-    /// <list type="number">
-    /// <item>A target entity is assigned to a field in the owner component</item>
-    /// <item>EntityRelationsComponent was added to both entities</item>
-    /// <item>The owner entity is deleted</item>
-    /// <item>target's EntityRelationsComponent is empty</item>
-    /// </list>
-    /// </summary>
-    [Test]
-    public void Relation_Local_DeleteOwner_Test()
-    {
-        Setup(out var entMan, out var ownerEnt, out var testComp, out var targetEnt);
-
-        SetLocalRelations(ownerEnt, testComp, targetEnt, entMan);
-
-        entMan.DeleteEntity(ownerEnt);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt), Is.True);
-            Assert.That(entMan.GetComponent<EntityRelationsComponent>(targetEnt).LocalRelations, Has.Count.EqualTo(0));
-        }
-    }
-
-    /// <summary>
-    /// Set relations between 2 owner and 1 target entities and deletes the owner entities one-by-one.
-    /// The test plan is:
-    /// <list type="number">
-    /// <item>A target entity is assigned to a field in the owner component</item>
-    /// <item>EntityRelationsComponent was added to all entities</item>
-    /// <item>The first owner entity is deleted</item>
-    /// <item>The target has half the references, second owner is unchanged</item>
-    /// <item>The second owner entity is deleted</item>
-    /// <item>EntityRelationsComponent was removed from the target</item>
-    /// </list>
-    /// </summary>
-    [Test]
-    public void Relation_Local_DeleteOwnersMany_Test()
-    {
-        SetupMany(
-            out var entMan,
-            out var ownerEnt1,
-            out var testComp1,
-            out var ownerEnt2,
-            out var testComp2,
-            out var targetEnt);
-
-        SetLocalRelations(ownerEnt1, testComp1, targetEnt, entMan);
-        SetLocalRelations(ownerEnt2, testComp2, targetEnt, entMan);
-
-        entMan.DeleteEntity(ownerEnt1);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt), Is.True);
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(ownerEnt2), Is.True);
-        }
-
-        var relationsComp2 = entMan.GetComponent<EntityRelationsComponent>(ownerEnt2);
-        var targetRelationsComp = entMan.GetComponent<EntityRelationsComponent>(targetEnt);
-
-        using (Assert.EnterMultipleScope())
-        {
-            AssertLocalTestCompTarget(testComp2, targetEnt);
-
-            Assert.That(relationsComp2.LocalRelations, Has.Count.EqualTo(EntityRelationsTestComponent.FieldCount));
-            Assert.That(targetRelationsComp.LocalRelations, Has.Count.EqualTo(EntityRelationsTestComponent.FieldCount));
-        }
-
-        entMan.DeleteEntity(ownerEnt2);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt), Is.True);
-            Assert.That(entMan.GetComponent<EntityRelationsComponent>(targetEnt).LocalRelations, Has.Count.EqualTo(0));
-        }
-    }
-
-    /// <summary>
-    /// Sets a relation between the owner and the first target, then sets a relation between owner and the second target,
-    /// then checks if the relation was properly cut between the owner and the first target.
-    /// </summary>
-    [Test]
-    public void Relation_Local_ReplaceRelation_Test()
-    {
-        Setup(out var entMan, out var ownerEnt, out var testComp, out var targetEnt1);
-        var targetEnt2 = entMan.Spawn();
-
-        SetLocalRelations(ownerEnt, testComp, targetEnt1, entMan);
-
-        // Collections have to be cleared manually since there's no way to know which entity is being replaced.
-        entMan.ClearLocalRelation(ownerEnt, testComp.LocalList, targetEnt1);
-        entMan.ClearLocalRelation(ownerEnt, testComp.LocalSet, targetEnt1);
-        entMan.ClearLocalRelation(ownerEnt, testComp.LocalDictKey, targetEnt1);
-        entMan.ClearLocalRelation(ownerEnt, testComp.LocalDictValue, targetEnt1, true);
-
-        SetLocalRelations(ownerEnt, testComp, targetEnt2, entMan);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(ownerEnt), Is.True);
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt2), Is.True);
-            Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt1), Is.True);
-            Assert.That(entMan.GetComponent<EntityRelationsComponent>(targetEnt1).LocalRelations, Has.Count.EqualTo(0));
-        }
-
-        var relationsComp = entMan.GetComponent<EntityRelationsComponent>(ownerEnt);
-        var targetRelationsComp = entMan.GetComponent<EntityRelationsComponent>(targetEnt2);
-
-        using (Assert.EnterMultipleScope())
-        {
-            AssertLocalTestCompTarget(testComp, targetEnt2);
-
-            Assert.That(relationsComp.LocalRelations, Has.Count.EqualTo(EntityRelationsTestComponent.FieldCount));
-            Assert.That(targetRelationsComp.LocalRelations, Has.Count.EqualTo(EntityRelationsTestComponent.FieldCount));
-        }
-    }
-
     private static void Setup(
         out IEntityManager entMan,
+        out EntityRelationsSystem sys,
         out EntityUid ownerEnt,
         out EntityRelationsTestComponent testComp,
         out EntityUid targetEnt)
     {
-        entMan = SimulationFactory().Resolve<IEntityManager>();
+        var factory = SimulationFactory();
+        entMan = factory.Resolve<IEntityManager>();
+        sys = factory.System<EntityRelationsSystem>();
         ownerEnt = entMan.Spawn(RelationProto);
         targetEnt = entMan.Spawn();
         testComp = entMan.GetComponent<EntityRelationsTestComponent>(ownerEnt);
@@ -688,13 +444,16 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
 
     private static void SetupMany(
         out IEntityManager entMan,
+        out EntityRelationsSystem sys,
         out EntityUid ownerEnt1,
         out EntityRelationsTestComponent testComp1,
         out EntityUid ownerEnt2,
         out EntityRelationsTestComponent testComp2,
         out EntityUid targetEnt)
     {
-        entMan = SimulationFactory().Resolve<IEntityManager>();
+        var factory = SimulationFactory();
+        entMan = factory.Resolve<IEntityManager>();
+        sys = factory.System<EntityRelationsSystem>();
         ownerEnt1 = entMan.Spawn(RelationProto);
         ownerEnt2 = entMan.Spawn(RelationProto);
         targetEnt = entMan.Spawn();
@@ -702,24 +461,14 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
         testComp2 = entMan.GetComponent<EntityRelationsTestComponent>(ownerEnt2);
     }
 
-    private static void SetRelations(EntityUid ownerEnt, EntityRelationsTestComponent testComp, EntityUid targetEnt, IEntityManager entMan)
+    private static void SetRelations(EntityUid ownerEnt, EntityRelationsTestComponent testComp, EntityUid targetEnt, EntityRelationsSystem sys)
     {
-        entMan.SetRelation(ownerEnt, ref testComp.Value, targetEnt);
-        entMan.SetRelation(ownerEnt, ref testComp.NullableValue, targetEnt);
-        entMan.AddRelation(ownerEnt, testComp.List, targetEnt);
-        entMan.AddRelation(ownerEnt, testComp.Set, targetEnt);
-        entMan.AddRelation(ownerEnt, testComp.DictKey, targetEnt, 1);
-        entMan.AddRelation(ownerEnt, testComp.DictValue, targetEnt, testComp.DictValue.Count + 1);
-    }
-
-    private static void SetLocalRelations(EntityUid ownerEnt, EntityRelationsTestComponent testComp, EntityUid targetEnt, IEntityManager entMan)
-    {
-        entMan.SetLocalRelation(ownerEnt, ref testComp.LocalValue, targetEnt);
-        entMan.SetLocalRelation(ownerEnt, ref testComp.LocalNullableValue, targetEnt);
-        entMan.AddLocalRelation(ownerEnt, testComp.LocalList, targetEnt);
-        entMan.AddLocalRelation(ownerEnt, testComp.LocalSet, targetEnt);
-        entMan.AddLocalRelation(ownerEnt, testComp.LocalDictKey, targetEnt, 1);
-        entMan.AddLocalRelation(ownerEnt, testComp.LocalDictValue, targetEnt, testComp.LocalDictValue.Count + 1);
+        sys.SetRelation(ownerEnt, ref testComp.Value, targetEnt);
+        sys.SetRelation(ownerEnt, ref testComp.NullableValue, targetEnt);
+        sys.AddRelation(ownerEnt, testComp.List, targetEnt);
+        sys.AddRelation(ownerEnt, testComp.Set, targetEnt);
+        sys.AddRelation(ownerEnt, testComp.DictKey, targetEnt, 1);
+        sys.AddRelation(ownerEnt, testComp.DictValue, targetEnt, testComp.DictValue.Count + 1);
     }
 
     private static void AssertTestCompTarget(EntityRelationsTestComponent testComp, EntityUid targetEnt)
@@ -748,45 +497,7 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
             Assert.That(testComp.List, Is.Empty);
             Assert.That(testComp.Set, Is.Empty);
             Assert.That(testComp.DictKey, Is.Empty);
-            Assert.That(testComp.DictValue,
-                Is.EquivalentTo(new Dictionary<int, EntityRelation>
-                {
-                    [1] = EntityRelation.Null
-                }));
-        }
-    }
-
-    private static void AssertLocalTestCompTarget(EntityRelationsTestComponent testComp, EntityUid targetEnt)
-    {
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(testComp.LocalValue.Entity, Is.EqualTo(targetEnt));
-            Assert.That(testComp.LocalNullableValue?.Entity, Is.EqualTo(targetEnt));
-            Assert.That(testComp.LocalList, Has.Count.EqualTo(1));
-            Assert.That(testComp.LocalSet, Has.Count.EqualTo(1));
-            Assert.That(testComp.LocalList, Does.Contain(new EntityRelation(targetEnt)));
-            Assert.That(testComp.LocalSet, Does.Contain(new EntityRelation(targetEnt)));
-            Assert.That(testComp.LocalDictKey, Has.Count.EqualTo(1));
-            Assert.That(testComp.LocalDictValue, Has.Count.EqualTo(1));
-            Assert.That(testComp.LocalDictKey, Does.ContainKey(new EntityRelation(targetEnt)));
-            Assert.That(testComp.LocalDictValue, Does.ContainValue(new EntityRelation(targetEnt)));
-        }
-    }
-
-    private static void AssertLocalTestCompEmpty(EntityRelationsTestComponent testComp)
-    {
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(testComp.LocalValue.Entity, Is.Null);
-            Assert.That(testComp.LocalNullableValue, Is.Null);
-            Assert.That(testComp.LocalList, Is.Empty);
-            Assert.That(testComp.LocalSet, Is.Empty);
-            Assert.That(testComp.LocalDictKey, Is.Empty);
-            Assert.That(testComp.LocalDictValue,
-                Is.EquivalentTo(new Dictionary<int, EntityRelation>
-                {
-                    [1] = EntityRelation.Null
-                }));
+            Assert.That(testComp.DictValue, Is.Empty);
         }
     }
 
@@ -827,24 +538,6 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
 
         [DataField]
         public Dictionary<int, EntityRelation> DictValue = new();
-
-        [DataField]
-        public EntityRelation LocalValue;
-
-        [DataField]
-        public EntityRelation? LocalNullableValue;
-
-        [DataField]
-        public List<EntityRelation> LocalList = new();
-
-        [DataField]
-        public HashSet<EntityRelation> LocalSet = new();
-
-        [DataField]
-        public Dictionary<EntityRelation, int> LocalDictKey = new();
-
-        [DataField]
-        public Dictionary<int, EntityRelation> LocalDictValue = new();
     }
 
     [Serializable, NetSerializable]
@@ -862,6 +555,8 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
     [Reflect(false)]
     private sealed partial class EntityRelationsTestSystem : EntitySystem
     {
+        [Dependency] private EntityRelationsSystem _relations = default!;
+
         public override void Initialize()
         {
             base.Initialize();
@@ -886,19 +581,6 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
                 if (value == args.Relation)
                     ent.Comp.DictValue[key] = EntityRelation.Null;
             }
-
-            if (ent.Comp.LocalValue == args.Relation)
-                ent.Comp.LocalValue = EntityRelation.Null;
-            if (ent.Comp.LocalNullableValue.HasValue && ent.Comp.LocalNullableValue.Value == args.Relation)
-                ent.Comp.LocalNullableValue = null;
-            ent.Comp.LocalList.Remove(args.Relation);
-            ent.Comp.LocalSet.Remove(args.Relation);
-            ent.Comp.LocalDictKey.Remove(args.Relation);
-            foreach (var (key, value) in ent.Comp.LocalDictValue)
-            {
-                if (value == args.Relation)
-                    ent.Comp.LocalDictValue[key] = EntityRelation.Null;
-            }
         }
 
         private void OnRelationsClear(Entity<EntityRelationsTestComponent> ent, ref EntityRelationShutdownEvent args)
@@ -912,32 +594,16 @@ internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
             {
                 ent.Comp.DictValue[key] = EntityRelation.Null;
             }
-
-            ent.Comp.LocalValue = EntityRelation.Null;
-            ent.Comp.LocalNullableValue = null;
-            ent.Comp.LocalList.Clear();
-            ent.Comp.LocalSet.Clear();
-            ent.Comp.LocalDictKey.Clear();
-            foreach (var key in ent.Comp.LocalDictValue.Keys)
-            {
-                ent.Comp.LocalDictValue[key] = EntityRelation.Null;
-            }
         }
 
         private void OnRelationRemove(Entity<EntityRelationsTestComponent> ent, ref ComponentRemove args)
         {
-            ClearRelation(ent.Owner, ref ent.Comp.Value);
-            ClearRelation(ent.Owner, ref ent.Comp.NullableValue);
-            ClearRelations(ent.Owner, ent.Comp.List);
-            ClearRelations(ent.Owner, ent.Comp.Set);
-            ClearRelations(ent.Owner, ent.Comp.DictKey);
-            ClearRelations(ent.Owner, ent.Comp.DictValue);
-            ClearRelation(ent.Owner, ref ent.Comp.LocalValue);
-            ClearRelation(ent.Owner, ref ent.Comp.LocalNullableValue);
-            ClearRelations(ent.Owner, ent.Comp.LocalList);
-            ClearRelations(ent.Owner, ent.Comp.LocalSet);
-            ClearRelations(ent.Owner, ent.Comp.LocalDictKey);
-            ClearRelations(ent.Owner, ent.Comp.LocalDictValue);
+            _relations.ClearRelation(ent.Owner, ref ent.Comp.Value);
+            _relations.ClearRelation(ent.Owner, ref ent.Comp.NullableValue);
+            _relations.ClearRelations(ent.Owner, ent.Comp.List);
+            _relations.ClearRelations(ent.Owner, ent.Comp.Set);
+            _relations.ClearRelations(ent.Owner, ent.Comp.DictKey);
+            _relations.ClearRelations(ent.Owner, ent.Comp.DictValue);
         }
 
         private void OnGetState(EntityUid uid, EntityRelationsTestComponent component, ref ComponentGetState args)

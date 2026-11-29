@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using JetBrains.Annotations;
 using Robust.Shared.IoC;
 using Robust.Shared.Network;
@@ -10,9 +11,22 @@ namespace Robust.Shared.GameObjects;
 /// </summary>
 public sealed partial class EntityRelationsSystem : EntitySystem
 {
+    // TODO Relations
+    // Consider allowing client-only relations.
+    // Currently the client just ignores this whole system.
     [Dependency] private INetManager _net = default!;
 
     [Dependency] private EntityQuery<EntityRelationsComponent> _relationsQuery;
+
+    /// <summary>
+    /// An array cache needed to iterate through <see cref="ICollection{T}"/>s without allocating.
+    /// </summary>
+    private EntityRelation[] _relationCache = new EntityRelation[16];
+
+    /// <summary>
+    /// An array cache needed to iterate through <see cref="ICollection{T}"/>s without allocating.
+    /// </summary>
+    private EntityUid[] _uidCache = new EntityUid[16];
 
     /// <summary>
     /// Sets whether the component should be removed when it's empty or not.
@@ -50,7 +64,6 @@ public sealed partial class EntityRelationsSystem : EntitySystem
     private void OnEntityRelationDelete(Entity<EntityRelationsComponent> ent, ref ComponentShutdown args)
     {
         ClearRelations(ent.AsNullable());
-        ClearLocalRelations(ent.AsNullable());
     }
 }
 

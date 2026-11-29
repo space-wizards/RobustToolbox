@@ -14,7 +14,7 @@ public partial record struct EntityRelation
     /// Reference to an entity that if not null guaranteed to have <see cref="EntityRelationsComponent"/>.
     /// </summary>
     [DataField]
-    public EntityUid? Entity;
+    public EntityUid? Entity { get; set; }
 
     /// <summary>
     /// Constructs an <see cref="EntityRelation"/> instance.

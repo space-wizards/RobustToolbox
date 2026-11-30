@@ -7,6 +7,7 @@ using Robust.Shared.Log;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
 using Robust.Shared.Reflection;
+using Robust.Shared.Toolshed.Errors;
 using Robust.Shared.Toolshed.Invocation;
 using Robust.Shared.Toolshed.Syntax;
 using Robust.Shared.Toolshed.TypeParsers;
@@ -61,8 +62,7 @@ public sealed partial class ToolshedManager
 
         if (e.NewStatus == SessionStatus.InGame)
         {
-            DebugTools.AssertNull(ctx.Session);
-            DebugTools.AssertNull(ctx.Shell);
+            // Shell may already have been re-attached by a command run before InGame.
             ctx.Shell = new ConsoleShell(_conHost, e.Session, false);
         }
     }
@@ -91,6 +91,11 @@ public sealed partial class ToolshedManager
             // Can't get a shell here.
             result = null;
             return false;
+        }
+        else if (ctx.Shell?.Player != session)
+        {
+            // Cached context lost its shell on disconnect, re-attach to the current session.
+            ctx.Shell = new ConsoleShell(_conHost, session, false);
         }
 
         ctx.ClearErrors();
@@ -123,6 +128,11 @@ public sealed partial class ToolshedManager
             ourCtx = new OldShellInvocationContext(session);
             _contexts[idx] = ourCtx;
         }
+        else if (session.Player != null && ourCtx.Shell?.Player != session.Player)
+        {
+            // Cached context lost its shell on disconnect, use the live one.
+            ourCtx.Shell = session;
+        }
 
         ourCtx.ClearErrors();
         ctx = ourCtx;
@@ -148,6 +158,14 @@ public sealed partial class ToolshedManager
     public bool InvokeCommand(IInvocationContext ctx, string command, object? input, out object? result)
     {
         ctx.ClearErrors();
+
+        // Null session == server console, NEVER run a player-owned context without its session.
+        if (ctx.User != null && ctx.Session == null)
+        {
+            ctx.ReportError(new DetachedSessionError());
+            result = null;
+            return false;
+        }
 
         var parser = new ParserContext(command, this, ctx.Environment);
         if (!CommandRun.TryParse(false, parser, input?.GetType(), null, false, out var expr, out _, out var err) || parser.Index < parser.MaxIndex)

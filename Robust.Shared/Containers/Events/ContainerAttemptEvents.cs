@@ -15,7 +15,14 @@ public abstract class ContainerAttemptEventBase : ICancellableEvent
         EntityUid = entityUid;
     }
 
+    /// <inheritdoc/>
     public bool Cancelled { get; set; }
+
+    /// <inheritdoc/>
+    public void Cancel() => Cancelled = true;
+
+    /// <inheritdoc/>
+    public void Uncancel() => Cancelled = false;
 }
 
 /// <summary>

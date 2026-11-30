@@ -20,13 +20,18 @@ namespace Robust.Shared.EntitySystemSubscriptionsGenerator;
 [Generator(LanguageNames.CSharp)]
 public class EntitySystemSubscriptionGenerator : IIncrementalGenerator
 {
+    private static INamedTypeSymbol GetSymbol(GeneratorSyntaxContext context)
+    {
+        var classDeclaration = (TypeDeclarationSyntax)context.Node;
+        return (INamedTypeSymbol)context.SemanticModel.GetDeclaredSymbol(classDeclaration)!;
+    }
+
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        var annotatedGenericEvents = context.SyntaxProvider
-            .ForAttributeWithMetadataName(
-                fullyQualifiedMetadataName: GenericEventAttributeName,
+        var typeDeclarations = context.SyntaxProvider
+            .CreateSyntaxProvider(
                 predicate: static (s, _) => s is TypeDeclarationSyntax,
-                transform: static (ctx, _) => (INamedTypeSymbol)ctx.TargetSymbol)
+                transform: static (ctx, _) => GetSymbol(ctx))
             .Collect();
 
         var annotatedEntitySystems = Aggregate(
@@ -63,7 +68,7 @@ public class EntitySystemSubscriptionGenerator : IIncrementalGenerator
 
         context.RegisterImplementationSourceOutput(
             // Only deal with types that have subscriptions.
-            annotatedEntitySystems.Combine(annotatedGenericEvents).Where(tuple => !tuple.Left.Subscriptions.IsEmpty),
+            annotatedEntitySystems.Combine(typeDeclarations).Where(tuple => !tuple.Left.Subscriptions.IsEmpty),
             (productionContext, tuple) =>
             {
                 var (partialTypeInfo, subscriptions) = tuple.Left;
@@ -88,9 +93,10 @@ public class EntitySystemSubscriptionGenerator : IIncrementalGenerator
                         // Gather all valid types for each type parameter based on constraints
                         foreach (var (_, constraints) in typeParameters)
                         {
-                            var filteredTypes = tuple.Right.Where(type => !constraints.Any(constraint =>
-                                !TypeSymbolHelper.Inherits(type, constraint) &&
-                                !TypeSymbolHelper.ImplementsInterface(type, constraint.ToString())));
+                            var filteredTypes = tuple.Right.Where(
+                                type => !constraints.Any(constraint =>
+                                    !type.InheritsFrom(constraint) &&
+                                    !type.ImplementsInterface(constraint.ToString())));
 
                             var validSubstitutions = filteredTypes
                                 .SelectMany(type => GetValidClosedTypes(type, tuple.Right))
@@ -201,8 +207,8 @@ using JetBrains.Annotations;
         {
             var constraints = typeParam.ConstraintTypes;
             var filteredTypes = allTypes.Where(t => !constraints.Any(constraint =>
-                !TypeSymbolHelper.Inherits(t, constraint) &&
-                !TypeSymbolHelper.ImplementsInterface(t, constraint.ToString())));
+                !t.InheritsFrom(constraint) &&
+                !t.ImplementsInterface(constraint.ToString())));
 
             var validSubstitutions = filteredTypes
                 .SelectMany(t => GetValidClosedTypes(t, allTypes))
@@ -278,7 +284,8 @@ using JetBrains.Annotations;
     {
         if (method.Parameters.Length != 2 ||
             method.Parameters[0].Type is not INamedTypeSymbol eventType ||
-            !method.Parameters[1].Type.ShittyTypeMatch(
+            !method.Parameters[1]
+                .Type.ShittyTypeMatch(
                 EntitySessionEventArgsTypeName
             ))
             return null;
@@ -320,7 +327,7 @@ using JetBrains.Annotations;
 
         if (entityType.OriginalDefinition.ToDisplayString() != EntityTypeName ||
             entityType.TypeArguments is not [INamedTypeSymbol componentType] ||
-            !TypeSymbolHelper.ImplementsInterface(componentType, IComponentTypeName))
+            !componentType.ImplementsInterface(IComponentTypeName))
             return null;
 
         var eventType = method.Parameters[1].Type as ITypeParameterSymbol;
@@ -368,7 +375,7 @@ using JetBrains.Annotations;
         return new SubscriptionInfo(method.Name, subType, parameters, GetTypes(args[0]), GetTypes(args[1]), genericInfo);
     }
 
-    private static GenericInfo? TryParseGeneric(IMethodSymbol method)
+    private static GenericMethodInfo? TryParseGeneric(IMethodSymbol method)
     {
         if (method.TypeParameters.Length < 1)
             return null;
@@ -378,10 +385,10 @@ using JetBrains.Annotations;
         // if any of the types will have type parameters, we will also need to fill them in.
         var result = method.TypeParameters
             .Where(typeParam => typeParam.ConstraintTypes.Length > 0)
-            .Select(typeParam => (typeParam.ToString(), typeParam.ConstraintTypes))
+            .Select(typeParam => new GenericInfo(typeParam.ToString(), typeParam.ConstraintTypes))
             .ToImmutableArray();
 
-        return new GenericInfo(result);
+        return new GenericMethodInfo(result);
     }
 
     /// <summary>
@@ -399,8 +406,7 @@ using JetBrains.Annotations;
     /// provided by the returned provider.
     private static IncrementalValueProvider<ImmutableArray<T>> Aggregate<T>(
         IncrementalValuesProvider<T> first,
-        params IncrementalValuesProvider<T>[] more
-    )
+        params IncrementalValuesProvider<T>[] more)
     {
         return more.Aggregate(
             first.Collect(),
@@ -412,7 +418,9 @@ using JetBrains.Annotations;
 
     private record struct EntitySystemInfo(PartialTypeInfo Type, EquatableArray<SubscriptionInfo> Subscriptions);
 
-    private record struct SubscriptionInfo(string MethodName, SubscriptionType Type, EquatableArray<string> TypeArgs, EquatableArray<string>? Before, EquatableArray<string>? After, GenericInfo? Generic);
+    private record struct SubscriptionInfo(string MethodName, SubscriptionType Type, EquatableArray<string> TypeArgs, EquatableArray<string>? Before, EquatableArray<string>? After, GenericMethodInfo? Generic);
 
-    private record struct GenericInfo(ImmutableArray<(string GenericParameterName, ImmutableArray<ITypeSymbol> GenericConstraintTypes)> TypeParameters);
+    private record struct GenericMethodInfo(ImmutableArray<GenericInfo> TypeParameters);
+
+    private record struct GenericInfo(string GenericParameterName, ImmutableArray<ITypeSymbol> GenericConstraintTypes);
 }

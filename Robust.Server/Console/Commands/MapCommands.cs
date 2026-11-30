@@ -44,14 +44,14 @@ namespace Robust.Server.Console.Commands
                 return;
             }
 
-            var immediate = false;
-            if (args.Length >= 3 && !bool.TryParse(args[2], out immediate))
+            var parallel = false;
+            if (args.Length >= 3 && !bool.TryParse(args[2], out parallel))
             {
                 shell.WriteError(Loc.GetString("cmd-parse-failure-bool", ("arg", args[2])));
                 return;
             }
 
-            bool saveSuccess = _ent.System<MapLoaderSystem>().TrySaveGrid(uid, new ResPath(args[1]), immediate: immediate);
+            bool saveSuccess = _ent.System<MapLoaderSystem>().TrySaveGrid(uid, new ResPath(args[1]), parallel: parallel);
             if (saveSuccess)
             {
                 shell.WriteLine("Save successful. Look in the user data directory.");
@@ -72,7 +72,7 @@ namespace Robust.Server.Console.Commands
                     var opts = CompletionHelper.UserFilePath(args[1], _resource.UserData);
                     return CompletionResult.FromHintOptions(opts, Loc.GetString("cmd-hint-savemap-path"));
                 case 3:
-                    return CompletionResult.FromHint(Loc.GetString("cmd-hint-savemap-immediate"));
+                    return CompletionResult.FromHint(Loc.GetString("cmd-hint-savemap-parallel"));
             }
             return CompletionResult.Empty;
         }
@@ -187,7 +187,7 @@ namespace Robust.Server.Console.Commands
                 case 3:
                     return CompletionResult.FromHint(Loc.GetString("cmd-hint-savemap-force"));
                 case 4:
-                    return CompletionResult.FromHint(Loc.GetString("cmd-hint-savemap-immediate"));
+                    return CompletionResult.FromHint(Loc.GetString("cmd-hint-savemap-parallel"));
             }
             return CompletionResult.Empty;
         }
@@ -226,15 +226,15 @@ namespace Robust.Server.Console.Commands
                 return;
             }
 
-            var immediate = false;
-            if (args.Length >= 4 && !bool.TryParse(args[3], out immediate))
+            var parallel = false;
+            if (args.Length >= 4 && !bool.TryParse(args[3], out parallel))
             {
                 shell.WriteError(Loc.GetString("cmd-parse-failure-bool", ("arg", args[3])));
                 return;
             }
 
             shell.WriteLine(Loc.GetString("cmd-savemap-attempt", ("mapId", mapId), ("path", args[1])));
-            bool saveSuccess = _system.GetEntitySystem<MapLoaderSystem>().TrySaveMap(mapId, new ResPath(args[1]), immediate: immediate);
+            bool saveSuccess = _system.GetEntitySystem<MapLoaderSystem>().TrySaveMap(mapId, new ResPath(args[1]), parallel: parallel);
             if (saveSuccess)
             {
                 shell.WriteLine(Loc.GetString("cmd-savemap-success"));
@@ -368,7 +368,7 @@ namespace Robust.Server.Console.Commands
                     var opts = CompletionHelper.UserFilePath(args[0], _resource.UserData);
                     return CompletionResult.FromHintOptions(opts, Loc.GetString("cmd-hint-savemap-path"));
                 case 2:
-                    return CompletionResult.FromHint(Loc.GetString("cmd-hint-savemap-immediate"));
+                    return CompletionResult.FromHint(Loc.GetString("cmd-hint-savemap-parallel"));
             }
             return CompletionResult.Empty;
         }
@@ -381,15 +381,15 @@ namespace Robust.Server.Console.Commands
                 return;
             }
 
-            var immediate = false;
-            if (args.Length >= 2 && !bool.TryParse(args[1], out immediate))
+            var parallel = false;
+            if (args.Length >= 2 && !bool.TryParse(args[1], out parallel))
             {
                 shell.WriteError(Loc.GetString("cmd-parse-failure-bool", ("arg", args[1])));
                 return;
             }
 
             shell.WriteLine(Loc.GetString("cmd-savegame-attempt", ("path", args[0])));
-            var saveSuccess = _system.GetEntitySystem<MapLoaderSystem>().TrySaveAllEntities(new ResPath(args[0]), immediate: immediate);
+            var saveSuccess = _system.GetEntitySystem<MapLoaderSystem>().TrySaveAllEntities(new ResPath(args[0]), parallel: parallel);
             if(saveSuccess)
             {
                 shell.WriteLine(Loc.GetString("cmd-savegame-success"));

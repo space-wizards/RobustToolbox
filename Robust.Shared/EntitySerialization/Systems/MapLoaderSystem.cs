@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
+using Microsoft.Extensions.ObjectPool;
 using Robust.Shared.Configuration;
 using Robust.Shared.ContentPack;
 using Robust.Shared.GameObjects;
@@ -51,12 +52,12 @@ public sealed partial class MapLoaderSystem : EntitySystem
     /// </summary>
     public const string SaveExtension = "rtsave";
 
-    private ZStdCompressionContext _zStdContext = default!;
+    private ObjectPool<ZStdCompressionContext> _zStdContexts = default!;
 
     /// <summary>
     /// A dictionary of file paths that are being saved and wait handles of the jobs that save them.
     /// </summary>
-    private readonly Dictionary<ResPath, WaitHandle> _savingHandlers = new();
+    private readonly Dictionary<ResPath, WaitHandle?> _savingHandlers = new();
 
     /// <summary>
     /// A queue of events that will be raised after the save job was finished.
@@ -66,8 +67,7 @@ public sealed partial class MapLoaderSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
-        _zStdContext = new ZStdCompressionContext();
-        _zStdContext.SetParameter(ZSTD_cParameter.ZSTD_c_compressionLevel, _config.GetCVar(CVars.MapSavesCompressLevel));
+        _zStdContexts = new DefaultObjectPool<ZStdCompressionContext>(new ZStdPolicy(_config));
     }
 
     public override void Shutdown()
@@ -75,12 +75,13 @@ public sealed partial class MapLoaderSystem : EntitySystem
         base.Shutdown();
 
         // Wait for all jobs to finish.
-        foreach (var (_, handle) in _savingHandlers)
+        var handles = _savingHandlers.Values.ToArray();
+        foreach (var handle in handles)
         {
-            handle.WaitOne();
+            handle?.WaitOne();
         }
 
-        _savingHandlers.Clear();
+        DebugTools.Assert(_savingHandlers.Count == 0);
         _writeEventQueue.Clear();
     }
 
@@ -94,15 +95,6 @@ public sealed partial class MapLoaderSystem : EntitySystem
         }
     }
 
-    /// <summary>
-    /// Generic method that writes a YAML data node into a file.
-    /// If the file has a special extension, the contents will be compressed using ZSTD,
-    /// otherwise it will be written as plain text.
-    /// </summary>
-    /// <remarks>This is a variation that doesn't run on a separate thread,
-    /// do not use this on the main thread while the main game is running or else it will lead to stuttering.</remarks>
-    /// <param name="path">Path to a file.</param>
-    /// <param name="data">Mapping data node to write.</param>
     public void WriteNow(ResPath path, MappingDataNode data)
     {
         Log.Info($"Saving serialized results to {path}");
@@ -116,7 +108,7 @@ public sealed partial class MapLoaderSystem : EntitySystem
         if (path.Extension == SaveExtension)
         {
             using var writer = _resourceManager.UserData.OpenWrite(path);
-            WriteCompressedZStd(writer, data, _zStdContext);
+            WriteCompressedZStd(writer, data, _zStdContexts);
         }
         else
         {
@@ -132,37 +124,41 @@ public sealed partial class MapLoaderSystem : EntitySystem
     /// If the file has a special extension, the contents will be compressed using ZSTD,
     /// otherwise it will be written as plain text.
     /// </summary>
-    /// <remarks>
-    /// This method runs on a separate thread in parallel to the game,
-    /// and doesn't apply the data right after execution.
-    /// If you need to ensure that the results were written before continuing, use <see cref="WriteNow"/>.
-    /// </remarks>
+    /// <remarks>This is a variation that doesn't run on a separate thread,
+    /// do not use this on the main thread while the main game is running or else it will lead to stuttering.</remarks>
     /// <param name="path">Path to a file.</param>
     /// <param name="data">Mapping data node to write.</param>
-    public void Write(ResPath path, MappingDataNode data)
+    /// <param name="parallel">If true, writing will be happening on the background thread.</param>
+    public void Write(ResPath path, MappingDataNode data, bool parallel)
     {
-        if (_savingHandlers.ContainsKey(path))
+        if (!parallel)
         {
-            // Either some admin is spamming with these commands, or the code works wrong.
-            Log.Error($"Tried to write to a file {path} which is already being saved!");
+            WriteNow(path, data);
             return;
         }
 
-        var job = new SaveSerializedJob(this)
+        lock (_savingHandlers)
         {
-            Path = path,
-            Data = data
-        };
-        var handler = _parallel.Process(job);
-        _savingHandlers.Add(path, handler);
-    }
+            if (_savingHandlers.ContainsKey(path))
+            {
+                // Either some admin is spamming with these commands, or the code works wrong.
+                Log.Error($"Tried to write to a file {path} which is already being saved!");
+                return;
+            }
 
-    public void Write(ResPath path, MappingDataNode data, bool immediate)
-    {
-        if (immediate)
-            WriteNow(path, data);
-        else
-            Write(path, data);
+            var job = new SaveSerializedJob(this)
+            {
+                Path = path,
+                Data = data,
+            };
+
+            _savingHandlers.Add(path, null);
+
+            var handler = _parallel.Process(job);
+
+            if (_savingHandlers.ContainsKey(path))
+                _savingHandlers[path] = handler;
+        }
     }
 
     /// <summary>
@@ -182,8 +178,8 @@ public sealed partial class MapLoaderSystem : EntitySystem
     /// </summary>
     /// <param name="target">Target stream to write in.</param>
     /// <param name="data">Mapping data node to compress into the specified path.</param>
-    /// <param name="zStdContext">ZStd context to use for compression.</param>
-    private static void WriteCompressedZStd(Stream target, MappingDataNode data, ZStdCompressionContext zStdContext)
+    /// <param name="zStdContexts">ZStd context object pool to use for compression.</param>
+    private static void WriteCompressedZStd(Stream target, MappingDataNode data, ObjectPool<ZStdCompressionContext> zStdContexts)
     {
         using var uncompressedStream = new MemoryStream(Encoding.UTF8.GetBytes(data.ToString()));
 
@@ -199,7 +195,9 @@ public sealed partial class MapLoaderSystem : EntitySystem
             // Write the uncompressed length into the first 4 bytes
             BitConverter.TryWriteBytes(buf.AsSpan(0, 4), uncompressed.Count);
 
-            var compressedLength = zStdContext.Compress2(
+            var compressedLength = zStdContexts
+                .Get()
+                .Compress2(
                 buf.AsSpan(4, bound),
                 uncompressed.AsSpan());
 
@@ -222,17 +220,17 @@ public sealed partial class MapLoaderSystem : EntitySystem
                 return false;
 
             Log.Info($"Loading file: {resPath}");
-            return TryReadCompressedFile(fileStream, out data);
+            return TryReadCompressedFile(fileStream, Log, out data);
         }
 
         if (!TryGetReader(resPath, out var reader))
             return false;
 
         Log.Info($"Loading file: {resPath}");
-        return TryReadFile(reader, out data);
+        return TryReadFile(reader, Log, out data);
     }
 
-    private static bool TryReadFile(TextReader reader, [NotNullWhen(true)] out MappingDataNode? data, ISawmill? log = null)
+    private static bool TryReadFile(TextReader reader, ISawmill log, [NotNullWhen(true)] out MappingDataNode? data)
     {
         data = null;
 
@@ -263,9 +261,10 @@ public sealed partial class MapLoaderSystem : EntitySystem
     /// Tries to read a ZSTD compressed save file from a file path.
     /// </summary>
     /// <param name="fileStream">The target file stream to decompress and read.</param>
+    /// <param name="log">Logger instance to use.</param>
     /// <param name="data">The decompressed map data.</param>
     /// <returns>True if the file was read successfully.</returns>
-    private static bool TryReadCompressedFile(Stream fileStream, [NotNullWhen(true)] out MappingDataNode? data)
+    private static bool TryReadCompressedFile(Stream fileStream, ISawmill log, [NotNullWhen(true)] out MappingDataNode? data)
     {
         data = null;
         var intBuf = new byte[4];
@@ -284,7 +283,7 @@ public sealed partial class MapLoaderSystem : EntitySystem
             DebugTools.Assert(uncompressedSize == decompressedStream.Length);
 
             using var reader = new StreamReader(decompressedStream);
-            return TryReadFile(reader, out data);
+            return TryReadFile(reader, log, out data);
         }
     }
 
@@ -366,12 +365,34 @@ public sealed partial class MapLoaderSystem : EntitySystem
 
         public void Execute()
         {
-            System.WriteNow(Path, Data);
-            System._writeEventQueue.Enqueue(new AfterSerializationWriteEvent(Path));
-            lock (System._savingHandlers)
+            try
             {
-                System._savingHandlers.Remove(Path);
+                System.WriteNow(Path, Data);
+                System._writeEventQueue.Enqueue(new AfterSerializationWriteEvent(Path));
             }
+            finally
+            {
+                lock (System._savingHandlers)
+                {
+                    System._savingHandlers.Remove(Path);
+                }
+            }
+        }
+    }
+
+    private sealed class ZStdPolicy(IConfigurationManager configMan) : PooledObjectPolicy<ZStdCompressionContext>
+    {
+        public override ZStdCompressionContext Create()
+        {
+            var context = new ZStdCompressionContext();
+            context.SetParameter(ZSTD_cParameter.ZSTD_c_compressionLevel, configMan.GetCVar(CVars.MapSavesCompressLevel));
+            return context;
+        }
+
+        public override bool Return(ZStdCompressionContext context)
+        {
+            context.SetParameter(ZSTD_cParameter.ZSTD_c_compressionLevel, configMan.GetCVar(CVars.MapSavesCompressLevel));
+            return true;
         }
     }
 }

@@ -164,7 +164,7 @@ cmd-savemap-error = Could not save map! See server log for details.
 cmd-hint-savemap-id = <MapID>
 cmd-hint-savemap-path = <Path>
 cmd-hint-savemap-force = [bool]
-cmd-hint-savemap-immediate = [bool]
+cmd-hint-savemap-parallel = [bool]
 
 cmd-loadmap-desc = Loads a map from disk into the game.
 cmd-loadmap-help = Usage: {$command} <MapID> <Path> [x] [y] [rotation] [consistentUids]
@@ -178,7 +178,7 @@ cmd-hint-loadmap-rotation = [rotation]
 cmd-hint-loadmap-uids = [float]
 
 cmd-savegame-desc = Serializes all game entities to disk. Will save all entities, paused an unpaused.
-cmd-savegame-help = savegame <Path> [immediate]
+cmd-savegame-help = savegame <Path> [parallel]
 cmd-savegame-attempt = Attempting to save full game state to {$path}.
 cmd-savegame-success = Game state successfully saved.
 cmd-savegame-error = Could not save the game state! See server log for details.

@@ -665,8 +665,10 @@ public sealed partial class EntityRelationsSystem
         if (related == null)
             return;
 
-        DebugTools.Assert(MetaData(owner).EntityLifeStage <= EntityLifeStage.Initializing);
-        DebugTools.Assert(MetaData(related.Value).EntityLifeStage <= EntityLifeStage.Initializing);
+        if (MetaData(owner).EntityLifeStage > EntityLifeStage.Initializing
+            || MetaData(related.Value).EntityLifeStage > EntityLifeStage.Initializing)
+            return;
+
         EnsureComp<EntityRelationsComponent>(owner).Relations.Add(related.Value);
         EnsureComp<EntityRelationsComponent>(related.Value).Relations.Add(owner);
     }
@@ -681,13 +683,17 @@ public sealed partial class EntityRelationsSystem
         if (_net.IsClient)
             return;
 
+        if (MetaData(owner).EntityLifeStage > EntityLifeStage.Initializing)
+            return;
+
         var ownerComp = EnsureComp<EntityRelationsComponent>(owner);
-        DebugTools.Assert(MetaData(owner).EntityLifeStage <= EntityLifeStage.Initializing);
         Extensions.EnsureLength(ref _uidCache, related.Count);
         related.CopyTo(_uidCache, 0);
         foreach (var rel in _uidCache.AsSpan(0, related.Count))
         {
-            DebugTools.Assert(MetaData(rel).EntityLifeStage <= EntityLifeStage.Initializing);
+            if (MetaData(owner).EntityLifeStage > EntityLifeStage.Initializing)
+                continue;
+
             ownerComp.Relations.Add(rel);
             EnsureComp<EntityRelationsComponent>(rel).Relations.Add(owner);
         }
@@ -703,13 +709,17 @@ public sealed partial class EntityRelationsSystem
         if (_net.IsClient)
             return;
 
+        if (MetaData(owner).EntityLifeStage > EntityLifeStage.Initializing)
+            return;
+
         var ownerComp = EnsureComp<EntityRelationsComponent>(owner);
-        DebugTools.Assert(MetaData(owner).EntityLifeStage <= EntityLifeStage.Initializing);
         Extensions.EnsureLength(ref _uidCache, related.Count);
         related.Keys.CopyTo(_uidCache, 0);
         foreach (var rel in _uidCache.AsSpan(0, related.Count))
         {
-            DebugTools.Assert(MetaData(rel).EntityLifeStage <= EntityLifeStage.Initializing);
+            if (MetaData(owner).EntityLifeStage > EntityLifeStage.Initializing)
+                continue;
+
             ownerComp.Relations.Add(rel);
             EnsureComp<EntityRelationsComponent>(rel).Relations.Add(owner);
         }
@@ -725,13 +735,17 @@ public sealed partial class EntityRelationsSystem
         if (_net.IsClient)
             return;
 
+        if (MetaData(owner).EntityLifeStage > EntityLifeStage.Initializing)
+            return;
+
         var ownerComp = EnsureComp<EntityRelationsComponent>(owner);
-        DebugTools.Assert(MetaData(owner).EntityLifeStage <= EntityLifeStage.Initializing);
         Extensions.EnsureLength(ref _uidCache, related.Count);
         related.Values.CopyTo(_uidCache, 0);
         foreach (var rel in _uidCache.AsSpan(0, related.Count))
         {
-            DebugTools.Assert(MetaData(rel).EntityLifeStage <= EntityLifeStage.Initializing);
+            if (MetaData(owner).EntityLifeStage > EntityLifeStage.Initializing)
+                continue;
+
             ownerComp.Relations.Add(rel);
             EnsureComp<EntityRelationsComponent>(rel).Relations.Add(owner);
         }

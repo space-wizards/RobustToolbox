@@ -45,6 +45,7 @@ END TEMPLATE-->
 * EntityQueries now contain methods to ensure and remove components, using the faster TryComps of the queries.
 * Added Reanchoring field to AnchorStateChangedEvent. Also added Reanchor arg to Unanchor if you are manually re-anchoring entities.
 * Added client-side `ReenteredPvsEvent` raised directed on entities after they re-enter PVS.
+* Added `IAssemblyReportManager`: the server periodically asks clients which assemblies are loaded in their process and raises `ClientFlagged` when a runtime patching library (Harmony, MonoMod) shows up or a client stops answering. Configured with the `net.assembly_report_interval`, `net.assembly_report_timeout` and `net.assembly_report_flagged` CVars.
 
 ### Bugfixes
 

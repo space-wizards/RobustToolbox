@@ -9,6 +9,7 @@ using Robust.Server.DataMetrics;
 using Robust.Server.GameObjects;
 using Robust.Server.GameStates;
 using Robust.Server.Log;
+using Robust.Server.Network;
 using Robust.Server.Network.Transfer;
 using Robust.Server.Placement;
 using Robust.Server.Player;
@@ -83,6 +84,7 @@ namespace Robust.Server
         [Dependency] private ITimerManager _timerManager = default!;
         [Dependency] private IServerGameStateManager _stateManager = default!;
         [Dependency] private IServerNetManager _network = default!;
+        [Dependency] private AssemblyReportManager _assemblyReports = default!;
         [Dependency] private ISystemConsoleManager _systemConsole = default!;
         [Dependency] private ITaskManager _taskManager = default!;
         [Dependency] private IRuntimeLog _runtimeLog = default!;
@@ -366,6 +368,7 @@ namespace Robust.Server
             _config.SetupNetworking();
             _playerManager.Initialize(MaxPlayers);
             _playerManager.PlayerStatusChanged += OnPlayerStatusChanged;
+            _assemblyReports.Initialize();
             _placement.Initialize();
             _viewVariables.Initialize();
 
@@ -747,6 +750,7 @@ namespace Robust.Server
             {
                 _consoleHost.CommandBufferExecute();
                 _timerManager.UpdateTimers(frameEventArgs);
+                _assemblyReports.Update();
             }
 
             using (TickUsage.WithLabels("AsyncTasks").NewTimer())

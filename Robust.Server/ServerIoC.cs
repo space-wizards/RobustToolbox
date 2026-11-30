@@ -5,6 +5,7 @@ using Robust.Server.DataMetrics;
 using Robust.Server.GameObjects;
 using Robust.Server.GameStates;
 using Robust.Server.Localization;
+using Robust.Server.Network;
 using Robust.Server.Network.Transfer;
 using Robust.Server.Placement;
 using Robust.Server.Player;
@@ -73,6 +74,8 @@ namespace Robust.Server
             deps.Register<IReplayRecordingManagerInternal, ReplayRecordingManager>();
             deps.Register<IServerReplayRecordingManager, ReplayRecordingManager>();
             deps.Register<IServerNetManager, NetManager>();
+            deps.Register<IAssemblyReportManager, AssemblyReportManager>();
+            deps.Register<AssemblyReportManager, AssemblyReportManager>();
             deps.Register<IStatusHost, StatusHost>();
             deps.Register<ISystemConsoleManager, SystemConsoleManager>();
             deps.Register<ITileDefinitionManager, TileDefinitionManager>();

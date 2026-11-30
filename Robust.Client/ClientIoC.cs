@@ -11,6 +11,7 @@ using Robust.Client.HWId;
 using Robust.Client.Input;
 using Robust.Client.Localization;
 using Robust.Client.Map;
+using Robust.Client.Network;
 using Robust.Client.Network.Transfer;
 using Robust.Client.Placement;
 using Robust.Client.Player;
@@ -83,6 +84,7 @@ namespace Robust.Client
             deps.Register<IResourceCache, ResourceCache>();
             deps.Register<IResourceCacheInternal, ResourceCache>();
             deps.Register<IClientNetManager, NetManager>();
+            deps.Register<AssemblyReporter>();
             deps.Register<EntityManager, ClientEntityManager>();
             deps.Register<ClientEntityManager>();
             deps.Register<IClientEntityManager, ClientEntityManager>();

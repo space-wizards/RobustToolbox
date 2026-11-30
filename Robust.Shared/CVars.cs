@@ -481,6 +481,29 @@ namespace Robust.Shared
         public static readonly CVarDef<bool> NetHWId =
             CVarDef.Create("net.hwid", true, CVar.SERVERONLY);
 
+        /// <summary>
+        /// How often, in seconds, the server asks each client which assemblies are loaded in its process.
+        /// 0 turns the check off.
+        /// </summary>
+        /// <remarks>
+        /// The game never loads runtime patching libraries, so finding one means something injected code into the
+        /// client. This only reports to the server; it does not stop a determined attacker who also patches the reply.
+        /// </remarks>
+        public static readonly CVarDef<float> NetAssemblyReportInterval =
+            CVarDef.Create("net.assembly_report_interval", 300f, CVar.SERVERONLY);
+
+        /// <summary>
+        /// Seconds a client has to answer an assembly report request before it is flagged for not answering.
+        /// </summary>
+        public static readonly CVarDef<float> NetAssemblyReportTimeout =
+            CVarDef.Create("net.assembly_report_timeout", 30f, CVar.SERVERONLY);
+
+        /// <summary>
+        /// Comma-separated, case-insensitive assembly name prefixes that get a client flagged when found in its report.
+        /// </summary>
+        public static readonly CVarDef<string> NetAssemblyReportFlagged =
+            CVarDef.Create("net.assembly_report_flagged", "0Harmony,HarmonyLib,MonoMod.", CVar.SERVERONLY);
+
         /**
          * TRANSFER
          */

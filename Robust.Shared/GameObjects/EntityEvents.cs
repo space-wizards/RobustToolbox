@@ -10,7 +10,6 @@ public delegate void EntityEventHandler<in T>(T ev);
 public delegate void EntityEventRefHandler<T>(ref T ev);
 public delegate void EntitySessionEventHandler<in T>(T msg, EntitySessionEventArgs args);
 
-[Obsolete("Add [Serializable, NetSerializable] attribute to the message manually instead in case if serialization is required")]
 [Serializable, NetSerializable]
 public abstract class EntityEventArgs;
 

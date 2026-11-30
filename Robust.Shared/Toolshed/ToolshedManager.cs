@@ -95,7 +95,7 @@ public sealed partial class ToolshedManager
         }
         else if (ctx.Shell?.Player != session)
         {
-            // Cached context lost its shell on disconnect, re-attach to the current session
+            // Cached context lost its shell on disconnect, re-attach to the current session.
             ctx.Shell = new ConsoleShell(_conHost, session, false);
         }
 
@@ -131,7 +131,7 @@ public sealed partial class ToolshedManager
         }
         else if (session.Player != null && ourCtx.Shell?.Player != session.Player)
         {
-            // Cached context lost its shell on disconnect, use the live one
+            // Cached context lost its shell on disconnect, use the live one.
             ourCtx.Shell = session;
         }
 
@@ -160,7 +160,7 @@ public sealed partial class ToolshedManager
         ctx.ClearErrors();
         result = null;
 
-        // Null session == server console, NEVER run a player-owned context without its session
+        // Null session == server console, NEVER run a player-owned context without its session.
         if (ctx.User != null && ctx.Session == null)
         {
             ctx.ReportError(new DetachedSessionError());

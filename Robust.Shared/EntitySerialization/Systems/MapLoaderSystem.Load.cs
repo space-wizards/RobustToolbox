@@ -90,7 +90,7 @@ public sealed partial class MapLoaderSystem
     {
         result = null;
 
-        if (!TryReadFile(reader, out var data))
+        if (!TryReadFile(reader, Log, out var data))
             return false;
 
         return TryLoadGeneric(data, source, out result, options);
@@ -108,7 +108,7 @@ public sealed partial class MapLoaderSystem
     {
         result = null;
 
-        if (!TryReadFile(new StreamReader(stream, leaveOpen: true), out var data))
+        if (!TryReadFile(new StreamReader(stream, leaveOpen: true), Log, out var data))
             return false;
 
         return TryLoadGeneric(data, source, out result, options);

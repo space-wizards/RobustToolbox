@@ -4,7 +4,7 @@ using Robust.Shared.GameObjects;
 
 namespace Robust.Shared.Containers;
 
-public abstract class ContainerAttemptEventBase : CancellableEntityEventArgs
+public abstract class ContainerAttemptEventBase : ICancellableEvent
 {
     public readonly BaseContainer Container;
     public readonly EntityUid EntityUid;
@@ -14,6 +14,8 @@ public abstract class ContainerAttemptEventBase : CancellableEntityEventArgs
         Container = container;
         EntityUid = entityUid;
     }
+
+    public bool Cancelled { get; set; }
 }
 
 /// <summary>

@@ -20,15 +20,6 @@ namespace Robust.Shared.EntitySystemSubscriptionsGenerator;
 [Generator(LanguageNames.CSharp)]
 public class EntitySystemSubscriptionGenerator : IIncrementalGenerator
 {
-    private static readonly DiagnosticDescriptor NotPartial = new(
-        Diagnostics.IdNonPartialContainingTypeForGeneratedSubscription,
-        "Containing class must be declared as Partial",
-        "Method is declared in type \"{0}\" which is not Partial",
-        "Usage",
-        DiagnosticSeverity.Error,
-        true
-    );
-
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         var annotatedGenericEvents = context.SyntaxProvider
@@ -76,7 +67,7 @@ public class EntitySystemSubscriptionGenerator : IIncrementalGenerator
             (productionContext, tuple) =>
             {
                 var (partialTypeInfo, subscriptions) = tuple.Left;
-                if (partialTypeInfo.CheckPartialDiagnostic(productionContext, NotPartial))
+                if (!partialTypeInfo.IsValid)
                     return;
 
                 var subscriptionsSyntax = new StringBuilder();
@@ -287,8 +278,7 @@ using JetBrains.Annotations;
     {
         if (method.Parameters.Length != 2 ||
             method.Parameters[0].Type is not INamedTypeSymbol eventType ||
-            !TypeSymbolHelper.ShittyTypeMatch(
-                method.Parameters[1].Type,
+            !method.Parameters[1].Type.ShittyTypeMatch(
                 EntitySessionEventArgsTypeName
             ))
             return null;
@@ -308,7 +298,8 @@ using JetBrains.Annotations;
 
         if (entityType.OriginalDefinition.ToDisplayString() != EntityTypeName ||
             entityType.TypeArguments is not [INamedTypeSymbol componentType] ||
-            !TypeSymbolHelper.ImplementsInterface(componentType, IComponentTypeName))
+            componentType.NullableAnnotation == NullableAnnotation.Annotated ||
+            !componentType.ImplementsInterface(IComponentTypeName))
             return null;
 
         return [componentType.ToString(), eventType.ToString()];
@@ -353,8 +344,9 @@ using JetBrains.Annotations;
             method.Parameters[0].Type is not INamedTypeSymbol entityUidType ||
             method.Parameters[1].Type is not INamedTypeSymbol componentType ||
             method.Parameters[2].Type is not INamedTypeSymbol eventType ||
-            !TypeSymbolHelper.ShittyTypeMatch(entityUidType, EntityUidTypeName) ||
-            !TypeSymbolHelper.ImplementsInterface(componentType, IComponentTypeName))
+            !entityUidType.ShittyTypeMatch(EntityUidTypeName) ||
+            componentType.NullableAnnotation == NullableAnnotation.Annotated ||
+            !componentType.ImplementsInterface(IComponentTypeName))
             return null;
 
         return [componentType.ToString(), eventType.ToString()];

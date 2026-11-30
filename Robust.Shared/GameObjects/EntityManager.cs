@@ -180,37 +180,45 @@ namespace Robust.Shared.GameObjects
                 return false;
             }
 
-            var comps = _entCompIndex[uid];
             var hasIgnoredComps = ignoredComps is { Count: > 0 };
+            FixedArray32<IComponent?> compsFixed = default;
+            var comps = CopyComponents(uid, compsFixed.AsSpan, out var rented);
 
-            // Fast check if the component counts match.
-            if (prototype.Components.Count + 2 != comps.Count)
-                return false;
-
-            foreach (var component in comps)
+            try
             {
-                if (component.Deleted)
+                // Fast check if the component counts match.
+                if (prototype.Components.Count + 2 != comps.Length)
                     return false;
 
-                var compType = component.GetType();
+                foreach (var component in comps)
+                {
+                    if (component == null || component.Deleted)
+                        return false;
 
-                if (compType == _xformReg.Type || compType == _metaReg.Type)
-                    continue;
+                    var compType = component.GetType();
 
-                var compReg = _componentFactory.GetRegistration(compType);
+                    if (compType == _xformReg.Type || compType == _metaReg.Type)
+                        continue;
 
-                if (hasIgnoredComps && ignoredComps!.Contains(compReg.Name))
-                    continue;
+                    var compReg = _componentFactory.GetRegistration(compType);
 
-                // If the component isn't on the prototype then it's custom.
-                if (!prototype.Components.TryGetValue(compReg.Name, out var protoEntry))
-                    return false;
+                    if (hasIgnoredComps && ignoredComps!.Contains(compReg.Name))
+                        continue;
 
-                if (!_serManager.DataFieldEquals(compReg.Type, component, protoEntry.Component, _context))
-                    return false;
+                    // If the component isn't on the prototype then it's custom.
+                    if (!prototype.Components.TryGetValue(compReg.Name, out var protoEntry))
+                        return false;
+
+                    if (!_serManager.DataFieldEquals(compReg.Type, component, protoEntry.Component, _context))
+                        return false;
+                }
+
+                return true;
             }
-
-            return true;
+            finally
+            {
+                ReturnComponents(rented);
+            }
         }
 
         public virtual void Startup()
@@ -302,10 +310,14 @@ namespace Robust.Shared.GameObjects
             _componentCullHistogram = histogram?.WithLabels("ComponentCull");
         }
 
-        internal virtual void ProcessQueueudDeletions()
+        internal void ProcessQueueudDeletions()
         {
             while (QueuedDeletions.TryDequeue(out var uid))
             {
+                // The deletion may have been canceled since it was queued.
+                if (!QueuedDeletionsSet.Remove(uid))
+                    continue;
+
                 DeleteEntity(uid);
             }
 
@@ -355,9 +367,7 @@ namespace Robust.Shared.GameObjects
             if (coordinates.MapId == MapId.Nullspace)
             {
                 transform._parent = EntityUid.Invalid;
-#pragma warning disable CS0618 // AnchorEntity/Unanchor only work on initialized entities
-                transform.Anchored = false;
-#pragma warning restore CS0618
+                _xforms.SetAnchored((newEntity, transform), false);
                 return newEntity;
             }
 
@@ -434,7 +444,7 @@ namespace Robust.Shared.GameObjects
             MetaDataComponent? meta = null,
             bool isUnclassifiedChange = true)
         {
-            DebugTools.Assert(component.GetType().HasCustomAttribute<NetworkedComponentAttribute>(),
+            DebugTools.Assert(component.Networked,
                 $"Attempted to dirty a non-networked component: {component.GetType()}");
             DebugTools.AssertOwner(uid, component);
 
@@ -454,7 +464,7 @@ namespace Robust.Shared.GameObjects
         internal void DirtyInternal<T>(Entity<T> ent, MetaDataComponent? meta = null, bool isUnclassifiedChange = true)
             where T : IComponent
         {
-            DebugTools.Assert(ent.Comp.GetType().HasCustomAttribute<NetworkedComponentAttribute>(),
+            DebugTools.Assert(ent.Comp.Networked,
                 $"Attempted to dirty a non-networked component: {ent.Comp.GetType()}");
 
             if (ent.Comp.LifeStage >= ComponentLifeStage.Removing || !ent.Comp.NetSyncEnabled)
@@ -469,9 +479,9 @@ namespace Robust.Shared.GameObjects
             where T1 : IComponent
             where T2 : IComponent
         {
-            DebugTools.Assert(ent.Comp1.GetType().HasCustomAttribute<NetworkedComponentAttribute>(),
+            DebugTools.Assert(ent.Comp1.Networked,
                 $"Attempted to dirty a non-networked component: {ent.Comp1.GetType()}");
-            DebugTools.Assert(ent.Comp2.GetType().HasCustomAttribute<NetworkedComponentAttribute>(),
+            DebugTools.Assert(ent.Comp2.Networked,
                 $"Attempted to dirty a non-networked component: {ent.Comp2.GetType()}");
 
             // We're not gonna bother checking ent.Comp.NetSyncEnabled
@@ -487,11 +497,11 @@ namespace Robust.Shared.GameObjects
             where T2 : IComponent
             where T3 : IComponent
         {
-            DebugTools.Assert(ent.Comp1.GetType().HasCustomAttribute<NetworkedComponentAttribute>(),
+            DebugTools.Assert(ent.Comp1.Networked,
                 $"Attempted to dirty a non-networked component: {ent.Comp1.GetType()}");
-            DebugTools.Assert(ent.Comp2.GetType().HasCustomAttribute<NetworkedComponentAttribute>(),
+            DebugTools.Assert(ent.Comp2.Networked,
                 $"Attempted to dirty a non-networked component: {ent.Comp2.GetType()}");
-            DebugTools.Assert(ent.Comp3.GetType().HasCustomAttribute<NetworkedComponentAttribute>(),
+            DebugTools.Assert(ent.Comp3.Networked,
                 $"Attempted to dirty a non-networked component: {ent.Comp3.GetType()}");
 
             // We're not gonna bother checking ent.Comp.NetSyncEnabled
@@ -509,13 +519,13 @@ namespace Robust.Shared.GameObjects
             where T3 : IComponent
             where T4 : IComponent
         {
-            DebugTools.Assert(ent.Comp1.GetType().HasCustomAttribute<NetworkedComponentAttribute>(),
+            DebugTools.Assert(ent.Comp1.Networked,
                 $"Attempted to dirty a non-networked component: {ent.Comp1.GetType()}");
-            DebugTools.Assert(ent.Comp2.GetType().HasCustomAttribute<NetworkedComponentAttribute>(),
+            DebugTools.Assert(ent.Comp2.Networked,
                 $"Attempted to dirty a non-networked component: {ent.Comp2.GetType()}");
-            DebugTools.Assert(ent.Comp3.GetType().HasCustomAttribute<NetworkedComponentAttribute>(),
+            DebugTools.Assert(ent.Comp3.Networked,
                 $"Attempted to dirty a non-networked component: {ent.Comp3.GetType()}");
-            DebugTools.Assert(ent.Comp4.GetType().HasCustomAttribute<NetworkedComponentAttribute>(),
+            DebugTools.Assert(ent.Comp4.Networked,
                 $"Attempted to dirty a non-networked component: {ent.Comp4.GetType()}");
 
             // We're not gonna bother checking ent.Comp.NetSyncEnabled
@@ -537,7 +547,7 @@ namespace Robust.Shared.GameObjects
             if (Deleted(uid.Value))
                 return false;
 
-            if (QueuedDeletionsSet.Contains(uid.Value))
+            if (IsQueuedForDeletion(uid.Value))
                 return false;
 
             QueueDeleteEntity(uid);
@@ -573,8 +583,10 @@ namespace Robust.Shared.GameObjects
 
         /// <summary>
         /// Shuts-down and removes given Entity. This is also broadcast to all clients.
+        /// On the client this predicts the deletion: a networked entity is detached to nullspace and then either
+        /// restored or actually deleted by state handling.
         /// </summary>
-        public void DeleteEntity(EntityUid e, MetaDataComponent meta, TransformComponent xform)
+        public virtual void DeleteEntity(EntityUid e, MetaDataComponent meta, TransformComponent xform)
         {
             // Some UIs get disposed after entity-manager has shut down and already deleted all entities.
             if (!Started)
@@ -608,7 +620,7 @@ namespace Robust.Shared.GameObjects
                     // This is seemingly pretty error prone ATM, and I'm not even sure if it should be supported?
 
                     // Just in case it HAS somehow been added, make sure we remove it.
-                    if (TransformQuery.TryComp(xform.ParentUid, out parentXform) && parentXform._children.Remove(e))
+                    if (TransformQuery.TryComp(xform.ParentUid, out parentXform) && parentXform.RemoveChild(e))
                         DebugTools.Assert($"Child entity {ToPrettyString(e)} was added to the parent's child set prior to being initialized?");
 
                     parentXform = null;
@@ -653,7 +665,7 @@ namespace Robust.Shared.GameObjects
                 if (!MetaQuery.TryGetComponent(child, out var childMeta) || childMeta.EntityDeleted)
                 {
                     _sawmill.Error($"A deleted entity was still the transform child of another entity. Parent: {ToPrettyString(uid, metadata)}.");
-                    xform._children.Remove(child);
+                    xform.RemoveChild(child);
                     continue;
                 }
 
@@ -698,22 +710,33 @@ namespace Robust.Shared.GameObjects
                 _sawmill.Error($"Failed to delete all children of entity: {ToPrettyString(uid)}");
 
             // Shut down all components.
-            foreach (var component in InSafeOrder(_entCompIndex[uid]))
+            // Reverse CompIdx order.
+            FixedArray32<IComponent?> compsFixed = default;
+            var shutdown = CopyComponents(uid, compsFixed.AsSpan, out var rented);
+            try
             {
-                if (component.Running)
+                for (var i = shutdown.Length - 1; i >= 0; i--)
                 {
-                    try
+                    var component = shutdown[i]!;
+                    if (component.Running)
                     {
-                        LifeShutdown(uid, component, _componentFactory.GetIndex(component.GetType()));
-                    }
-                    catch (Exception e)
-                    {
-                        _sawmill.Error($"Caught exception while trying to call shutdown on component of entity '{ToPrettyString(uid, metadata)}'\n{e}");
+                        try
+                        {
+                            LifeShutdown(uid, component, metadata, _componentFactory.GetIndex(component.GetType()));
+                        }
+                        catch (Exception e)
+                        {
+                            _sawmill.Error($"Caught exception while trying to call shutdown on component of entity '{ToPrettyString(uid, metadata)}'\n{e}");
 #if !EXCEPTION_TOLERANCE
-                        throw;
+                            throw;
 #endif
+                        }
                     }
                 }
+            }
+            finally
+            {
+                ReturnComponents(rented);
             }
 
             // Dispose all my components, in a safe order so transform is available
@@ -753,60 +776,44 @@ namespace Robust.Shared.GameObjects
         public virtual bool IsQueuedForDeletion(EntityUid uid) => QueuedDeletionsSet.Contains(uid);
 
         /// <inheritdoc />
-        public virtual void PredictedDeleteEntity(Entity<MetaDataComponent?, TransformComponent?> ent)
-        {
-            DeleteEntity(ent.Owner);
-        }
+        [Obsolete("Use DeleteEntity")]
+        public void PredictedDeleteEntity(Entity<MetaDataComponent?, TransformComponent?> ent)
+            => DeleteEntity(ent.Owner);
 
         /// <inheritdoc />
+        [Obsolete("Use DeleteEntity")]
         public void PredictedDeleteEntity(Entity<MetaDataComponent?, TransformComponent?>? ent)
-        {
-            if (ent == null)
-                return;
-
-            PredictedDeleteEntity(ent.Value);
-        }
+            => DeleteEntity(ent?.Owner);
 
         /// <inheritdoc />
-        public virtual void PredictedQueueDeleteEntity(Entity<MetaDataComponent?> ent)
-        {
-            QueueDeleteEntity(ent);
-        }
+        [Obsolete("Use QueueDeleteEntity")]
+        public void PredictedQueueDeleteEntity(Entity<MetaDataComponent?> ent)
+            => QueueDeleteEntity(ent.Owner);
 
         /// <inheritdoc />
+        [Obsolete("Use QueueDeleteEntity")]
         public void PredictedQueueDeleteEntity(Entity<MetaDataComponent?>? ent)
-        {
-            if (ent != null)
-                PredictedQueueDeleteEntity(ent.Value);
-        }
+            => QueueDeleteEntity(ent?.Owner);
 
         /// <inheritdoc />
-        [Obsolete("use variant without TransformComponent")]
+        [Obsolete("Use QueueDeleteEntity")]
         public void PredictedQueueDeleteEntity(Entity<MetaDataComponent?, TransformComponent?> ent)
-        {
-            PredictedQueueDeleteEntity(new Entity<MetaDataComponent?>(ent.Owner, ent.Comp1));
-        }
+            => QueueDeleteEntity(ent.Owner);
 
         /// <inheritdoc />
-        [Obsolete("use variant without TransformComponent")]
+        [Obsolete("Use QueueDeleteEntity")]
         public void PredictedQueueDeleteEntity(Entity<MetaDataComponent?, TransformComponent?>? ent)
-        {
-            if (ent != null)
-                PredictedQueueDeleteEntity(new Entity<MetaDataComponent?>(ent.Value.Owner, ent.Value.Comp1));
-        }
+            => QueueDeleteEntity(ent?.Owner);
 
         /// <inheritdoc />
+        [Obsolete("Use QueueDeleteEntity")]
         public void PredictedQueueDeleteEntity(EntityUid uid)
-        {
-            PredictedQueueDeleteEntity(new Entity<MetaDataComponent?>(uid, null));
-        }
+            => QueueDeleteEntity(uid);
 
         /// <inheritdoc />
+        [Obsolete("Use QueueDeleteEntity")]
         public void PredictedQueueDeleteEntity(EntityUid? uid)
-        {
-            if (uid != null)
-                PredictedQueueDeleteEntity(new Entity<MetaDataComponent?>(uid.Value, null));
-        }
+            => QueueDeleteEntity(uid);
 
         public bool EntityExists(EntityUid uid)
         {

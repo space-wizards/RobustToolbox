@@ -50,11 +50,6 @@ public abstract partial class ComponentTreeSystem<TTreeComp, TComp> : EntitySyst
     protected abstract bool DoTickUpdate { get; }
 
     /// <summary>
-    ///     Initial tree capacity. Note that client-side trees will remove entities as they leave PVS range.
-    /// </summary>
-    protected virtual int InitialCapacity { get; } = 256;
-
-    /// <summary>
     ///     If true, this tree requires all children to be recursively updated whenever ANY entity moves. If false, this
     ///     will only update when an entity with the given component moves.
     /// </summary>
@@ -164,7 +159,7 @@ public abstract partial class ComponentTreeSystem<TTreeComp, TComp> : EntitySyst
 
     protected virtual void OnTreeAdd(EntityUid uid, TTreeComp component, ComponentAdd args)
     {
-        component.Tree = new(ExtractAabb, capacity: InitialCapacity);
+        component.Tree = new(ExtractAabb);
     }
 
     protected virtual void OnTreeRemove(EntityUid uid, TTreeComp component, ComponentRemove args)
@@ -311,24 +306,30 @@ public abstract partial class ComponentTreeSystem<TTreeComp, TComp> : EntitySyst
 
     internal ValueList<(EntityUid Uid, TTreeComp Comp)> GetIntersectingTreesInternal(MapId mapId, Box2 worldAABB)
     {
+        var trees = new ValueList<(EntityUid Uid, TTreeComp Comp)>();
+        GetIntersectingTrees(mapId, worldAABB, ref trees);
+        return trees;
+    }
+
+    public void GetIntersectingTrees<TCollection>(MapId mapId, Box2 worldAABB, ref TCollection trees) where TCollection : ICollection<(EntityUid Uid, TTreeComp Comp)>
+    {
         if (!CheckEnabled())
-            return default;
+            return;
+
         // Anything that queries these trees should only do so if there are no queued updates, otherwise it can lead to
         // errors. Currently, there is no easy way to enforce this, but this should work as long as nothing queries the
         // trees directly:
         UpdateTreePositions();
 
-        var trees = new ValueList<(EntityUid Uid, TTreeComp Comp)>();
-
         if (mapId == MapId.Nullspace)
-            return trees;
+            return;
 
         // TODO LOOKUPS pass in entity query, not entity manager.
         var state = (EntityManager, trees);
 
         _mapSystem.FindGridsIntersecting(mapId, worldAABB, ref state,
-            (EntityUid uid, MapGridComponent grid,
-                ref (EntityManager EntityManager, ValueList<(EntityUid, TTreeComp)> trees) tuple) =>
+            static (EntityUid uid, MapGridComponent grid,
+                ref (EntityManager EntityManager, TCollection trees) tuple) =>
             {
                 if (tuple.EntityManager.TryGetComponent<TTreeComp>(uid, out var treeComp))
                 {
@@ -345,7 +346,7 @@ public abstract partial class ComponentTreeSystem<TTreeComp, TComp> : EntitySyst
             state.trees.Add((mapUid.Value, mapTreeComp));
         }
 
-        return state.trees;
+        trees = state.trees;
     }
 
     #region HashSet

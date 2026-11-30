@@ -345,6 +345,7 @@ namespace Robust.Client.Graphics.Clyde
             if (parameters.Owner != null)
                 owner = ((WindowHandle)parameters.Owner).Reg;
 
+            parameters.Main = isMain;
             var (reg, error) = _windowing!.WindowCreate(glSpec, parameters, share, owner);
 
             if (reg != null)
@@ -619,6 +620,11 @@ namespace Robust.Client.Graphics.Clyde
                 DebugTools.AssertNotNull(_clyde._windowing);
 
                 _clyde._windowing!.TextInputStop(Reg);
+            }
+
+            public void Maximize()
+            {
+                _clyde._windowing!.WindowMaximize(Reg);
             }
 
             public void SetWindowProgress(WindowProgressState state, float value)

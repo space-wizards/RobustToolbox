@@ -1,0 +1,18 @@
+<userInterface:BindingInheritanceTestControl xmlns="https://spacestation14.io"
+                               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                               xmlns:userInterface="clr-namespace:Robust.Client.IntegrationTests.UserInterface"
+                               Name="BindingRoot"
+                               x:Class="Robust.Client.IntegrationTests.UserInterface.BindingInheritanceTestControl">
+    <BoxContainer>
+        <Label Name="OuterLabel" Text="{Binding Text}" />
+        <BoxContainer DataContext="{Binding Child}">
+            <Label Name="InnerLabel" Text="{Binding Text}" />
+        </BoxContainer>
+        <Label Name="ForwardLabel" Text="{Binding Text, ElementName=Input}" />
+        <LineEdit Name="Input" Text="initial" />
+        <Label Name="BackwardLabel" Text="{Binding Text, ElementName=Input}" />
+        <Label Name="RootLabel" Text="{Binding RootText, ElementName=BindingRoot}" />
+        <Label Name="NestedLabel" Text="{Binding Nested.Text, ElementName=BindingRoot}" />
+        <Label Name="RootContextLabel" Text="{Binding DataContext.Text, ElementName=BindingRoot}" />
+    </BoxContainer>
+</userInterface:BindingInheritanceTestControl>

@@ -34,7 +34,7 @@ internal sealed partial class EntityEventBus : IEventBus
     /// Directed event table for each archetype (by archetype index): event type -> subscribed components.
     /// Built the first time an event is raised on an entity with that archetype.
     /// </summary>
-    internal JaggedArray<FrozenDictionary<Type, ArchetypeEventEntry[]>?> _archetypeEventTables = new(EventBusDefaultCapacity, EventBusDefaultCapacity);
+    private EventData?[] _eventDataById = [];
 
     /// <summary>
     /// Array of component events and their handlers. The array is indexed by a component's
@@ -84,6 +84,7 @@ internal sealed partial class EntityEventBus : IEventBus
             throw new InvalidOperationException("Subscription locked.");
 
         subs = _eventDataUnfrozen.GetOrNew(eventType);
+        subs.Type = eventType;
 
         if (data == null)
             return;
@@ -100,9 +101,15 @@ internal sealed partial class EntityEventBus : IEventBus
     /// </summary>
     private sealed class EventData
     {
+        public Type Type = default!;
         public bool IsOrdered;
         public bool OrderingUpToDate;
         public ValueList<BroadcastRegistration> BroadcastRegistrations;
+
+        /// <summary>
+        /// Directed handlers for this event indexed by archetype and sorted by order, lazily loaded.
+        /// </summary>
+        public ArchetypeEventEntry[]?[] Archetypes = [];
     }
 
     // This is not a real type. Whenever you see a "ref Unit" it means it's a ref to *some* kind of other type.

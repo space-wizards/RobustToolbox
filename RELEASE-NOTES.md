@@ -35,6 +35,29 @@ END TEMPLATE-->
 
 ### Breaking changes
 
+*None yet*
+
+### New features
+
+* Made `WordWrap` public.
+
+### Bugfixes
+
+*None yet*
+
+### Other
+
+*None yet*
+
+### Internal
+
+*None yet*
+
+
+## 298.0.0
+
+### Breaking changes
+
 * Entities no longer directly store their EventTables for the EventBus and they are stored as an archetype.
 - All events are now also ordered with no additional cost.
 - This may expose some ordering-specific behavior and require ordering subscriptions.

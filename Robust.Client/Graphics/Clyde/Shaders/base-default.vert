@@ -28,6 +28,7 @@ void main()
 {
     vec3 transformed = projectionMatrix * viewMatrix * modelMatrix * vec3(aPos, 1.0);
     vec2 VERTEX = transformed.xy;
+    float VERTEX_Z = 0.0;
 
     // [SHADER_CODE]
 
@@ -38,7 +39,7 @@ void main()
     VERTEX *= SCREEN_PIXEL_SIZE*2.0;
     VERTEX -= 1.0;
 
-    gl_Position = vec4(VERTEX, 0.0, 1.0);
+    gl_Position = vec4(VERTEX, VERTEX_Z, 1.0);
     Pos = (VERTEX + 1.0) / 2.0;
     UV = mix(modifyUV.xy, modifyUV.zw, tCoord);
     UV2 = tCoord2;

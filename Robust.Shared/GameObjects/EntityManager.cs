@@ -182,7 +182,7 @@ namespace Robust.Shared.GameObjects
 
             var hasIgnoredComps = ignoredComps is { Count: > 0 };
             FixedArray32<IComponent?> compsFixed = default;
-            var comps = CopyComponents(uid, compsFixed.AsSpan, out var rented);
+            var comps = CopyComponents(uid, compsFixed.AsSpan, out _, out var rented);
 
             try
             {
@@ -712,25 +712,24 @@ namespace Robust.Shared.GameObjects
             // Shut down all components.
             // Reverse CompIdx order.
             FixedArray32<IComponent?> compsFixed = default;
-            var shutdown = CopyComponents(uid, compsFixed.AsSpan, out var rented);
+            var shutdown = CopyComponents(uid, compsFixed.AsSpan, out var types, out var rented);
             try
             {
                 for (var i = shutdown.Length - 1; i >= 0; i--)
                 {
-                    var component = shutdown[i]!;
-                    if (component.Running)
+                    if (shutdown[i] is not { Running: true } component)
+                        continue;
+
+                    try
                     {
-                        try
-                        {
-                            LifeShutdown(uid, component, metadata, _componentFactory.GetIndex(component.GetType()));
-                        }
-                        catch (Exception e)
-                        {
-                            _sawmill.Error($"Caught exception while trying to call shutdown on component of entity '{ToPrettyString(uid, metadata)}'\n{e}");
+                        LifeShutdown(uid, component, metadata, types[i]);
+                    }
+                    catch (Exception e)
+                    {
+                        _sawmill.Error($"Caught exception while trying to call shutdown on component of entity '{ToPrettyString(uid, metadata)}'\n{e}");
 #if !EXCEPTION_TOLERANCE
-                            throw;
+                        throw;
 #endif
-                        }
                     }
                 }
             }

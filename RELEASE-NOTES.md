@@ -53,6 +53,7 @@ END TEMPLATE-->
 * Fix input exceptions on replays.
 * Fix replay errors due to entity re-entry on checkpoints when scrubbing.
 * Fix chunk entity bugs around networked states.
+* Avoid unnecessarily updating physics broadphase twice on entity spawning in most instances.
 
 ### Other
 
@@ -62,8 +63,10 @@ END TEMPLATE-->
 ### Internal
 
 * Avoid cloning appearance data on client appearance state if it's unchanged.
+* Made RaiseCompEvent 2x faster. This is primarily used internally for component state subscriptions.
 * `TransformComponent.Children` exposes a shared empty set across instances and only allocates when children are added, saving memory.
 * Significantly optimize fixture initialization for entities.
+* EventBus subscription raises now use arrays and not FrozenDictionary internally for better performance.
 
 
 ## 297.0.0

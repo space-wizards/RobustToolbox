@@ -107,6 +107,12 @@ namespace Robust.Shared.GameObjects
 
 
         /// <summary>
+        /// Component event handlers indexed by <see cref="EventIdx"/>, then <see cref="CompIdx.Value"/>.
+        /// Built lazily per event type.
+        /// </summary>
+        private DirectedEventHandler?[]?[] _compEventHandlersById = [];
+
+        /// <summary>
         /// Constructs a new instance of <see cref="EntityEventBus"/>.
         /// </summary>
         /// <param name="entMan">The entity manager to watch for entity/component events.</param>
@@ -169,8 +175,32 @@ namespace Robust.Shared.GameObjects
         public void RaiseComponentEvent<TEvent>(EntityUid uid, IComponent component, CompIdx type, ref TEvent args)
             where TEvent : notnull
         {
-            if (_compEventSubs[type.Value].TryGetValue(typeof(TEvent), out var handler))
+            var id = EventIdx.Of<TEvent>();
+            var byId = _compEventHandlersById;
+            var handlers = (uint) id < (uint) byId.Length ? byId[id] : null;
+            handlers ??= BuildCompEventHandlers(id, typeof(TEvent));
+
+            if ((uint) type.Value < (uint) handlers.Length && handlers[type.Value] is { } handler)
                 handler(uid, component, ref Unsafe.As<TEvent, Unit>(ref args));
+        }
+
+        private DirectedEventHandler?[] BuildCompEventHandlers(int id, Type eventType)
+        {
+            var subs = _compEventSubs;
+            var handlers = new DirectedEventHandler?[subs.Length];
+            for (var i = 0; i < subs.Length; i++)
+            {
+                if (subs[i] is { } compSubs && compSubs.TryGetValue(eventType, out var handler))
+                    handlers[i] = handler;
+            }
+
+            var byId = _compEventHandlersById;
+            if (byId.Length <= id)
+                Array.Resize(ref byId, Math.Max(id + 1, byId.Length * 2));
+
+            byId[id] = handlers;
+            _compEventHandlersById = byId;
+            return handlers;
         }
 
         public void OnlyCallOnRobustUnitTestISwearToGodPleaseSomebodyKillThisNightmare()
@@ -182,10 +212,9 @@ namespace Robust.Shared.GameObjects
         public void RaiseLocalEvent<TEvent>(EntityUid uid, TEvent args, bool broadcast = false)
             where TEvent : notnull
         {
-            var type = typeof(TEvent);
             ref var unitRef = ref Unsafe.As<TEvent, Unit>(ref args);
 
-            RaiseLocalEventCore(uid, ref unitRef, type, broadcast);
+            RaiseLocalEventCore(uid, ref unitRef, GetEventData(EventIdx.Of<TEvent>()), broadcast);
         }
 
         /// <inheritdoc />
@@ -194,16 +223,15 @@ namespace Robust.Shared.GameObjects
             var type = args.GetType();
             ref var unitRef = ref Unsafe.As<object, Unit>(ref args);
 
-            RaiseLocalEventCore(uid, ref unitRef, type, broadcast);
+            RaiseLocalEventCore(uid, ref unitRef, _eventData.GetValueOrDefault(type), broadcast);
         }
 
         public void RaiseLocalEvent<TEvent>(EntityUid uid, ref TEvent args, bool broadcast = false)
             where TEvent : notnull
         {
-            var type = typeof(TEvent);
             ref var unitRef = ref Unsafe.As<TEvent, Unit>(ref args);
 
-            RaiseLocalEventCore(uid, ref unitRef, type, broadcast);
+            RaiseLocalEventCore(uid, ref unitRef, GetEventData(EventIdx.Of<TEvent>()), broadcast);
         }
 
         public void RaiseLocalEvent(EntityUid uid, ref object args, bool broadcast = false)
@@ -211,24 +239,35 @@ namespace Robust.Shared.GameObjects
             var type = args.GetType();
             ref var unitRef = ref Unsafe.As<object, Unit>(ref args);
 
-            RaiseLocalEventCore(uid, ref unitRef, type, broadcast);
+            RaiseLocalEventCore(uid, ref unitRef, _eventData.GetValueOrDefault(type), broadcast);
         }
 
-        private void RaiseLocalEventCore(EntityUid uid, ref Unit unitRef, Type type, bool broadcast)
+        /// <summary>
+        /// The subscriptions for an event. Null if nothing subscribes to it.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private EventData? GetEventData(int eventId)
         {
-            if (!_eventData.TryGetValue(type, out var subs))
+            var byId = _eventDataById;
+            return (uint) eventId < (uint) byId.Length ? byId[eventId] : null;
+        }
+
+        private void RaiseLocalEventCore(EntityUid uid, ref Unit unitRef, EventData? subs, bool broadcast)
+        {
+            if (subs == null)
                 return;
 
             if (subs.IsOrdered && !subs.OrderingUpToDate)
             {
-                UpdateOrderSeq(type, subs);
-                _archetypeEventTables = new(EventBusDefaultCapacity, EventBusDefaultCapacity);
+                UpdateOrderSeq(subs.Type, subs);
+                // Only this event's handler order changed.
+                subs.Archetypes = [];
             }
 
             if (broadcast && subs.BroadcastRegistrations.Count > 0)
-                EntDispatchMerged(uid, type, subs.BroadcastRegistrations.Span, ref unitRef);
+                EntDispatchMerged(uid, subs, subs.BroadcastRegistrations.Span, ref unitRef);
             else
-                EntDispatch(uid, type, ref unitRef);
+                EntDispatch(uid, subs, ref unitRef);
         }
 
         /// <inheritdoc />
@@ -358,6 +397,19 @@ namespace Robust.Shared.GameObjects
             _subscriptionLock = true;
             _eventData = _eventDataUnfrozen.ToFrozenDictionary();
 
+            var byId = Array.Empty<EventData?>();
+            foreach (var (type, data) in _eventData)
+            {
+                data.Archetypes = [];
+
+                var id = EventIdx.Of(type);
+                if (byId.Length <= id)
+                    Array.Resize(ref byId, Math.Max(id + 1, byId.Length * 2));
+                byId[id] = data;
+            }
+
+            _eventDataById = byId;
+
             _eventSubs = TrimNull(_eventSubsUnfrozen)
                 .Select(dict => dict?.ToFrozenDictionary()!)
                 .ToArray();
@@ -365,11 +417,9 @@ namespace Robust.Shared.GameObjects
             _compEventSubs = TrimNull(_compEventSubsUnfrozen)
                 .Select(dict => dict?.ToFrozenDictionary()!)
                 .ToArray();
+            _compEventHandlersById = [];
 
             CalcOrdering();
-
-            // Subscriptions changed, so any tables built before this are stale.
-            _archetypeEventTables = new(EventBusDefaultCapacity, EventBusDefaultCapacity);
         }
 
         public void OnComponentRemoved(in RemovedComponentEventArgs e)
@@ -454,42 +504,67 @@ namespace Robust.Shared.GameObjects
         internal readonly record struct ArchetypeEventEntry(CompIdx Component, int DenseIndex, DirectedRegistration Registration);
 
         /// <summary>
-        /// Gets the event table for an archetype, building it on first use.
+        /// All directed events handled on an archetype with their handlers in order.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal FrozenDictionary<Type, ArchetypeEventEntry[]> GetEventTable(int archetype)
+        internal Dictionary<Type, ArchetypeEventEntry[]> GetEventTable(int archetype)
         {
-            var tables = _archetypeEventTables;
-            return (archetype < tables.Capacity ? tables[archetype] : null) ?? BuildEventTable(archetype);
+            var table = new Dictionary<Type, ArchetypeEventEntry[]>();
+            foreach (var data in _eventData.Values)
+            {
+                var entries = GetArchetypeEntries(data, archetype);
+                if (entries.Length > 0)
+                    table[data.Type] = entries;
+            }
+
+            return table;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private ArchetypeEventEntry[] GetArchetypeEntries(EventData data, int archetype)
+        {
+            var archetypes = data.Archetypes;
+            return ((uint) archetype < (uint) archetypes.Length ? archetypes[archetype] : null)
+                   ?? BuildArchetypeEntries(data, archetype);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private FrozenDictionary<Type, ArchetypeEventEntry[]> BuildEventTable(int archetype)
+        private ArchetypeEventEntry[] BuildArchetypeEntries(EventData data, int archetype)
         {
-            var events = new Dictionary<Type, List<ArchetypeEventEntry>>();
+            var list = new List<ArchetypeEventEntry>();
             foreach (var comp in _entMan.GetArchetype(archetype).Components)
             {
-                if (comp.Value >= _eventSubs.Length || _eventSubs[comp.Value] is not { } compSubs)
-                    continue;
-
-                foreach (var (evType, reg) in compSubs)
+                if (comp.Value < _eventSubs.Length &&
+                    _eventSubs[comp.Value] is { } compSubs &&
+                    compSubs.TryGetValue(data.Type, out var reg))
                 {
-                    events.GetOrNew(evType).Add(new ArchetypeEventEntry(comp, _entMan.GetDenseIndex(comp), reg));
+                    list.Add(new ArchetypeEventEntry(comp, _entMan.GetDenseIndex(comp), reg));
                 }
             }
 
             // Sorted by subscription order (stable, so equal orders keep component order).
-            var table = events.ToFrozenDictionary(x => x.Key, x => x.Value.OrderBy(e => e.Registration.Order).ToArray());
-            _archetypeEventTables.EnsureCapacity(archetype + 1);
-            _archetypeEventTables[archetype] = table;
-            return table;
+            var entries = list.Count == 0
+                ? Array.Empty<ArchetypeEventEntry>()
+                : list.OrderBy(e => e.Registration.Order).ToArray();
+
+            var archetypes = data.Archetypes;
+            if (archetypes.Length <= archetype)
+            {
+                Array.Resize(ref archetypes, Math.Max(archetype + 1, Math.Max(_entMan.ArchetypeCount, archetypes.Length * 2)));
+                data.Archetypes = archetypes;
+            }
+
+            archetypes[archetype] = entries;
+            return entries;
         }
 
-        private void EntDispatch(EntityUid euid, Type eventType, ref Unit args)
+        private void EntDispatch(EntityUid euid, EventData data, ref Unit args)
         {
             var archetype = _entMan.GetArchetypeIndex(euid);
-            if (archetype == EntityManager.NoArchetype || !GetEventTable(archetype).TryGetValue(eventType, out var entries))
+            if (archetype == EntityManager.NoArchetype)
                 return;
+
+            var entries = GetArchetypeEntries(data, archetype);
 
             // The table is shared and never modified, so handlers adding / removing components can't break this loop.
             // Components are fetched per handler: removed ones are skipped, added ones aren't raised on.
@@ -504,12 +579,12 @@ namespace Robust.Shared.GameObjects
         /// Raises directed and broadcast handlers together, both already sorted by order. On equal order directed
         /// handlers run first.
         /// </summary>
-        private void EntDispatchMerged(EntityUid euid, Type eventType, ReadOnlySpan<BroadcastRegistration> broadcast, ref Unit args)
+        private void EntDispatchMerged(EntityUid euid, EventData data, ReadOnlySpan<BroadcastRegistration> broadcast, ref Unit args)
         {
             ReadOnlySpan<ArchetypeEventEntry> directed = default;
             var archetype = _entMan.GetArchetypeIndex(euid);
-            if (archetype != EntityManager.NoArchetype && GetEventTable(archetype).TryGetValue(eventType, out var entries))
-                directed = entries;
+            if (archetype != EntityManager.NoArchetype)
+                directed = GetArchetypeEntries(data, archetype);
 
             var i = 0;
             var j = 0;
@@ -533,9 +608,10 @@ namespace Robust.Shared.GameObjects
         {
             _subscriptionLock = false;
             _eventDataUnfrozen.Clear();
-            _archetypeEventTables = new(EventBusDefaultCapacity, EventBusDefaultCapacity);
+            _eventDataById = [];
             _inverseEventSubscriptions.Clear();
             _compEventSubs = default!;
+            _compEventHandlersById = [];
             _eventSubs = default!;
             _eventData = FrozenDictionary<Type, EventData>.Empty;
             foreach (var sub in _eventSubsUnfrozen)

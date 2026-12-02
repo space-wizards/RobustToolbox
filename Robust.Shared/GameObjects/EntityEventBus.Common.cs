@@ -31,8 +31,7 @@ internal sealed partial class EntityEventBus : IEventBus
     private readonly Queue<(EventSource source, object args)> _eventQueue = new();
 
     /// <summary>
-    /// Directed event table for each archetype (by archetype index): event type -> subscribed components.
-    /// Built the first time an event is raised on an entity with that archetype.
+    /// Directed event table with each index corresponding to the event type.
     /// </summary>
     private EventData?[] _eventDataById = [];
 

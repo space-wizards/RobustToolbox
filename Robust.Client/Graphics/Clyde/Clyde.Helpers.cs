@@ -62,6 +62,7 @@ namespace Robust.Client.Graphics.Clyde
             return format switch
             {
                 PixelInternalFormat.Rgba8 => 4,
+                PixelInternalFormat.Rgba32f => 16,
                 PixelInternalFormat.Rgba16f => 8,
                 PixelInternalFormat.Srgb8Alpha8 => 4,
                 PixelInternalFormat.R11fG11fB10f => 4,

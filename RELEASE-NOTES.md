@@ -39,6 +39,7 @@ END TEMPLATE-->
 - All events are now also ordered with no additional cost.
 - This may expose some ordering-specific behavior and require ordering subscriptions.
 - Memory usage for entities is expected to drop by almost half.
+* Physics fixtures no longer have a default unit-box and require a shape to be specified. The fixtures API will also convert any `PhysShapeAabb` passed in to a `PolygonShape`.
 
 ### New features
 
@@ -62,6 +63,7 @@ END TEMPLATE-->
 
 * Avoid cloning appearance data on client appearance state if it's unchanged.
 * `TransformComponent.Children` exposes a shared empty set across instances and only allocates when children are added, saving memory.
+* Significantly optimize fixture initialization for entities.
 
 
 ## 297.0.0

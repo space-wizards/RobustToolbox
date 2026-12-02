@@ -39,7 +39,7 @@ namespace Robust.Shared.Physics.Dynamics
 {
     [Serializable, NetSerializable]
     [DataDefinition]
-    public sealed partial class Fixture : IEquatable<Fixture>, ISerializationHooks
+    public sealed partial class Fixture : IEquatable<Fixture>
     {
         [ViewVariables]
         [field: NonSerialized]
@@ -56,8 +56,8 @@ namespace Robust.Shared.Physics.Dynamics
         [NonSerialized]
         internal IBroadPhase? ProxyTree;
 
-        [DataField("shape")]
-        public IPhysShape Shape { get; private set; } = new PhysShapeAabb();
+        [DataField("shape", required: true, customTypeSerializer: typeof(FixtureShapeSerializer))]
+        public IPhysShape Shape { get; private set; } = default!;
 
         [NonSerialized]
         public EntityUid Owner;
@@ -116,24 +116,6 @@ namespace Robust.Shared.Physics.Dynamics
              Other = AccessPermissions.Read)]
         public int CollisionMask;
 
-        void ISerializationHooks.AfterDeserialization()
-        {
-            // TODO: Temporary until PhysShapeAabb is fixed because some weird shit happens with collisions.
-            // You'll also need a dedicated solver for circles (and ideally AABBs) as otherwise it'll be laggier casting to PolygonShape.
-            if (Shape is PhysShapeAabb aabb)
-            {
-                var bounds = aabb.LocalBounds;
-                var poly = new PolygonShape();
-                Span<Vector2> verts = stackalloc Vector2[4];
-                verts[0] = bounds.BottomLeft;
-                verts[1] = bounds.BottomRight;
-                verts[2] = bounds.TopRight;
-                verts[3] = bounds.TopLeft;
-                poly.Set(verts, 4);
-                Shape = poly;
-            }
-        }
-
         internal Fixture(
             IPhysShape shape,
             int collisionLayer,
@@ -143,7 +125,7 @@ namespace Robust.Shared.Physics.Dynamics
             float friction = PhysicsConstants.DefaultContactFriction,
             float restitution = PhysicsConstants.DefaultRestitution)
         {
-            Shape = shape;
+            Shape = ConvertAabb(shape);
             CollisionLayer = collisionLayer;
             CollisionMask = collisionMask;
             Hard = hard;
@@ -154,6 +136,22 @@ namespace Robust.Shared.Physics.Dynamics
 
         public Fixture()
         {
+        }
+
+        internal static IPhysShape ConvertAabb(IPhysShape shape)
+        {
+            if (shape is not PhysShapeAabb aabb)
+                return shape;
+
+            var bounds = aabb.LocalBounds;
+            var poly = new PolygonShape();
+            Span<Vector2> verts = stackalloc Vector2[4];
+            verts[0] = bounds.BottomLeft;
+            verts[1] = bounds.BottomRight;
+            verts[2] = bounds.TopRight;
+            verts[3] = bounds.TopLeft;
+            poly.Set(verts, 4);
+            return poly;
         }
 
         /// <summary>

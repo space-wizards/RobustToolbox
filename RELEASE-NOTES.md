@@ -47,7 +47,7 @@ END TEMPLATE-->
 
 ### Other
 
-*None yet*
+* Test pairs now also fail on errors logged while starting up.
 
 ### Internal
 

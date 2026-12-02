@@ -39,11 +39,11 @@ END TEMPLATE-->
 
 ### New features
 
-* Made `WordWrap` public.
+*None yet*
 
 ### Bugfixes
 
-*None yet*
+* Prototype validation now reports prototypes that fail to be read e.g. because a required data-field is missing. These errors were being silently discarded.
 
 ### Other
 

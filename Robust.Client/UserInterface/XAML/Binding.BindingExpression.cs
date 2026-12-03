@@ -280,29 +280,8 @@ public sealed partial class Binding
                 else
                     _subscriptions[index]?.SetSource(null);
 
-                var sourceProperty = value.GetType()
-                                    .GetProperty(segment, BindingFlags.Instance | BindingFlags.Public);
-                if (sourceProperty == null || !sourceProperty.CanRead || sourceProperty.GetIndexParameters().Length != 0)
-                {
-                    ClearSubscriptionsFrom(index);
-                    Debug.Fail($"Unable to read binding path segment '{segment}' from {value.GetType().FullName}.");
+                if (!TryReadSegment(value, segment, index, out value))
                     return false;
-                }
-
-                try
-                {
-                    // extract actual value, if we have more segments - it will be provided as source for the next segment
-                    value = sourceProperty.GetValue(value);
-                }
-                catch (TargetInvocationException e) when (e.InnerException is BindingResolutionLimitException)
-                {
-                    ExceptionDispatchInfo.Capture(e.InnerException).Throw();
-                }
-                catch
-                {
-                    ClearSubscriptionsFrom(index + 1);
-                    return false;
-                }
             }
 
             var targetType = _targetProperty.PropertyType;
@@ -326,6 +305,45 @@ public sealed partial class Binding
                     $"Binding path '{string.Join(".", _path)}' resolved to {value.GetType().FullName}, which cannot be "
                     + $"assigned to {_targetProperty.DeclaringType?.FullName}.{_targetProperty.Name} ({targetType.FullName})."
                 );
+                return false;
+            }
+
+            return true;
+        }
+
+        private bool TryReadSegment(object source, string segment, int index, out object? value)
+        {
+            value = source;
+            var sourceType = source.GetType();
+            var sourceProperty = sourceType.GetProperty(segment, BindingFlags.Instance | BindingFlags.Public);
+            var sourceField = sourceProperty == null
+                ? sourceType.GetField(segment, BindingFlags.Instance | BindingFlags.Public)
+                : null;
+            if ((sourceProperty == null && sourceField == null)
+                || (sourceProperty != null && (!sourceProperty.CanRead || sourceProperty.GetIndexParameters().Length != 0)))
+            {
+                ClearSubscriptionsFrom(index);
+                Debug.Fail($"Unable to read binding path segment '{segment}' from {sourceType.FullName}.");
+                return false;
+            }
+
+            if (sourceProperty == null)
+            {
+                value = sourceField!.GetValue(source);
+                return true;
+            }
+
+            try
+            {
+                value = sourceProperty.GetValue(source);
+            }
+            catch (TargetInvocationException e) when (e.InnerException is BindingResolutionLimitException)
+            {
+                ExceptionDispatchInfo.Capture(e.InnerException).Throw();
+            }
+            catch
+            {
+                ClearSubscriptionsFrom(index + 1);
                 return false;
             }
 

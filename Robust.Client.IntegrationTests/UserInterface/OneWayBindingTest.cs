@@ -8,6 +8,7 @@ using Robust.Shared.IoC;
 using Robust.UnitTesting;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using Robust.Shared.Analyzers;
 
 namespace Robust.Client.IntegrationTests.UserInterface;
 
@@ -39,6 +40,79 @@ public sealed class OneWayBindingTest : RobustUnitTest
 
         root.DataContext = new TestViewModel("replacement");
         Assert.That(label.Text, Is.EqualTo("replacement"));
+    }
+
+    [Test]
+    public void Binding_FieldSourceAndContextReplacement_UpdatesWithoutTrackingFieldMutation()
+    {
+        var source = new TestFieldViewModel(5);
+        var root = new Control { DataContext = source };
+        var target = new TestBindingControl();
+        root.AddChild(target);
+
+        target.Value = (int) new Binding(nameof(TestFieldViewModel.Value))
+            .ProvideValue(new StubServiceProvider(root, target, nameof(TestBindingControl.Value)))!;
+        Assert.That(target.Value, Is.EqualTo(5));
+        source.Value = 12;
+        Assert.That(target.Value, Is.EqualTo(5));
+        root.DataContext = new TestFieldViewModel(27);
+        Assert.That(target.Value, Is.EqualTo(27));
+    }
+
+    [Test]
+    public void Binding_NonNotifyingFieldBeforeObservableProperty_RechecksAndUpdatesSubscriptions()
+    {
+        var oldChild = new TestNumberViewModel(5);
+        var source = CreateFieldParent(oldChild);
+        var root = new Control { DataContext = source };
+        var target = new TestBindingControl();
+        root.AddChild(target);
+
+        target.Value = (int) new Binding($"{nameof(TestFieldParent<>.Child)}.{nameof(TestNumberViewModel.Value)}")
+            .ProvideValue(new StubServiceProvider(root, target, nameof(TestBindingControl.Value)))!;
+        Assert.That(target.Value, Is.EqualTo(5));
+        var replacement = new TestNumberViewModel(12);
+        source.Child = replacement;
+        Assert.That(target.Value, Is.EqualTo(5));
+        oldChild.Value = 99;
+        Assert.That(target.Value, Is.EqualTo(12));
+        Assert.That(oldChild.SubscriptionRemoves, Is.EqualTo(1));
+        replacement.Value = 27;
+        Assert.That(target.Value, Is.EqualTo(27));
+    }
+
+    [Test]
+    public void Binding_ObservableFieldAfterProperty_TracksNotificationsAndReplacement()
+    {
+        var child = new TestNotifyingFieldViewModel(5);
+        var root = new Control { DataContext = CreateParent(child) };
+        var target = new TestBindingControl();
+        root.AddChild(target);
+
+        target.Value = (int) new Binding($"{nameof(TestParent<>.Child)}.{nameof(TestNotifyingFieldViewModel.Value)}")
+            .ProvideValue(new StubServiceProvider(root, target, nameof(TestBindingControl.Value)))!;
+        Assert.That(target.Value, Is.EqualTo(5));
+        child.SetValue(12);
+        Assert.That(target.Value, Is.EqualTo(12));
+        var replacement = new TestNotifyingFieldViewModel(27);
+        root.DataContext = CreateParent(replacement);
+        Assert.That(target.Value, Is.EqualTo(27));
+        child.SetValue(99);
+        Assert.That(target.Value, Is.EqualTo(27));
+        replacement.SetValue(30);
+        Assert.That(target.Value, Is.EqualTo(30));
+    }
+
+    [Test]
+    public void Binding_PropertyAndFieldShareName_PrefersProperty()
+    {
+        var root = new Control { DataContext = new TestFieldHidingProperty() };
+        var target = new Label();
+        root.AddChild(target);
+
+        target.Text = (string?) new Binding(nameof(TestFieldHidingProperty.Value))
+            .ProvideValue(new StubServiceProvider(root, target, nameof(Label.Text)));
+        Assert.That(target.Text, Is.EqualTo("property"));
     }
 
     [Test]
@@ -285,11 +359,11 @@ public sealed class OneWayBindingTest : RobustUnitTest
     public void Binding_EarlierSegmentCannotNotify_RechecksEntirePath()
     {
         var oldChild = new TestNumberViewModel(5);
-        var parent = new NonNotifyingParentViewModel { Child = oldChild };
+        var parent = CreateParent(oldChild);
         var root = new Control { DataContext = parent };
         var target = new TestBindingControl();
         root.AddChild(target);
-        target.Value = (int) new Binding($"{nameof(NonNotifyingParentViewModel.Child)}.{nameof(TestNumberViewModel.Value)}")
+        target.Value = (int) new Binding($"{nameof(TestParent<>.Child)}.{nameof(TestNumberViewModel.Value)}")
             .ProvideValue(new StubServiceProvider(root, target, nameof(TestBindingControl.Value)))!;
 
         var replacement = new TestNumberViewModel(12);
@@ -580,6 +654,17 @@ public sealed class OneWayBindingTest : RobustUnitTest
     }
 
     [Test]
+    public void CompiledXaml_InheritedReadonlyFieldInDataContext_TracksContextReplacement()
+    {
+        var root = new BindingInheritanceTestControl();
+        var label = root.FindControl<Label>("FieldLabel");
+        root.DataContext = new TestTextParentViewModel("first", new TestViewModel("child"));
+        Assert.That(label.Text, Is.EqualTo("first"));
+        root.DataContext = new TestTextParentViewModel("replacement", new TestViewModel("child"));
+        Assert.That(label.Text, Is.EqualTo("replacement"));
+    }
+
+    [Test]
     public void CompiledXaml_NamedElementBindings_ResolveAndTrackChanges()
     {
         var root = new BindingInheritanceTestControl();
@@ -643,6 +728,48 @@ public sealed class OneWayBindingTest : RobustUnitTest
                 OnPropertyChanged();
             }
         } = text;
+    }
+
+    private sealed class TestFieldViewModel(int value)
+    {
+        public int Value = value;
+    }
+
+    private sealed class TestFieldParent<T>(T child)
+    {
+        public T Child = child;
+    }
+
+    private static TestFieldParent<TChild> CreateFieldParent<TChild>(TChild child) => new(child);
+
+    private sealed class TestParent<T>(T child)
+    {
+        public T Child { get; set; } = child;
+
+    }
+
+    private static TestParent<TChild> CreateParent<TChild>(TChild child) => new(child);
+
+    private sealed class TestNotifyingFieldViewModel(int value) : NotifyOnPropertyChangedBase
+    {
+        public int Value = value;
+
+        public void SetValue(int value)
+        {
+            Value = value;
+            OnPropertyChanged(nameof(Value));
+        }
+    }
+
+    [Virtual]
+    private class TestPropertyBase
+    {
+        public string Value => "property";
+    }
+
+    private sealed class TestFieldHidingProperty : TestPropertyBase
+    {
+        public new string Value = "field";
     }
 
     private sealed class TestRoot : Control
@@ -773,11 +900,6 @@ public sealed class OneWayBindingTest : RobustUnitTest
         } = child;
     }
 
-    private sealed class NonNotifyingParentViewModel
-    {
-        public TestNumberViewModel Child { get; set; } = null!;
-    }
-
     private sealed class NullableTextParentViewModel(TestViewModel? child) : NotifyOnPropertyChangedBase
     {
         public TestViewModel? Child
@@ -833,7 +955,13 @@ public sealed class OneWayBindingTest : RobustUnitTest
         }
     }
 
-    private sealed class TestTextParentViewModel(string text, TestViewModel child) : NotifyOnPropertyChangedBase
+    [Virtual]
+    private class TestTextParentFields(string text) : NotifyOnPropertyChangedBase
+    {
+        public readonly string FieldText = text;
+    }
+
+    private sealed class TestTextParentViewModel(string text, TestViewModel child) : TestTextParentFields(text)
     {
         public string Text { get; } = text;
 

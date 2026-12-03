@@ -29,8 +29,8 @@ public sealed partial class Binding
     /// Creates binding with provided path.
     /// </summary>
     /// <paramref name="path">
-    /// Path is '.'-separated list of property names to traverse (starting from the DataContext or named control)
-    /// that should lead to desired property, as a source of data.
+    /// Path is a '.'-separated list of public instance property or field names to traverse
+    /// (starting from the DataContext or named control) to the source value.
     /// </paramref>
     public Binding(string? path)
     {
@@ -41,8 +41,8 @@ public sealed partial class Binding
     /// Creates binding with provided path to specified named control.
     /// </summary>
     /// <paramref name="path">
-    /// Path is '.'-separated list of property names to traverse (starting from the DataContext or named control)
-    /// that should lead to desired property, as a source of data.
+    /// Path is a '.'-separated list of public instance property or field names to traverse
+    /// (starting from the DataContext or named control) to the source value.
     /// </paramref>
     /// <paramref name="elementName">
     /// Value of 'Name' attribute on control inside same XAML name scope (file) as the binding target.
@@ -53,7 +53,10 @@ public sealed partial class Binding
     }
 
     /// <summary>
-    /// Path to a property on the DataContext or named control. An empty path binds the source itself.
+    /// Path to public instance properties or fields on the DataContext or named control.
+    /// Properties take precedence over fields with the same name. An empty path binds the source itself.
+    /// Field changes require their owner to raise PropertyChanged to update immediately;
+    /// otherwise they are observed when the path is refreshed.
     /// </summary>
     public string? Path { get; set; } = string.Empty;
 

@@ -44,6 +44,7 @@ END TEMPLATE-->
 ### Bugfixes
 
 * Prototype validation now reports prototypes that fail to be read e.g. because a required data-field is missing. These errors were being silently discarded.
+* Fix a crash when opening multiple popout windows at once.
 
 ### Other
 

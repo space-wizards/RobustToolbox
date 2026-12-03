@@ -290,6 +290,7 @@ namespace Robust.Client.Graphics.Clyde
                         CheckGlError();
                         GL.ClearStencil(command.Clear.Stencil);
                         CheckGlError();
+                        PrepareDepthClear(command.Clear.Mask);
                         GL.Clear(command.Clear.Mask);
                         CheckGlError();
                         break;
@@ -485,17 +486,20 @@ namespace Robust.Client.Graphics.Clyde
             CheckGlError();
             GL.ClearStencil(stencil);
             CheckGlError();
-
-            if ((mask & ClearBufferMask.DepthBufferBit) != 0)
-            {
-                // Depth clears are masked by the depth write mask.
-                GL.DepthMask(true);
-                CheckGlError();
-                GL.ClearDepth(1);
-                CheckGlError();
-            }
-
+            PrepareDepthClear(mask);
             GL.Clear(mask);
+            CheckGlError();
+        }
+
+        private void PrepareDepthClear(ClearBufferMask mask)
+        {
+            if ((mask & ClearBufferMask.DepthBufferBit) == 0)
+                return;
+
+            // Depth clears are masked by the depth write mask.
+            GL.DepthMask(true);
+            CheckGlError();
+            GL.ClearDepth(1);
             CheckGlError();
         }
 

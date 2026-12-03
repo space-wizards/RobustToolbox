@@ -30,7 +30,9 @@ internal sealed class Fixtures_Test
         var ent = entManager.Spawn(null, new MapCoordinates(Vector2.Zero, map));
         var body = entManager.AddComponent<PhysicsComponent>(ent);
         physicsSystem.SetBodyType(ent, BodyType.Dynamic, body: body);
-        var fixture = new Fixture();
+        var shape = new PolygonShape();
+        shape.SetAsBox(0.5f, 0.5f);
+        var fixture = new Fixture(shape, 0, 0, true);
         fixturesSystem.CreateFixture(ent, "fix1", fixture);
 
         physicsSystem.SetDensity(ent, "fix1", fixture, 10f);

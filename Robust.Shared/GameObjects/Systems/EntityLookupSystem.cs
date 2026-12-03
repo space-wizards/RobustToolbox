@@ -136,7 +136,20 @@ public sealed partial class EntityLookupSystem : EntitySystem
 
     private void OnBodyStartup(EntityUid uid, PhysicsComponent component, ComponentStartup args)
     {
-        UpdatePhysicsBroadphase(uid, Transform(uid), component);
+        var xform = Transform(uid);
+
+        // TODO:
+        // With Box2D V3 we might batch these or something
+        // For now we just skip the very expensive double-broadphase update if the entity already handled it.
+        // The only reason it wouldn't be handled is if the state data was different or added after the entity started or w/e.
+        if (xform.Broadphase is { Valid: true } broadphase &&
+            broadphase.CanCollide == component.CanCollide &&
+            broadphase.Static == (component.BodyType == BodyType.Static))
+        {
+            return;
+        }
+
+        UpdatePhysicsBroadphase(uid, xform, component);
     }
 
     public override void Shutdown()

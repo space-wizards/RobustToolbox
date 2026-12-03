@@ -200,7 +200,7 @@ public partial class PrototypeManager
                 }
                 catch (Exception ex)
                 {
-                    errors.Add(new ErrorNode(new ValueDataNode(), $"Caught Exception while validating {type} prototype {id}. Exception: {ex}"));
+                    dict.GetOrNew(data.File).Add(new ErrorNode(data.Mapping, $"Caught exception while reading {type.Name} prototype {id}: {ex.Message}"));
                 }
             }
         }

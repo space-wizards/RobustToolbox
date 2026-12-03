@@ -1,14 +1,13 @@
-namespace Robust.Client.Graphics
+namespace Robust.Client.Graphics;
+
+public enum DepthFunc : byte
 {
-    public enum DepthFunc : byte
-    {
-        Always,
-        Never,
-        Less,
-        LessOrEqual,
-        Greater,
-        GreaterOrEqual,
-        NotEqual,
-        Equal,
-    }
+    Always,
+    Never,
+    Less,
+    LessOrEqual,
+    Greater,
+    GreaterOrEqual,
+    NotEqual,
+    Equal,
 }

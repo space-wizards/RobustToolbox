@@ -128,6 +128,29 @@ namespace Robust.Client.Graphics.Clyde
             }
         }
 
+        private bool IsDepthTesting
+        {
+            get => (_glCaps & GLCaps.DepthTesting) == GLCaps.DepthTesting;
+            set
+            {
+                if (value == IsDepthTesting)
+                    return;
+
+                if (value)
+                {
+                    _glCaps |= GLCaps.DepthTesting;
+                    GL.Enable(EnableCap.DepthTest);
+                }
+                else
+                {
+                    _glCaps &= ~GLCaps.DepthTesting;
+                    GL.Disable(EnableCap.DepthTest);
+                }
+
+                CheckGlError();
+            }
+        }
+
         private bool IsBlending
         {
             get => (_glCaps & GLCaps.Blending) == GLCaps.Blending;
@@ -267,6 +290,7 @@ namespace Robust.Client.Graphics.Clyde
                         CheckGlError();
                         GL.ClearStencil(command.Clear.Stencil);
                         CheckGlError();
+                        PrepareDepthClear(command.Clear.Mask);
                         GL.Clear(command.Clear.Mask);
                         CheckGlError();
                         break;
@@ -382,6 +406,7 @@ namespace Robust.Client.Graphics.Clyde
             _queuedShaderInstance = _defaultShader;
             _queuedScreenUvRect = DefaultScreenUvRect;
             SetScissorFull(null);
+            IsDepthTesting = false;
         }
 
         private void FlushBatchQueue()
@@ -461,7 +486,20 @@ namespace Robust.Client.Graphics.Clyde
             CheckGlError();
             GL.ClearStencil(stencil);
             CheckGlError();
+            PrepareDepthClear(mask);
             GL.Clear(mask);
+            CheckGlError();
+        }
+
+        private void PrepareDepthClear(ClearBufferMask mask)
+        {
+            if ((mask & ClearBufferMask.DepthBufferBit) == 0)
+                return;
+
+            // Depth clears are masked by the depth write mask.
+            GL.DepthMask(true);
+            CheckGlError();
+            GL.ClearDepth(1);
             CheckGlError();
         }
 
@@ -490,6 +528,16 @@ namespace Robust.Client.Graphics.Clyde
                 GL.StencilFunc(ToGLStencilFunc(instance.Stencil.Func), instance.Stencil.Ref, instance.Stencil.ReadMask);
                 CheckGlError();
                 GL.StencilOp(TKStencilOp.Keep, TKStencilOp.Keep, ToGLStencilOp(instance.Stencil.Op));
+                CheckGlError();
+            }
+
+            IsDepthTesting = instance.Depth.Enabled;
+
+            if (instance.Depth.Enabled)
+            {
+                GL.DepthMask(instance.Depth.WriteEnabled);
+                CheckGlError();
+                GL.DepthFunc(ToGLDepthFunc(instance.Depth.Func));
                 CheckGlError();
             }
 
@@ -1153,6 +1201,22 @@ namespace Robust.Client.Graphics.Clyde
             };
         }
 
+        private static DepthFunction ToGLDepthFunc(DepthFunc func)
+        {
+            return func switch
+            {
+                DepthFunc.Never => DepthFunction.Never,
+                DepthFunc.Always => DepthFunction.Always,
+                DepthFunc.Less => DepthFunction.Less,
+                DepthFunc.LessOrEqual => DepthFunction.Lequal,
+                DepthFunc.Greater => DepthFunction.Greater,
+                DepthFunc.GreaterOrEqual => DepthFunction.Gequal,
+                DepthFunc.NotEqual => DepthFunction.Notequal,
+                DepthFunc.Equal => DepthFunction.Equal,
+                _ => throw new ArgumentOutOfRangeException(nameof(func), func, null)
+            };
+        }
+
         private static StencilFunction ToGLStencilFunc(StencilFunc op)
         {
             return op switch
@@ -1205,6 +1269,7 @@ namespace Robust.Client.Graphics.Clyde
 
             IsStencilling = (state.GLCaps & GLCaps.Stencilling) == GLCaps.Stencilling;
             IsBlending = (state.GLCaps & GLCaps.Blending) == GLCaps.Blending;
+            IsDepthTesting = (state.GLCaps & GLCaps.DepthTesting) == GLCaps.DepthTesting;
 
             SetScissorFull(state.ScissorState);
 
@@ -1451,6 +1516,8 @@ namespace Robust.Client.Graphics.Clyde
             Blending = 1 << 0,
 
             Stencilling = 1 << 2,
+
+            DepthTesting = 1 << 3,
         }
     }
 }

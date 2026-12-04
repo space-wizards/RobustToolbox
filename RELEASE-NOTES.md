@@ -14,7 +14,7 @@ Don't change the format without looking at the script!
 
 ### New features
 
-*None yet*
+* Made `WordWrap` public.
 
 ### Bugfixes
 
@@ -46,14 +46,102 @@ END TEMPLATE-->
 * Fix Windows Robust.Packaging not using correct path separators for zip archives.
 * Fix prototype uploads failing validation on packaged servers for paths to resources that aren't shipped to the server, like `/Textures` and `/Audio`.
 * Clients no longer drop prototype uploads that the server accepted.
+* Prototype validation now reports prototypes that fail to be read e.g. because a required data-field is missing. These errors were being silently discarded.
+* Fix a crash when opening multiple popout windows at once.
 
 ### Other
 
-*None yet*
+* Test pairs now also fail on errors logged while starting up.
 
 ### Internal
 
 *None yet*
+
+
+## 298.0.0
+
+### Breaking changes
+
+* Entities no longer directly store their EventTables for the EventBus and they are stored as an archetype.
+- All events are now also ordered with no additional cost.
+- This may expose some ordering-specific behavior and require ordering subscriptions.
+- Memory usage for entities is expected to drop by almost half.
+* Physics fixtures no longer have a default unit-box and require a shape to be specified. The fixtures API will also convert any `PhysShapeAabb` passed in to a `PolygonShape`.
+
+### New features
+
+* EntityQueries now contain methods to ensure and remove components, using the faster TryComps of the queries.
+* Added Reanchoring field to AnchorStateChangedEvent. Also added Reanchor arg to Unanchor if you are manually re-anchoring entities.
+* Added client-side `ReenteredPvsEvent` raised directed on entities after they re-enter PVS.
+
+### Bugfixes
+
+* Fix appearance updates that were pending when an entity left PVS never running after it re-entered.
+* Fix input exceptions on replays.
+* Fix replay errors due to entity re-entry on checkpoints when scrubbing.
+* Fix chunk entity bugs around networked states.
+* Avoid unnecessarily updating physics broadphase twice on entity spawning in most instances.
+
+### Other
+
+* ContainerSystem.CleanContainer now skips deleting entities during state application.
+* Marginally speedup eventbus subscriptions by using the concrete implementation and not interface.
+
+### Internal
+
+* Avoid cloning appearance data on client appearance state if it's unchanged.
+* Made RaiseCompEvent 2x faster. This is primarily used internally for component state subscriptions.
+* `TransformComponent.Children` exposes a shared empty set across instances and only allocates when children are added, saving memory.
+* Significantly optimize fixture initialization for entities.
+* EventBus subscription raises now use arrays and not FrozenDictionary internally for better performance.
+
+
+## 297.0.0
+
+### Breaking changes
+
+* Client integration tests no longer preload RSIs / sprites and have to be opted into with PreloadClientResources / PreloadResources. Textures are already not preloaded.
+* ComponentShutdown event is now raised by-ref and includes the entity's lifestage.
+* Removed the redundant MathHelpers that double MathF / Math constants (Pi and E).
+
+### Bugfixes
+
+* Joints now reference the same object on both entities and removed the redundant error log.
+
+### Other
+
+* Duplicate subscription errors now tell you the first subscriber's system type.
+
+### Internal
+
+* Refactor PoolManager to avoid polluting future tests on test failure.
+* Slightly tweak enum matching for tryloosegettype to be more consistent.
+
+
+## 296.0.0
+
+### Breaking changes
+
+* Robust.Packaging console logging now has a minimum level of Debug and drops logs below the specified level.
+* Fixed adding to lists with partial prototypes adding the elements in reverse order. Before this change, clearing a list and adding [4, 5, 6] to it would result in [6, 5, 4]. Now it correctly results in [4, 5, 6]. If you were accounting for this in your partial YML, you will need to fix your existing sequences to be in the expected order.
+* Fixed mixed sequence-value pairs in partial prototypes not being read correctly. If both are values, as in they have no dashes and no square brackets, the partial value will replace the original value. If both are sequences, they will be combined together, optionally clearing if the !Clear tag is present in the partial. If one is a sequence, and another is a value, both are treated as sequences, and a !Clear present on the partial's value will clear the original's sequence. This affects partial prototype parent changes. If your game gets stuck loading, check that your partial prototype YML is not adding the same parent twice, for example by not !Clear-ing the parent field first, with parent: !Clear Parent1 or parent: !Clear [ Parent1, Parent2 ]. For more detail, see https://docs.spacestation14.com/en/robust-toolbox/partial-prototypes.html
+* InitialCapacity has been removed from ComponentTreeSystem.
+* EnteredTree and ExitedTree now have [MustCallBase] as they require cleanup. To fix it add base.OnEnteredTree / base.OnExitedTree to your control overrides.
+* Analyzer categories were standardized under DiagnosticCategories.
+
+### New features
+
+* Added an error for duplicate parent IDs.
+* Make yaml linter errors more descriptive with kind and ID.
+* IClydeWindow.Maximize exists to maximize the game window.
+
+### Other
+
+* Reduce the default DynamicTree capacities to 16 to potentially reduce unnecessary memory overhead for small grids / maps.
+
+### Internal
+
+* Reduce memory usage of MappedStringDict.
 
 
 ## 295.0.3

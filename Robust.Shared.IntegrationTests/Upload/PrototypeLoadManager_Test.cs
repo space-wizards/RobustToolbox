@@ -44,13 +44,6 @@ internal sealed class PrototypeLoadManager_Test : OurRobustUnitTest
         _prototypeLoad.Initialize();
     }
 
-    [SetUp]
-    public void ResetPrototypes()
-    {
-        _prototype.Reset();
-        _prototypeLoad.LoadedPrototypes.Clear();
-    }
-
     [Test]
     public void TestBadPrototypeUploadIsDropped()
     {
@@ -139,8 +132,10 @@ internal sealed class PrototypeLoadManager_Test : OurRobustUnitTest
   id: missingResource
   path: {path}";
 
+        var loadedBefore = _prototypeLoad.LoadedPrototypes.Count;
+
         Assert.That(_prototypeLoad.TryLoad(upload), Is.False);
-        Assert.That(_prototypeLoad.LoadedPrototypes, Is.Empty);
+        Assert.That(_prototypeLoad.LoadedPrototypes, Has.Count.EqualTo(loadedBefore));
         Assert.That(_prototype.HasIndex<PrototypeUploadTestPrototype>("missingResource"), Is.False);
     }
 

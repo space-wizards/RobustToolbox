@@ -1,4 +1,5 @@
-﻿using System.Threading.Tasks;
+﻿using System;
+using System.Threading.Tasks;
 using Robust.Shared.Log;
 using Robust.UnitTesting.Pool;
 
@@ -14,9 +15,12 @@ public partial class RobustIntegrationTest
     {
         protected override async Task<ClientIntegrationInstance> GenerateClient()
         {
+            // Set this before starting so that errors logged during startup fail tests too.
+            ClientLogHandler.FailureLevel = InitialFailureLevel();
             var client = new ClientIntegrationInstance(ClientOptions());
             await client.WaitIdleAsync();
             client.Resolve<ILogManager>().GetSawmill("loc").Level = LogLevel.Error;
+            // Use the real CVar value after it actually starts.
             client.CfgMan.OnValueChanged(RTCVars.FailureLogLevel, value => ClientLogHandler.FailureLevel = value, true);
             await client.WaitIdleAsync();
             return client;
@@ -24,11 +28,26 @@ public partial class RobustIntegrationTest
 
         protected override async Task<ServerIntegrationInstance> GenerateServer()
         {
+            ServerLogHandler.FailureLevel = InitialFailureLevel();
             var server = new ServerIntegrationInstance(ServerOptions());
             await server.WaitIdleAsync();
             server.Resolve<ILogManager>().GetSawmill("loc").Level = LogLevel.Error;
             server.CfgMan.OnValueChanged(RTCVars.FailureLogLevel, value => ServerLogHandler.FailureLevel = value, true);
             return server;
+        }
+
+        /// <summary>
+        /// The failure log level the instances will start with, see <see cref="RTCVars.FailureLogLevel"/>.
+        /// </summary>
+        private LogLevel InitialFailureLevel()
+        {
+            foreach (var (cvar, value) in Manager.DefaultCvars)
+            {
+                if (cvar == RTCVars.FailureLogLevel.Name && Enum.TryParse<LogLevel>(value, out var level))
+                    return level;
+            }
+
+            return RTCVars.FailureLogLevel.DefaultValue;
         }
 
         protected virtual ClientIntegrationOptions ClientOptions()

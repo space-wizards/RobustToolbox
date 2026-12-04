@@ -14,7 +14,7 @@ Don't change the format without looking at the script!
 
 ### New features
 
-*None yet*
+* Made `WordWrap` public.
 
 ### Bugfixes
 
@@ -39,20 +39,59 @@ END TEMPLATE-->
 
 ### New features
 
-* Added Reanchoring field to AnchorStateChangedEvent. Also added Reanchor arg to Unanchor if you are manually re-anchoring entities.
+*None yet*
 
 ### Bugfixes
 
 * Fix replay writing returning the TCS before writing is finished.
+* Prototype validation now reports prototypes that fail to be read e.g. because a required data-field is missing. These errors were being silently discarded.
+* Fix a crash when opening multiple popout windows at once.
 
 ### Other
 
+* Test pairs now also fail on errors logged while starting up.
+
+### Internal
+
 *None yet*
+
+
+## 298.0.0
+
+### Breaking changes
+
+* Entities no longer directly store their EventTables for the EventBus and they are stored as an archetype.
+- All events are now also ordered with no additional cost.
+- This may expose some ordering-specific behavior and require ordering subscriptions.
+- Memory usage for entities is expected to drop by almost half.
+* Physics fixtures no longer have a default unit-box and require a shape to be specified. The fixtures API will also convert any `PhysShapeAabb` passed in to a `PolygonShape`.
+
+### New features
+
+* EntityQueries now contain methods to ensure and remove components, using the faster TryComps of the queries.
+* Added Reanchoring field to AnchorStateChangedEvent. Also added Reanchor arg to Unanchor if you are manually re-anchoring entities.
+* Added client-side `ReenteredPvsEvent` raised directed on entities after they re-enter PVS.
+
+### Bugfixes
+
+* Fix appearance updates that were pending when an entity left PVS never running after it re-entered.
+* Fix input exceptions on replays.
+* Fix replay errors due to entity re-entry on checkpoints when scrubbing.
+* Fix chunk entity bugs around networked states.
+* Avoid unnecessarily updating physics broadphase twice on entity spawning in most instances.
+
+### Other
+
+* ContainerSystem.CleanContainer now skips deleting entities during state application.
+* Marginally speedup eventbus subscriptions by using the concrete implementation and not interface.
 
 ### Internal
 
 * Avoid cloning appearance data on client appearance state if it's unchanged.
+* Made RaiseCompEvent 2x faster. This is primarily used internally for component state subscriptions.
 * `TransformComponent.Children` exposes a shared empty set across instances and only allocates when children are added, saving memory.
+* Significantly optimize fixture initialization for entities.
+* EventBus subscription raises now use arrays and not FrozenDictionary internally for better performance.
 
 
 ## 297.0.0

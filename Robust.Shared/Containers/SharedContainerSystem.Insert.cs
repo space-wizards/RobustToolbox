@@ -145,22 +145,20 @@ public abstract partial class SharedContainerSystem
     /// <param name="toInsert">The entity to insert.</param>
     /// <param name="container">The container to insert into.</param>
     /// <param name="containerXform">The container's transform component.</param>
-    /// <param name="forceInsertion">Whether to bypass normal insertion checks.</param>
     /// <param name="forceRemoval">Whether to bypass normal removal checks (forcing the entity out of current container, if it's inside one)</param>
     /// <returns>Whether or not the entity was successfully inserted</returns>
     public bool InsertOrDrop(Entity<TransformComponent?, MetaDataComponent?, PhysicsComponent?> toInsert,
         BaseContainer container,
         TransformComponent? containerXform = null,
-        bool forceInsertion = false,
         bool forceRemoval = false)
     {
         if (!Resolve(toInsert.Owner, ref toInsert.Comp1) || !Resolve(container.Owner, ref containerXform))
             return false;
 
-        if (Insert(toInsert, container, containerXform, force: forceInsertion, forceRemoval: forceRemoval))
+        if (Insert(toInsert, container, containerXform, forceRemoval: forceRemoval))
             return true;
 
-        _transform.DropNextTo(toInsert, (container.Owner, containerXform), forceInsertion: forceInsertion, forceRemoval: forceRemoval);
+        _transform.DropNextTo(toInsert, (container.Owner, containerXform), forceRemoval: forceRemoval);
         return false;
     }
 

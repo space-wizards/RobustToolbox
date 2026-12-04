@@ -14,11 +14,11 @@ Don't change the format without looking at the script!
 
 ### New features
 
-*None yet*
+* Made `WordWrap` public.
 
 ### Bugfixes
 
-- `lsmap` and `lsgrid` no longer throw an exception when there are no maps or grids
+*None yet*
 
 ### Other
 
@@ -43,17 +43,171 @@ END TEMPLATE-->
 
 ### Bugfixes
 
+* Prototype validation now reports prototypes that fail to be read e.g. because a required data-field is missing. These errors were being silently discarded.
+* Fix a crash when opening multiple popout windows at once.
+
+### Other
+
+* Test pairs now also fail on errors logged while starting up.
+
+### Internal
+
+*None yet*
+
+
+## 298.0.0
+
+### Breaking changes
+
+* Entities no longer directly store their EventTables for the EventBus and they are stored as an archetype.
+- All events are now also ordered with no additional cost.
+- This may expose some ordering-specific behavior and require ordering subscriptions.
+- Memory usage for entities is expected to drop by almost half.
+* Physics fixtures no longer have a default unit-box and require a shape to be specified. The fixtures API will also convert any `PhysShapeAabb` passed in to a `PolygonShape`.
+
+### New features
+
+* EntityQueries now contain methods to ensure and remove components, using the faster TryComps of the queries.
+* Added Reanchoring field to AnchorStateChangedEvent. Also added Reanchor arg to Unanchor if you are manually re-anchoring entities.
+* Added client-side `ReenteredPvsEvent` raised directed on entities after they re-enter PVS.
+
+### Bugfixes
+
+* Fix appearance updates that were pending when an entity left PVS never running after it re-entered.
+* Fix input exceptions on replays.
+* Fix replay errors due to entity re-entry on checkpoints when scrubbing.
+* Fix chunk entity bugs around networked states.
+* Avoid unnecessarily updating physics broadphase twice on entity spawning in most instances.
+
+### Other
+
+* ContainerSystem.CleanContainer now skips deleting entities during state application.
+* Marginally speedup eventbus subscriptions by using the concrete implementation and not interface.
+
+### Internal
+
+* Avoid cloning appearance data on client appearance state if it's unchanged.
+* Made RaiseCompEvent 2x faster. This is primarily used internally for component state subscriptions.
+* `TransformComponent.Children` exposes a shared empty set across instances and only allocates when children are added, saving memory.
+* Significantly optimize fixture initialization for entities.
+* EventBus subscription raises now use arrays and not FrozenDictionary internally for better performance.
+
+
+## 297.0.0
+
+### Breaking changes
+
+* Client integration tests no longer preload RSIs / sprites and have to be opted into with PreloadClientResources / PreloadResources. Textures are already not preloaded.
+* ComponentShutdown event is now raised by-ref and includes the entity's lifestage.
+* Removed the redundant MathHelpers that double MathF / Math constants (Pi and E).
+
+### Bugfixes
+
+* Joints now reference the same object on both entities and removed the redundant error log.
+
+### Other
+
+* Duplicate subscription errors now tell you the first subscriber's system type.
+
+### Internal
+
+* Refactor PoolManager to avoid polluting future tests on test failure.
+* Slightly tweak enum matching for tryloosegettype to be more consistent.
+
+
+## 296.0.0
+
+### Breaking changes
+
+* Robust.Packaging console logging now has a minimum level of Debug and drops logs below the specified level.
+* Fixed adding to lists with partial prototypes adding the elements in reverse order. Before this change, clearing a list and adding [4, 5, 6] to it would result in [6, 5, 4]. Now it correctly results in [4, 5, 6]. If you were accounting for this in your partial YML, you will need to fix your existing sequences to be in the expected order.
+* Fixed mixed sequence-value pairs in partial prototypes not being read correctly. If both are values, as in they have no dashes and no square brackets, the partial value will replace the original value. If both are sequences, they will be combined together, optionally clearing if the !Clear tag is present in the partial. If one is a sequence, and another is a value, both are treated as sequences, and a !Clear present on the partial's value will clear the original's sequence. This affects partial prototype parent changes. If your game gets stuck loading, check that your partial prototype YML is not adding the same parent twice, for example by not !Clear-ing the parent field first, with parent: !Clear Parent1 or parent: !Clear [ Parent1, Parent2 ]. For more detail, see https://docs.spacestation14.com/en/robust-toolbox/partial-prototypes.html
+* InitialCapacity has been removed from ComponentTreeSystem.
+* EnteredTree and ExitedTree now have [MustCallBase] as they require cleanup. To fix it add base.OnEnteredTree / base.OnExitedTree to your control overrides.
+* Analyzer categories were standardized under DiagnosticCategories.
+
+### New features
+
+* Added an error for duplicate parent IDs.
+* Make yaml linter errors more descriptive with kind and ID.
+* IClydeWindow.Maximize exists to maximize the game window.
+
+### Other
+
+* Reduce the default DynamicTree capacities to 16 to potentially reduce unnecessary memory overhead for small grids / maps.
+
+### Internal
+
+* Reduce memory usage of MappedStringDict.
+
+
+## 295.0.3
+
+### Breaking changes
+
+* Fixed adding to lists with partial prototypes adding the elements in reverse order. Before this change, clearing a list and adding [4, 5, 6] to it would result in [6, 5, 4]. Now it correctly results in [4, 5, 6]. If you were accounting for this in your partial YML, you will need to fix your existing sequences to be in the expected order.
+* Fixed mixed sequence-value pairs in partial prototypes not being read correctly. If both are values, as in they have no dashes and no square brackets, the partial value will replace the original value. If both are sequences, they will be combined together, optionally clearing if the !Clear tag is present in the partial. If one is a sequence, and another is a value, both are treated as sequences, and a !Clear present on the partial's value will clear the original's sequence. This affects partial prototype parent changes. If your game gets stuck loading, check that your partial prototype YML is not adding the same parent twice, for example by not !Clear-ing the parent field first, with parent: !Clear Parent1 or parent: !Clear [ Parent1, Parent2 ]. For more detail, see https://docs.spacestation14.com/en/robust-toolbox/partial-prototypes.html
+
+### New features
+
+* Added a new !Partial:N tag for defining partials outside the explicitly marked partial files and partial directories.
+* !PartialOnly now also optionally accepts a number in the format !PartialOnly:N, which works the same way as the new !Partial:N tag. If N isn't defined, !PartialOnly works the same way as before.
+
+### Bugfixes
+
+* Fixed a race condition in parallel prototype loading that could corrupt the prototype variant collection and throw an `ArgumentNullException` when freezing prototype kinds.
+* Fixed a prototype losing its inherited data when a partial prototype changes its `parent:`.
+* Fixed partials not working with component registries defined inside components, or top-level on non-entity prototypes.
+
+
+## 295.0.0
+
+### Breaking changes
+
+* NetSerializer is now referenced through the `SpaceWizards.NetSerializer` NuGet package instead of the `NetSerializer` git submodule. The assembly is now named `SpaceWizards.NetSerializer` instead of `Robust.NetSerializer`, the `NetSerializer` namespace is unchanged. Anything that references the old project or loads the old assembly by name needs updating.
+* The `NetSerializer` submodule has been removed. Run `git submodule deinit -f NetSerializer` (or re-clone) after updating. Projects that referenced `RobustToolbox/NetSerializer/NetSerializer/NetSerializer.csproj` must remove that reference. In particular, `SpaceStation14.slnx` must have its `/RobustToolbox/NetSerializer/` folder and project entry removed, or the solution will point at a missing project.
+
+### Bugfixes
+
+* Fix Windows Robust.Packaging not using correct path separators for zip archives.
+
+### Internal
+
+* NetSerializer is now versioned and published independently (`SpaceWizards.NetSerializer` 1.0.0 on NuGet, from `space-wizards/SpaceWizards.NetSerializer`), and is restored through `Directory.Packages.props`.
+
+
+## 294.0.1
+
+### New features
+
+* build.* CVars now include source information.
+
+### Bugfixes
+
+* The server now processes non-predicted client network events from the same tick in the order they were received, instead of arbitrarily.
+* Fix model transforms not being reset fully in RenderInRenderTarget.
+* Fix the debug connection screen throwing if the connect button is hit twice.
+
+
+## 294.0.0
+
+### Breaking changes
+
+- `MarkupDrawingContext.Tags` are now a `List<IMarkupTagHandler>` instead of `List<IMarkupTag>`, as `IMarkupTag` is obsolete.
+
+### New features
+
+- `MarkupDrawingContext` now provides a `TryGetStyleProperty{T}` method and a `MarkupDrawingContext(Control? owner, int capacity = 0)` constructor, which exposes `Control.TryGetStyleProperty{T}` to rich text markup tags. This lets you write tags that can read style properties set on their parents via stylesheets, just like any Control could.
+
+### Bugfixes
+
 * The default AnchorEntity method now snaps to tile center again.
 * Fixed the `MapId` overloads of `RayCastSystem.CastRay`, `CastRayClosest` and `CastShape` missing entities parented directly to a map, i.e. anything off-grid.
 * Fixed the `MapId` overloads of `RayCastSystem.CastRayClosest` and `CastShape` returning a grid-local hit point when a hit on a grid replaced a farther hit already found on the map or another grid.
 
 ### Other
 
-*None yet*
-
-### Internal
-
-*None yet*
+- `MarkupDrawingContext` constructors without an `owner` parameter are now obsolete (use the new variants that take a `Control owner` parameter).
 
 
 ## 293.0.1

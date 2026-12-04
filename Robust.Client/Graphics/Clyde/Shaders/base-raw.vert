@@ -42,6 +42,7 @@ vec2 apply_mvp(vec2 vertex)
 void main()
 {
     vec2 VERTEX = aPos;
+    float VERTEX_Z = 0.0;
 
     UV = tCoord;
     UV2 = tCoord2;
@@ -49,5 +50,5 @@ void main()
 
     // [SHADER_CODE]
 
-    gl_Position = vec4(VERTEX, 0.0, 1.0);
+    gl_Position = vec4(VERTEX, VERTEX_Z, 1.0);
 }

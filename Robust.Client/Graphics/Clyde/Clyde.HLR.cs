@@ -644,9 +644,16 @@ namespace Robust.Client.Graphics.Clyde
             FlushRenderQueue();
 
             {
-                BindRenderTargetFull(RtToLoaded(rt));
+                var loadedRt = RtToLoaded(rt);
+                BindRenderTargetFull(loadedRt);
                 if (clearColor is not null)
-                    ClearFramebuffer(ConvertClearFromSrgb(clearColor.Value));
+                {
+                    var mask = ClearBufferMask.ColorBufferBit | ClearBufferMask.StencilBufferBit;
+                    if (loadedRt.DepthStencilHandle != default)
+                        mask |= ClearBufferMask.DepthBufferBit;
+
+                    ClearFramebuffer(ConvertClearFromSrgb(clearColor.Value), mask: mask);
+                }
 
                 SetViewportImmediate(Box2i.FromDimensions(Vector2i.Zero, rt.Size));
                 _updateUniformConstants(rt.Size);
@@ -664,7 +671,7 @@ namespace Robust.Client.Graphics.Clyde
             PopRenderStateFull(state);
             _updateUniformConstants(_currentRenderTarget.Size);
 
-            _currentMatrixModel = oldTransform;
+            DrawSetModelTransform(oldTransform);
 
             DebugTools.Assert(oldCaps.Equals(_glCaps));
             DebugTools.Assert(_currentMatrixModel.Equals(oldTransform));

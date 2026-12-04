@@ -79,6 +79,9 @@ namespace Robust.Client.Graphics.Clyde
             [ViewVariables]
             public StencilParameters Stencil;
 
+            [ViewVariables]
+            public DepthParameters Depth = new();
+
             public LoadedShaderInstance()
             {
             }
@@ -89,6 +92,7 @@ namespace Robust.Client.Graphics.Clyde
                 HasLighting = toClone.HasLighting;
                 BlendMode = toClone.BlendMode;
                 Stencil = toClone.Stencil;
+                Depth = toClone.Depth;
                 Parameters = toClone.Parameters.ShallowClone();
             }
         }
@@ -452,6 +456,7 @@ namespace Robust.Client.Graphics.Clyde
             data.BlendMode = blendMode;
             data.ParametersDirty = true;
             data.Stencil = sourceData.Stencil;
+            data.Depth = sourceData.Depth;
             data.Parameters.Clear();
 
             foreach (var (key, value) in sourceData.Parameters)
@@ -614,6 +619,12 @@ namespace Robust.Client.Graphics.Clyde
             {
                 var data = Parent._shaderInstances[Handle];
                 data.Stencil = value;
+            }
+
+            private protected override void SetDepthImpl(DepthParameters value)
+            {
+                var data = Parent._shaderInstances[Handle];
+                data.Depth = value;
             }
         }
     }

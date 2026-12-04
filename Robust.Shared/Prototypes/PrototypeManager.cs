@@ -1181,6 +1181,8 @@ namespace Robust.Shared.Prototypes
 
         private sealed class KindData(Type kind, string name)
         {
+            public readonly object VariantsLock = new();
+
             public Dictionary<string, IPrototype>? UnfrozenInstances;
 
             public FrozenDictionary<string, IPrototype> Instances = FrozenDictionary<string, IPrototype>.Empty;

@@ -43,7 +43,6 @@ END TEMPLATE-->
 
 ### Bugfixes
 
-* Fix Windows Robust.Packaging not using correct path separators for zip archives.
 * Fix prototype uploads failing validation on packaged servers for paths to resources that aren't shipped to the server, like `/Textures` and `/Audio`.
 * Clients no longer drop prototype uploads that the server accepted.
 * Prototype validation now reports prototypes that fail to be read e.g. because a required data-field is missing. These errors were being silently discarded.

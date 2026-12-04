@@ -1085,6 +1085,41 @@ namespace Robust.Shared
             CVarDef.Create("loki.password", "", CVar.SERVERONLY);
 
         /*
+         * OTEL
+         */
+
+        /// <summary>
+        /// Whether to send the server logs to an OpenTelemetry (OTLP) collector.
+        /// </summary>
+        public static readonly CVarDef<bool> OtelLogsEnabled =
+            CVarDef.Create("otel.logs.enabled", false, CVar.SERVERONLY);
+
+        /// <summary>
+        /// The name of the current server, set as the "service.name" parameter in logs.
+        /// </summary>
+        public static readonly CVarDef<string> OtelLogsName =
+            CVarDef.Create("otel.logs.name", "", CVar.SERVERONLY);
+
+        /// <summary>
+        /// The OTLP logs endpoint, e.g. http://localhost:4318/v1/logs (HTTP/protobuf) or http://localhost:4317 (gRPC).
+        /// </summary>
+        public static readonly CVarDef<string> OtelLogsEndpoint =
+            CVarDef.Create("otel.logs.endpoint", "", CVar.SERVERONLY);
+
+        /// <summary>
+        /// Protocol to be used to pass logs: "http" or "grpc".
+        /// </summary>
+        public static readonly CVarDef<string> OtelLogsProtocol =
+            CVarDef.Create("otel.logs.protocol", "http", CVar.SERVERONLY);
+
+        /// <summary>
+        /// OTLP headers, formatted as "key1=value1,key2=value2" (e.g. for authorization).
+        /// Optional.
+        /// </summary>
+        public static readonly CVarDef<string> OtelLogsHeaders =
+            CVarDef.Create("otel.logs.headers", "", CVar.SERVERONLY | CVar.CONFIDENTIAL);
+
+        /*
          * AUTH
          */
 

@@ -72,7 +72,7 @@ public abstract partial class SharedPrototypeLoadManager : IGamePrototypeLoadMan
         var changed = new Dictionary<Type, HashSet<string>>();
         _prototypeManager.LoadString(data, true, changed);
         if (ValidateUploads)
-            _prototypeManager.ReloadPrototypesOrThrow(changed);
+            _prototypeManager.ReloadPrototypesOrThrow(changed, allowMissingResourceDirectories: true);
         else
             _prototypeManager.ReloadPrototypes(changed);
         _localizationManager.ReloadLocalizations();

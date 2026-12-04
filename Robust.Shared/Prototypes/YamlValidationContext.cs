@@ -19,6 +19,7 @@ internal sealed class YamlValidationContext :
 {
     public SerializationManager.SerializerProvider SerializerProvider { get; }
     public bool WritingReadingPrototypes => true;
+    public bool AllowMissingResourceDirectories { get; init; }
 
     public YamlValidationContext(ISerializationManager ser)
     {

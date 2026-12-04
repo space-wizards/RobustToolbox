@@ -6,6 +6,7 @@ using Robust.Shared.Localization;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.Manager;
 using Robust.Shared.Serialization.Manager.Attributes;
+using Robust.Shared.Serialization.Markdown.Value;
 using Robust.Shared.Upload;
 using Robust.Shared.Utility;
 
@@ -31,6 +32,8 @@ internal sealed class PrototypeLoadManager_Test : OurRobustUnitTest
         IoCManager.Resolve<ISerializationManager>().Initialize();
         IoCManager.Resolve<ILocalizationManager>().Initialize();
         IoCManager.Resolve<IResourceManagerInternal>().MountStreamAt(new MemoryStream(), new ResPath("/Textures/upload-test-file.png"));
+        IoCManager.Resolve<IResourceManagerInternal>().MountStreamAt(new MemoryStream(), new ResPath("/Uploaded/upload-test-file.png"));
+        IoCManager.Resolve<IResourceManagerInternal>().MountStreamAt(new MemoryStream(), new ResPath("/upload-test-file.txt"));
         _prototype = IoCManager.Resolve<IPrototypeManager>();
         _prototype.RegisterKind(typeof(PrototypeUploadTestPrototype));
 
@@ -39,6 +42,13 @@ internal sealed class PrototypeLoadManager_Test : OurRobustUnitTest
         _prototypeLoad = new TestPrototypeLoadManager();
         IoCManager.InjectDependencies(_prototypeLoad);
         _prototypeLoad.Initialize();
+    }
+
+    [SetUp]
+    public void ResetPrototypes()
+    {
+        _prototype.Reset();
+        _prototypeLoad.LoadedPrototypes.Clear();
     }
 
     [Test]
@@ -105,15 +115,70 @@ internal sealed class PrototypeLoadManager_Test : OurRobustUnitTest
         Assert.That(_prototype.HasIndex<PrototypeUploadTestPrototype>(SecondId), Is.True);
     }
 
-    [Test]
-    public void TestUploadPathInStrippedDirectoryIsAccepted()
+    [TestCase("/NotShippedOnThisSide/upload-test-file.ogg")]
+    [TestCase("/NotShippedOnThisSide/subdirectory/")]
+    [TestCase("/Audio/upload-test-file.ogg")]
+    [TestCase("/Audio/subdirectory/")]
+    public void TestUploadPathInStrippedDirectoryIsAccepted(string path)
     {
-        const string strippedPathPrototype = @"- type: prototypeUploadTest
+        var strippedPathPrototype = $@"- type: prototypeUploadTest
   id: stripped
-  path: /NotShippedOnThisSide/upload-test-file.ogg";
+  path: {path}";
 
         Assert.That(_prototypeLoad.TryLoad(strippedPathPrototype), Is.True);
         Assert.That(_prototype.HasIndex<PrototypeUploadTestPrototype>("stripped"), Is.True);
+    }
+
+    [TestCase("/not-a-real-upload-test-file.txt")]
+    [TestCase("/Textures/not-a-real-upload-test-file.png")]
+    [TestCase("/Uploaded/not-a-real-upload-test-file.png")]
+    [TestCase("/Uploaded/not-a-real-upload-test-directory/")]
+    public void TestUploadMissingResourceIsRejected(string path)
+    {
+        var upload = $@"- type: prototypeUploadTest
+  id: missingResource
+  path: {path}";
+
+        Assert.That(_prototypeLoad.TryLoad(upload), Is.False);
+        Assert.That(_prototypeLoad.LoadedPrototypes, Is.Empty);
+        Assert.That(_prototype.HasIndex<PrototypeUploadTestPrototype>("missingResource"), Is.False);
+    }
+
+    [TestCase("/upload-test-file.txt")]
+    [TestCase("/Uploaded/upload-test-file.png")]
+    public void TestUploadExistingResourceIsAccepted(string path)
+    {
+        var upload = $@"- type: prototypeUploadTest
+  id: existingResource
+  path: {path}";
+
+        Assert.That(_prototypeLoad.TryLoad(upload), Is.True);
+        Assert.That(_prototype.Index<PrototypeUploadTestPrototype>("existingResource").Path, Is.EqualTo(new ResPath(path)));
+    }
+
+    [TestCase("/NotShippedOnThisSide/upload-test-file.ogg")]
+    [TestCase("/NotShippedOnThisSide/subdirectory/")]
+    public void TestOrdinaryValidationRejectsMissingDirectory(string path)
+    {
+        var serialization = IoCManager.Resolve<ISerializationManager>();
+        var node = new ValueDataNode(path);
+
+        Assert.That(serialization.ValidateNode<ResPath>(node).Valid, Is.False);
+        Assert.That(serialization.ValidateNode<ResPath>(node, new YamlValidationContext(serialization)).Valid, Is.False);
+    }
+
+    [Test]
+    public void TestOrdinaryReloadRejectsMissingDirectory()
+    {
+        const string upload = @"- type: prototypeUploadTest
+  id: missingDirectory
+  path: /NotShippedOnThisSide/upload-test-file.ogg";
+
+        var changed = new Dictionary<Type, HashSet<string>>();
+        _prototype.LoadString(upload, true, changed);
+
+        Assert.Throws<PrototypeLoadException>(() =>
+            ((IPrototypeManagerInternal)_prototype).ReloadPrototypesOrThrow(changed));
     }
 
     [Test]

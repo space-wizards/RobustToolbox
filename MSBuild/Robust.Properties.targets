@@ -6,6 +6,12 @@
     <TargetFramework>net10.0</TargetFramework>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <RTCullDotnetAnalyzers Condition="'$(RTCullDotnetAnalyzers)' == ''">true</RTCullDotnetAnalyzers>
+    <!--
+    Preview features (CA2252) and ConstantExpected (CA1856 / CA1857) are somewhat expensive analyzers.
+    Avoid running them in debug / for local development but still run it on CI / release.
+    This should also stop them running in rider (at least where not in release).
+    -->
+    <NoWarn Condition="'$(Configuration)' != 'Release'">$(NoWarn);CA2252;CA1856;CA1857</NoWarn>
   </PropertyGroup>
 
   <Import Project="Robust.Custom.targets" Condition="Exists('Robust.Custom.targets')"/>

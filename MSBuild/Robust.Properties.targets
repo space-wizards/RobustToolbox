@@ -6,6 +6,10 @@
     <TargetFramework>net10.0</TargetFramework>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <RTCullDotnetAnalyzers Condition="'$(RTCullDotnetAnalyzers)' == ''">true</RTCullDotnetAnalyzers>
+    <!--
+    The major IDEs are supposed to still run analyzers in the background and this can help speedup builds locally so.
+    -->
+    <RunAnalyzersDuringBuild Condition="'$(RunAnalyzersDuringBuild)' == '' And '$(CI)' != 'true' And '$(Configuration)' != 'Release'">false</RunAnalyzersDuringBuild>
   </PropertyGroup>
 
   <Import Project="Robust.Custom.targets" Condition="Exists('Robust.Custom.targets')"/>

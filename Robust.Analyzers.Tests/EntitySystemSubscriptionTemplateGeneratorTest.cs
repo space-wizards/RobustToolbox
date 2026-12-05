@@ -229,8 +229,7 @@ public partial class FooSystem
 
         var source = result.GeneratedSources[0];
 
-        // CRLF line endings have beat me to death.
-        Assert.That(source.SourceText.ToString().Replace("\r", ""), Is.EqualTo(expected));
+        Assert.That(source.SourceText.ToString(), Is.EqualTo(expected));
     }
 
     private static GeneratorRunResult RunGenerator(string source)

@@ -20,12 +20,6 @@ namespace Robust.Shared.EntitySystemSubscriptionsGenerator;
 [Generator(LanguageNames.CSharp)]
 public class EntitySystemSubscriptionGenerator : IIncrementalGenerator
 {
-    private static INamedTypeSymbol GetSymbol(GeneratorSyntaxContext context)
-    {
-        var classDeclaration = (TypeDeclarationSyntax)context.Node;
-        return (INamedTypeSymbol)context.SemanticModel.GetDeclaredSymbol(classDeclaration)!;
-    }
-
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         var typeDeclarations = context.SyntaxProvider
@@ -112,14 +106,13 @@ public class EntitySystemSubscriptionGenerator : IIncrementalGenerator
                         // Generate Cartesian Product of all substitutions to satisfy multi-parameter combinations
                         foreach (var combination in CartesianProduct(optionsPerTypeParam))
                         {
-                            var combinationList = combination.ToImmutableArray();
                             IEnumerable<string> newArgs = method.TypeArgs;
 
                             // Replace each type parameter
                             for (int i = 0; i < typeParameters.Length; i++)
                             {
                                 var typeParam = typeParameters[i].GenericParameterName;
-                                var closedTypeStr = combinationList[i];
+                                var closedTypeStr = combination[i];
 
                                 newArgs = newArgs.Select(arg =>
                                     arg == typeParam
@@ -231,16 +224,39 @@ using JetBrains.Annotations;
         }
     }
 
-    private static IEnumerable<IEnumerable<string>> CartesianProduct(IReadOnlyList<ImmutableArray<string>> sequences)
+    private static List<List<string>> CartesianProduct(List<ImmutableArray<string>> sequences)
     {
-        IEnumerable<IEnumerable<string>> emptyProduct = [[]];
+        if (sequences.Count == 0 || sequences.Any(seq => seq.Length == 0))
+        {
+            return [];
+        }
 
-        return sequences.Aggregate(
-            emptyProduct,
-            (accumulator, sequence) =>
-                from accseq in accumulator
-                from item in sequence
-                select accseq.Concat([item]));
+        var totalSets = sequences.Count;
+        var totalCombinations = 1;
+        foreach (var seq in sequences)
+        {
+            totalCombinations *= seq.Length;
+        }
+
+        var result = new List<List<string>>(totalCombinations);
+        for (var i = 0; i < totalCombinations; i++)
+        {
+            var combination = new List<string>(totalSets);
+            var remainder = i;
+
+            for (var j = totalSets - 1; j >= 0; j--)
+            {
+                var length = sequences[j].Length;
+                var elementIndex = remainder % length;
+                remainder /= length;
+                combination.Add(sequences[j][elementIndex]);
+            }
+
+            combination.Reverse();
+            result.Add(combination);
+        }
+
+        return result;
     }
 
     /// Tries to parse <paramref name="method"/>'s signature as an even subscription, returning the information required
@@ -402,8 +418,16 @@ using JetBrains.Annotations;
         return [.. constant.Values.Select(v => (v.Value as ITypeSymbol)!.ToDisplayString())];
     }
 
+    private static INamedTypeSymbol GetSymbol(GeneratorSyntaxContext context)
+    {
+        var classDeclaration = (TypeDeclarationSyntax)context.Node;
+        return (INamedTypeSymbol)context.SemanticModel.GetDeclaredSymbol(classDeclaration)!;
+    }
+
+    /// <summary>
     /// Aggregates all of the <typeparamref name="T"/>s across all the given providers into a single array value
     /// provided by the returned provider.
+    /// </summary>
     private static IncrementalValueProvider<ImmutableArray<T>> Aggregate<T>(
         IncrementalValuesProvider<T> first,
         params IncrementalValuesProvider<T>[] more)
@@ -412,8 +436,7 @@ using JetBrains.Annotations;
             first.Collect(),
             (acc, valuesProvider) =>
                 acc.Combine(valuesProvider.Collect())
-                    .Select((values, _) => values.Left.AddRange(values.Right))
-        );
+                    .Select((values, _) => values.Left.AddRange(values.Right)));
     }
 
     private record struct EntitySystemInfo(PartialTypeInfo Type, EquatableArray<SubscriptionInfo> Subscriptions);

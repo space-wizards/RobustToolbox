@@ -71,6 +71,42 @@ namespace Robust.UnitTesting.Client.UserInterface
             _typeFactory = IoCManager.Resolve<IDynamicTypeFactoryInternal>();
         }
 
+        [Test]
+        public void DataContext_LocalOverridesAndReparenting_UpdatesInheritedContext()
+        {
+            var rootDataContext = new object();
+            var otherRootDataContext = new object();
+            var newDataContext = new object();
+            var root = new Control { DataContext = rootDataContext };
+            var otherRoot = new Control { DataContext = otherRootDataContext };
+            var parent = new Control();
+            var child = new Control();
+            parent.AddChild(child);
+            root.AddChild(parent);
+
+            Assert.That(child.DataContext, Is.SameAs(rootDataContext));
+            parent.DataContext = rootDataContext;
+            root.DataContext = otherRootDataContext;
+            Assert.That(child.DataContext, Is.SameAs(rootDataContext));
+
+            parent.DataContext = newDataContext;
+            Assert.That(child.DataContext, Is.SameAs(newDataContext));
+
+            root.DataContext = rootDataContext;
+            Assert.That(child.DataContext, Is.SameAs(newDataContext));
+            parent.DataContext = null;
+            Assert.That(child.DataContext, Is.Null);
+
+            parent.ClearDataContext();
+            Assert.That(child.DataContext, Is.SameAs(rootDataContext));
+            root.RemoveChild(parent);
+            Assert.That(child.DataContext, Is.Null);
+            otherRoot.AddChild(parent);
+            Assert.That(child.DataContext, Is.SameAs(otherRootDataContext));
+            otherRoot.DataContext = rootDataContext;
+            Assert.That(child.DataContext, Is.SameAs(rootDataContext));
+        }
+
         private static IEnumerable<TestCaseData> ControlTypes()
         {
             var baseType = typeof(Control);

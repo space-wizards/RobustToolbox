@@ -1,5 +1,6 @@
 ﻿using System.Collections.Immutable;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Robust.Roslyn.Shared;
@@ -21,6 +22,12 @@ public class EntitySystemSubscriptionGenerator : IIncrementalGenerator
 {
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
+        var typeDeclarations = context.SyntaxProvider
+            .CreateSyntaxProvider(
+                predicate: static (s, _) => s is TypeDeclarationSyntax,
+                transform: static (ctx, _) => GetSymbol(ctx))
+            .Collect();
+
         var annotatedEntitySystems = Aggregate(
                 GetEntityTypeCandidatesContainingAnnotatedMethods(context, AllSubscriptionMemberAttributeName),
                 GetEntityTypeCandidatesContainingAnnotatedMethods(context, NetworkSubscriptionMemberAttributeName),
@@ -55,10 +62,10 @@ public class EntitySystemSubscriptionGenerator : IIncrementalGenerator
 
         context.RegisterImplementationSourceOutput(
             // Only deal with types that have subscriptions.
-            annotatedEntitySystems.Where(it => !it.Subscriptions.IsEmpty),
-            (productionContext, info) =>
+            annotatedEntitySystems.Combine(typeDeclarations).Where(tuple => !tuple.Left.Subscriptions.IsEmpty),
+            (productionContext, tuple) =>
             {
-                var (partialTypeInfo, subscriptions) = info;
+                var (partialTypeInfo, subscriptions) = tuple.Left;
                 if (!partialTypeInfo.IsValid)
                     return;
 
@@ -67,11 +74,59 @@ public class EntitySystemSubscriptionGenerator : IIncrementalGenerator
                 {
                     productionContext.CancellationToken.ThrowIfCancellationRequested();
                     var subscriptionMethod = method.Type.ToSubscriptionMethod();
-                    var typeArgs = string.Join(", ", method.TypeArgs);
 
                     var before = method.Before.HasValue ? ("[" + string.Join(", ", method.Before.Value.Select(t => $"typeof({t})")) + "]") : "null";
                     var after = method.After.HasValue ? ("[" + string.Join(", ", method.After.Value.Select(t => $"typeof({t})")) + "]") : "null";
 
+                    // Handle methods with generic types
+                    if (method.Generic != null)
+                    {
+                        var typeParameters = method.Generic.Value.TypeParameters;
+                        var optionsPerTypeParam = new List<ImmutableArray<string>>(typeParameters.Length);
+
+                        // Gather all valid types for each type parameter based on constraints
+                        foreach (var (_, constraints) in typeParameters)
+                        {
+                            var filteredTypes = tuple.Right.Where(
+                                type => !constraints.Any(constraint =>
+                                    !type.InheritsFrom(constraint) &&
+                                    !type.ImplementsInterface(constraint.ToString())));
+
+                            var validSubstitutions = filteredTypes
+                                .SelectMany(type => GetValidClosedTypes(type, tuple.Right))
+                                .ToImmutableArray();
+
+                            optionsPerTypeParam.Add(validSubstitutions);
+                        }
+
+                        // If any type parameter has no valid replacements, we can't generate generic combinations
+                        if (optionsPerTypeParam.Any(opts => opts.Length == 0))
+                            continue;
+
+                        // Generate Cartesian Product of all substitutions to satisfy multi-parameter combinations
+                        foreach (var combination in CartesianProduct(optionsPerTypeParam))
+                        {
+                            IEnumerable<string> newArgs = method.TypeArgs;
+
+                            // Replace each type parameter
+                            for (int i = 0; i < typeParameters.Length; i++)
+                            {
+                                var typeParam = typeParameters[i].GenericParameterName;
+                                var closedTypeStr = combination[i];
+
+                                newArgs = newArgs.Select(arg =>
+                                    arg == typeParam
+                                        ? closedTypeStr
+                                        : Regex.Replace(arg, $@"\b{typeParam}\b", closedTypeStr));
+                            }
+
+                            var genericTypeArgs = string.Join(", ", newArgs);
+                            subscriptionsSyntax.AppendLine($"        {subscriptionMethod}<{genericTypeArgs}>({method.MethodName}, {before}, {after});");
+                        }
+                        continue;
+                    }
+
+                    var typeArgs = string.Join(", ", method.TypeArgs);
                     subscriptionsSyntax.AppendLine($"        {subscriptionMethod}<{typeArgs}>({method.MethodName}, {before}, {after});");
                 }
 
@@ -126,6 +181,84 @@ using JetBrains.Annotations;
             .Select((it, _) => it ?? throw new("Unreachable"));
     }
 
+    // Helper method to recursively build all valid closed generic types
+    private static IEnumerable<string> GetValidClosedTypes(
+        INamedTypeSymbol type,
+        ImmutableArray<INamedTypeSymbol> allTypes)
+    {
+        // If it's not generic, there's nothing to fill. Phew.
+        if (!type.IsGenericType)
+        {
+            yield return type.ToString();
+            yield break;
+        }
+
+        var optionsPerTypeParam = new List<ImmutableArray<string>>(type.TypeParameters.Length);
+
+        // Gather all valid types for each type parameter based on constraints
+        foreach (var typeParam in type.TypeParameters)
+        {
+            var constraints = typeParam.ConstraintTypes;
+            var filteredTypes = allTypes.Where(t => !constraints.Any(constraint =>
+                !t.InheritsFrom(constraint) &&
+                !t.ImplementsInterface(constraint.ToString())));
+
+            var validSubstitutions = filteredTypes
+                .SelectMany(t => GetValidClosedTypes(t, allTypes))
+                .ToImmutableArray();
+
+            optionsPerTypeParam.Add(validSubstitutions);
+        }
+
+        // If any type parameter has no valid replacements, we can't generate generic combinations
+        if (optionsPerTypeParam.Any(opts => opts.Length == 0))
+            yield break;
+
+        // Isolate the base name
+        var baseTypeName = type.OriginalDefinition.ToString().Split('<')[0];
+
+        // Generate all possible combinations using a Cartesian product and yield the fully constructed strings
+        foreach (var combination in CartesianProduct(optionsPerTypeParam))
+        {
+            yield return $"{baseTypeName}<{string.Join(", ", combination)}>";
+        }
+    }
+
+    private static List<List<string>> CartesianProduct(List<ImmutableArray<string>> sequences)
+    {
+        if (sequences.Count == 0 || sequences.Any(seq => seq.Length == 0))
+        {
+            return [];
+        }
+
+        var totalSets = sequences.Count;
+        var totalCombinations = 1;
+        foreach (var seq in sequences)
+        {
+            totalCombinations *= seq.Length;
+        }
+
+        var result = new List<List<string>>(totalCombinations);
+        for (var i = 0; i < totalCombinations; i++)
+        {
+            var combination = new List<string>(totalSets);
+            var remainder = i;
+
+            for (var j = totalSets - 1; j >= 0; j--)
+            {
+                var length = sequences[j].Length;
+                var elementIndex = remainder % length;
+                remainder /= length;
+                combination.Add(sequences[j][elementIndex]);
+            }
+
+            combination.Reverse();
+            result.Add(combination);
+        }
+
+        return result;
+    }
+
     /// Tries to parse <paramref name="method"/>'s signature as an even subscription, returning the information required
     /// to make the subscription function call in the generated code. Returns <c>null</c> if the method is not a
     /// subscription, or is a subscription and its signature is invalid.
@@ -145,7 +278,8 @@ using JetBrains.Annotations;
             m => TryParseEntityEventHandler(m) ??
                  TryParseEntitySessionEventHandler(m) ??
                  TryParseComponentEventHandler(m) ??
-                 TryParseEntityEventRefHandler(m)
+                 TryParseEntityEventRefHandler(m) ??
+                 TryParseEntityEventRefHandlerGeneric(m)
         );
     }
 
@@ -166,7 +300,8 @@ using JetBrains.Annotations;
     {
         if (method.Parameters.Length != 2 ||
             method.Parameters[0].Type is not INamedTypeSymbol eventType ||
-            !method.Parameters[1].Type.ShittyTypeMatch(
+            !method.Parameters[1]
+                .Type.ShittyTypeMatch(
                 EntitySessionEventArgsTypeName
             ))
             return null;
@@ -191,6 +326,37 @@ using JetBrains.Annotations;
             return null;
 
         return [componentType.ToString(), eventType.ToString()];
+    }
+
+    /// Tries to parse <paramref name="method"/>'s signature as <c>Robust.Shared.GameObjects.EntityEventRefHandler</c> with type parameters.
+    /// <returns>The type argument syntax to include in the subscription function call.</returns>
+    public static ImmutableArray<string>? TryParseEntityEventRefHandlerGeneric(IMethodSymbol method)
+    {
+        if (method.Parameters.Length != 2 ||
+            method.Parameters[0].Type is not INamedTypeSymbol entityType ||
+            method.Parameters[1].RefKind != RefKind.Ref)
+            return null;
+
+        if (method.Parameters[1].Type is not ITypeParameterSymbol &&
+            method.Parameters[1].Type is not INamedTypeSymbol { IsGenericType: true })
+            return null;
+
+        if (entityType.OriginalDefinition.ToDisplayString() != EntityTypeName ||
+            entityType.TypeArguments is not [INamedTypeSymbol componentType] ||
+            !componentType.ImplementsInterface(IComponentTypeName))
+            return null;
+
+        var eventType = method.Parameters[1].Type as ITypeParameterSymbol;
+        var eventTypeNamed = method.Parameters[1].Type as INamedTypeSymbol;
+
+        var evStr = string.Empty;
+
+        if (eventType != null)
+            evStr = eventType.ToString();
+        if (eventTypeNamed != null)
+            evStr = eventTypeNamed.ToString();
+
+        return [componentType.ToString(), evStr];
     }
 
     /// Tries to parse <paramref name="method"/>'s signature as <c>Robust.Shared.GameObjects.ComponentEventHandler</c>.
@@ -220,8 +386,25 @@ using JetBrains.Annotations;
             parseFunc(method) is not { } parameters)
             return null;
 
+        var genericInfo = TryParseGeneric(method);
         var args = attribute.ConstructorArguments;
-        return new SubscriptionInfo(method.Name, subType, parameters, GetTypes(args[0]), GetTypes(args[1]));
+        return new SubscriptionInfo(method.Name, subType, parameters, GetTypes(args[0]), GetTypes(args[1]), genericInfo);
+    }
+
+    private static GenericMethodInfo? TryParseGeneric(IMethodSymbol method)
+    {
+        if (method.TypeParameters.Length < 1)
+            return null;
+
+        // Only works on type parameters that have constraints.
+        // We don't turn constraint types into strings because when generating subscriptions
+        // if any of the types will have type parameters, we will also need to fill them in.
+        var result = method.TypeParameters
+            .Where(typeParam => typeParam.ConstraintTypes.Length > 0)
+            .Select(typeParam => new GenericInfo(typeParam.ToString(), typeParam.ConstraintTypes))
+            .ToImmutableArray();
+
+        return new GenericMethodInfo(result);
     }
 
     /// <summary>
@@ -235,22 +418,32 @@ using JetBrains.Annotations;
         return [.. constant.Values.Select(v => (v.Value as ITypeSymbol)!.ToDisplayString())];
     }
 
+    private static INamedTypeSymbol GetSymbol(GeneratorSyntaxContext context)
+    {
+        var classDeclaration = (TypeDeclarationSyntax)context.Node;
+        return (INamedTypeSymbol)context.SemanticModel.GetDeclaredSymbol(classDeclaration)!;
+    }
+
+    /// <summary>
     /// Aggregates all of the <typeparamref name="T"/>s across all the given providers into a single array value
     /// provided by the returned provider.
+    /// </summary>
     private static IncrementalValueProvider<ImmutableArray<T>> Aggregate<T>(
         IncrementalValuesProvider<T> first,
-        params IncrementalValuesProvider<T>[] more
-    )
+        params IncrementalValuesProvider<T>[] more)
     {
         return more.Aggregate(
             first.Collect(),
             (acc, valuesProvider) =>
                 acc.Combine(valuesProvider.Collect())
-                    .Select((values, _) => values.Left.AddRange(values.Right))
-        );
+                    .Select((values, _) => values.Left.AddRange(values.Right)));
     }
 
     private record struct EntitySystemInfo(PartialTypeInfo Type, EquatableArray<SubscriptionInfo> Subscriptions);
 
-    private record struct SubscriptionInfo(string MethodName, SubscriptionType Type, EquatableArray<string> TypeArgs, EquatableArray<string>? Before, EquatableArray<string>? After);
+    private record struct SubscriptionInfo(string MethodName, SubscriptionType Type, EquatableArray<string> TypeArgs, EquatableArray<string>? Before, EquatableArray<string>? After, GenericMethodInfo? Generic);
+
+    private record struct GenericMethodInfo(ImmutableArray<GenericInfo> TypeParameters);
+
+    private record struct GenericInfo(string GenericParameterName, ImmutableArray<ITypeSymbol> GenericConstraintTypes);
 }

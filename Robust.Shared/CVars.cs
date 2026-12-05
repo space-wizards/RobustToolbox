@@ -1730,13 +1730,13 @@ namespace Robust.Shared
             CVarDef.Create("res.check_bad_file_extensions", true);
 
         /// <summary>
-        /// If true, prototypes will be validated upon uploading and throw an error if one fails, cancelling the upload.
+        /// If true, the server validates prototype uploads and rejects them if validation fails.
         /// </summary>
         /// <remarks>
         /// Setting to false is more permissive, but may result in uploading faulty prototypes.
         /// </remarks>
         public static readonly CVarDef<bool> ResValidatePrototypeUpload =
-            CVarDef.Create("res.validate_prototype_upload", true, CVar.REPLICATED | CVar.SERVER);
+            CVarDef.Create("res.validate_prototype_upload", true, CVar.SERVERONLY);
 
         /*
          * DEBUG

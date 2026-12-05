@@ -3,6 +3,7 @@ using System.Linq;
 using Robust.Shared.ContentPack;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.Manager;
 using Robust.Shared.Serialization.Manager.Attributes;
 using Robust.Shared.Serialization.Markdown;
@@ -42,18 +43,34 @@ public sealed partial class ResPathSerializer : ITypeSerializer<ResPath, ValueDa
                 if (_resMan.ContentGetDirectoryEntries(path).Any())
                     return new ValidatedValueNode(node);
 
-                return new ErrorNode(node, $"Folder not found. ({path})");
+                return NotFound(node, path, $"Folder not found. ({path})", context);
             }
 
             if (_resMan.ContentFileExists(path))
                 return new ValidatedValueNode(node);
 
-            return new ErrorNode(node, $"File not found. ({path})");
+            return NotFound(node, path, $"File not found. ({path})", context);
         }
         catch (Exception e)
         {
             return new ErrorNode(node, $"Failed parsing filepath. ({path}) ({e.Message})");
         }
+    }
+
+    private ValidationNode NotFound(ValueDataNode node, ResPath path, string error, ISerializationContext? context)
+    {
+        if (context is not YamlValidationContext { AllowMissingResourceDirectories: true })
+            return new ErrorNode(node, error);
+
+        var segments = path.EnumerateSegments();
+        if (segments.Length < 2 || string.IsNullOrEmpty(segments[0]))
+            return new ErrorNode(node, error);
+
+        var topLevelDirectory = $"{segments[0]}{ResPath.Separator}";
+        if (_resMan.ContentGetDirectoryEntries(ResPath.Root).Contains(topLevelDirectory))
+            return new ErrorNode(node, error);
+
+        return new ValidatedValueNode(node);
     }
 
     public ResPath Read(ISerializationManager serializationManager, ValueDataNode node,

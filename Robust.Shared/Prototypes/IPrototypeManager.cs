@@ -811,7 +811,8 @@ internal interface IPrototypeManagerInternal : IPrototypeManager
 
     void ReloadPrototypesOrThrow(
         Dictionary<Type, HashSet<string>> modified,
-        Dictionary<Type, HashSet<string>>? removed = null);
+        Dictionary<Type, HashSet<string>>? removed = null,
+        bool allowMissingResourceDirectories = false);
 }
 
 /// <summary>

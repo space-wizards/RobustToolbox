@@ -361,15 +361,17 @@ namespace Robust.Shared.Prototypes
 
         void IPrototypeManagerInternal.ReloadPrototypesOrThrow(
             Dictionary<Type, HashSet<string>> modified,
-            Dictionary<Type, HashSet<string>>? removed)
+            Dictionary<Type, HashSet<string>>? removed,
+            bool allowMissingResourceDirectories)
         {
-            ReloadPrototypes(modified, removed, true);
+            ReloadPrototypes(modified, removed, true, allowMissingResourceDirectories);
         }
 
         private void ReloadPrototypes(
             Dictionary<Type, HashSet<string>> modified,
             Dictionary<Type, HashSet<string>>? removed,
-            bool throwOnFailure)
+            bool throwOnFailure,
+            bool allowMissingResourceDirectories = false)
         {
             using var loadScope = BeginPrototypeLoadScope();
             var prototypeTypeOrder = modified.Keys.ToList();
@@ -377,7 +379,12 @@ namespace Robust.Shared.Prototypes
 
             var byType = new Dictionary<Type, PrototypesReloadedEventArgs.PrototypeChangeSet>();
             var modifiedKinds = new HashSet<KindData>();
-            var validationContext = throwOnFailure ? new YamlValidationContext(_serializationManager) : null;
+            var validationContext = throwOnFailure
+                ? new YamlValidationContext(_serializationManager)
+                {
+                    AllowMissingResourceDirectories = allowMissingResourceDirectories,
+                }
+                : null;
 
             var toValidate = new List<(KindData KindData, string Id)>();
             var toProcess = new HashSet<string>();

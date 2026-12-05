@@ -54,5 +54,5 @@ public enum SubscriptionType
 {
     All,
     Network,
-    Local
+    Local,
 }

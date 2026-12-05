@@ -34,6 +34,38 @@ namespace Robust.UnitTesting.Shared.GameObjects
             Assert.That(testEvent.TestNumber, Is.EqualTo(10));
         }
 
+        /// <summary>
+        /// Raising a boxed struct through the non-generic <c>object</c> overloads must hand handlers the struct
+        /// inside the box, not the object reference itself.
+        /// </summary>
+        [Test]
+        public void SubscribeCompRefDirectedEventBoxed([Values] bool byRef, [Values] bool broadcast)
+        {
+            var simulation = RobustServerSimulation
+                .NewSimulation()
+                .RegisterComponents(factory => factory.RegisterClass<DummyComponent>())
+                .RegisterEntitySystems(factory => factory.LoadExtraSystemType<SubscribeCompRefDirectedEventSystem>())
+                .InitializeInstance();
+
+            var entMan = simulation.Resolve<IEntityManager>();
+            var mapSys = entMan.System<SharedMapSystem>();
+            mapSys.CreateMap(out var map);
+            var entity = entMan.Spawn(null, new MapCoordinates(0, 0, map));
+            entMan.AddComponent<DummyComponent>(entity);
+
+            object boxed = new TestStructEvent {TestNumber = 5};
+            var original = boxed;
+            var eventBus = entMan.EventBus;
+            if (byRef)
+                eventBus.RaiseLocalEvent(entity, ref boxed, broadcast);
+            else
+                eventBus.RaiseLocalEvent(entity, boxed, broadcast);
+
+            // The handler asserts it saw 5 and writes 10 into the box. The reference itself must be untouched.
+            Assert.That(boxed, Is.SameAs(original));
+            Assert.That(((TestStructEvent) boxed).TestNumber, Is.EqualTo(10));
+        }
+
         [Reflect(false)]
         private sealed class SubscribeCompRefDirectedEventSystem : EntitySystem
         {

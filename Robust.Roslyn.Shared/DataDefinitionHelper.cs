@@ -51,20 +51,31 @@ public sealed class DataDefinitionHelper
             if (attribute.AttributeClass is not { } attributeClass)
                 continue;
 
-            var str = attributeClass.ToDisplayString();
-            switch (str)
+            // Only build the display string when the simple name could match.
+            if (ImplicitDataRecordNamespace.EndsWith(attributeClass.Name, StringComparison.Ordinal) ||
+                ImplicitDataDefinitionNamespace.EndsWith(attributeClass.Name, StringComparison.Ordinal))
             {
-                case ImplicitDataRecordNamespace:
-                    return (true, true);
-                case ImplicitDataDefinitionNamespace:
-                    isDefinition = true;
-                    break;
+                var str = attributeClass.ToDisplayString();
+                switch (str)
+                {
+                    case ImplicitDataRecordNamespace:
+                        return (true, true);
+                    case ImplicitDataDefinitionNamespace:
+                        isDefinition = true;
+                        break;
+                }
             }
 
             foreach (var subAttribute in attributeClass.GetAttributes())
             {
                 if (subAttribute.AttributeClass is not { } subAttributeClass)
                     continue;
+
+                if (!MeansDataRecordNamespace.EndsWith(subAttributeClass.Name, StringComparison.Ordinal) &&
+                    !MeansDataDefinitionNamespace.EndsWith(subAttributeClass.Name, StringComparison.Ordinal))
+                {
+                    continue;
+                }
 
                 var subStr = subAttributeClass.ToDisplayString();
                 if (subStr is MeansDataRecordNamespace)

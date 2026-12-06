@@ -52,7 +52,7 @@ END TEMPLATE-->
 
 ### Internal
 
-*None yet*
+* Entity prototypes now cache data needed for spawning, making it faster.
 
 
 ## 298.0.0

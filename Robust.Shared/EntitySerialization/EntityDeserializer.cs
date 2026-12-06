@@ -630,8 +630,10 @@ public sealed partial class EntityDeserializer :
         // that component from the map file
         if (proto != null)
         {
-            foreach (var (name, entry) in proto.Components)
+            var plan = proto.GetLoadPlan(_factory);
+            for (var i = 0; i < plan.Names.Length; i++)
             {
+                var name = plan.Names[i];
                 if (missingComps != null && missingComps.Contains(name))
                     continue;
 
@@ -639,18 +641,18 @@ public sealed partial class EntityDeserializer :
                     continue;
 
                 CurrentComponent = name;
-                var compReg = _factory.GetRegistration(name);
+                var compReg = plan.Registrations[i];
 
                 if (!EntMan.TryGetComponent(uid, compReg.Idx, out var component))
                 {
                     var newComponent = _factory.GetComponent(compReg);
-                    EntMan.AddComponent(uid, newComponent);
+                    EntMan.AddComponentFromPlan(uid, newComponent, compReg, meta);
                     component = newComponent;
                 }
 
-                _seriMan.CopyTo(entry.Component, ref component, this, notNullableOverride: true);
+                _seriMan.CopyTo(plan.Data[i], ref component, this, notNullableOverride: true);
 
-                if (!entry.Component.NetSyncEnabled && compReg.NetID is { } netId)
+                if (plan.NoNetSync[i] && compReg.NetID is { } netId)
                     meta.NetComponents.Remove(netId);
             }
         }

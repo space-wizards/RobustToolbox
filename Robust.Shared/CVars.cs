@@ -2041,6 +2041,12 @@ namespace Robust.Shared
         public static readonly CVarDef<bool> ReplayDynamicalScrubbing = CVarDef.Create("replay.dynamical_scrubbing", true);
 
         /// <summary>
+        /// Playback speeds that the replay menu can select as a comma-separated list. Gets treated as 1 / scale.
+        /// </summary>
+        public static readonly CVarDef<string> ReplayPlaybackSpeeds =
+            CVarDef.Create("replay.playback_speeds", "0.25,0.5,1,2,4", CVar.CLIENTONLY | CVar.ARCHIVE);
+
+        /// <summary>
         /// When recording replays, should we attempt to make a valid content bundle that can be directly executed by
         /// the launcher?
         /// </summary>

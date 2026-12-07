@@ -58,6 +58,7 @@ cmd-replay-recording-stats-result = Duration: {$time} min, Ticks: {$ticks}, Size
 
 # Time Control UI
 replay-time-box-scrubbing-label = Dynamic Scrubbing
+replay-time-box-time-scale-label = Speed: {$speed}x
 replay-time-box-replay-time-label = Recording Time: {$current} / {$end}  ({$percentage}%)
 replay-time-box-server-time-label = Server Time: {$current} / {$end}
 replay-time-box-index-label = Index: {$current} / {$total}

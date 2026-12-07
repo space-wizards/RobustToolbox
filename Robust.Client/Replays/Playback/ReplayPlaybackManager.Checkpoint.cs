@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using Robust.Client.GameObjects;
 using Robust.Client.GameStates;
+using Robust.Shared;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Replays;
 using Robust.Shared.Timing;
@@ -38,6 +39,10 @@ internal sealed partial class ReplayPlaybackManager
 
         foreach (var (name, value) in checkpoint.Cvars)
         {
+            // Viewer controlled ignore it fam.
+            if (name == CVars.GameTimeScale.Name)
+                continue;
+
             _netConf.SetCVar(name, value, force: true);
         }
 

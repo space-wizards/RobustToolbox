@@ -55,6 +55,13 @@ public sealed partial class AudioSystem : SharedAudioSystem
     public event Action<EntityUid, AudioComponent, TransformComponent, MapCoordinates>? ProcessStreamOverride;
 
     /// <summary>
+    /// An optional method that, if provided, will be invoked at the end of <see cref="ProcessStream"/>.
+    /// Contains the same parameters in the same order.
+    /// </summary>
+    [PublicAPI]
+    public event Action<EntityUid, AudioComponent, TransformComponent, MapCoordinates>? AdditionalProcessStream;
+
+    /// <summary>
     /// An optional method that, if provided, will override the behavior of <see cref="GetOcclusion"/>.
     /// Contains the same parameters in the same order as the method it overrides.
     /// </summary>
@@ -457,6 +464,10 @@ public sealed partial class AudioSystem : SharedAudioSystem
             var velocity = _physics.GetMapLinearVelocity(parentUid, physicsComp);
             component.Velocity = velocity;
         }
+
+        // If content wants to add something, we let them do it.
+        if (AdditionalProcessStream is not null)
+           AdditionalProcessStream.Invoke(entity, component, xform, listener);
     }
 
     /// <summary>

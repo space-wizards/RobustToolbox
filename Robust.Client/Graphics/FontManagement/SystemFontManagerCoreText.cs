@@ -162,6 +162,9 @@ internal sealed class SystemFontManagerCoreText : SystemFontManagerBase, ISystem
     {
         var str = (__CFString*)CT.CTFontDescriptorCopyAttribute(descriptor, key);
 
+        if (str == null)
+            throw new InvalidOperationException("The font descriptor is missing a required string attribute.");
+
         try
         {
             return CF.CFStringToManaged(str);

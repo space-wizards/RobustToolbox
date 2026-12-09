@@ -630,8 +630,11 @@ public sealed partial class EntityDeserializer :
         // that component from the map file
         if (proto != null)
         {
-            foreach (var (name, entry) in proto.Components)
+            var plan = proto.GetLoadPlan(_factory);
+            for (var i = 0; i < plan.Registrations.Length; i++)
             {
+                var compReg = plan.Registrations[i];
+                var name = compReg.Name;
                 if (missingComps != null && missingComps.Contains(name))
                     continue;
 
@@ -639,18 +642,20 @@ public sealed partial class EntityDeserializer :
                     continue;
 
                 CurrentComponent = name;
-                var compReg = _factory.GetRegistration(name);
 
                 if (!EntMan.TryGetComponent(uid, compReg.Idx, out var component))
                 {
                     var newComponent = _factory.GetComponent(compReg);
-                    EntMan.AddComponent(uid, newComponent);
+#pragma warning disable CS0618 // Type or member is obsolete
+                    newComponent.Owner = uid;
+#pragma warning restore CS0618
+                    EntMan.AddComponentFromPlan(uid, newComponent, compReg, meta);
                     component = newComponent;
                 }
 
-                _seriMan.CopyTo(entry.Component, ref component, this, notNullableOverride: true);
+                _seriMan.CopyTo(plan.Data[i], ref component, this, notNullableOverride: true);
 
-                if (!entry.Component.NetSyncEnabled && compReg.NetID is { } netId)
+                if (plan.NoNetSync[i] && compReg.NetID is { } netId)
                     meta.NetComponents.Remove(netId);
             }
         }
@@ -697,7 +702,10 @@ public sealed partial class EntityDeserializer :
         _components.Clear();
         CurrentComponent = null;
         if (missingComps is {Count: > 0})
+        {
+            EntMan.DirtyEntity(uid, meta);
             meta.LastComponentRemoved = Timing.CurTick;
+        }
     }
 
     private void GetRootEntities()

@@ -61,15 +61,15 @@ internal partial record struct Polygon : IPhysShape
         Radius = slim.Radius;
         VertexCount = slim.VertexCount;
 
-        _vertices._00 = slim._vertices._00;
-        _vertices._01 = slim._vertices._01;
-        _vertices._02 = slim._vertices._02;
-        _vertices._03 = slim._vertices._03;
+        _vertices[0] = slim._vertices[0];
+        _vertices[1] = slim._vertices[1];
+        _vertices[2] = slim._vertices[2];
+        _vertices[3] = slim._vertices[3];
 
-        _normals._00 = slim._normals._00;
-        _normals._01 = slim._normals._01;
-        _normals._02 = slim._normals._02;
-        _normals._03 = slim._normals._03;
+        _normals[0] = slim._normals[0];
+        _normals[1] = slim._normals[1];
+        _normals[2] = slim._normals[2];
+        _normals[3] = slim._normals[3];
         Centroid = slim.Centroid;
     }
 
@@ -79,15 +79,15 @@ internal partial record struct Polygon : IPhysShape
         Radius = 0f;
         VertexCount = 4;
 
-        _vertices._00 = box.BottomLeft;
-        _vertices._01 = box.BottomRight;
-        _vertices._02 = box.TopRight;
-        _vertices._03 = box.TopLeft;
+        _vertices[0] = box.BottomLeft;
+        _vertices[1] = box.BottomRight;
+        _vertices[2] = box.TopRight;
+        _vertices[3] = box.TopLeft;
 
-        _normals._00 = new Vector2(0.0f, -1.0f);
-        _normals._01 = new Vector2(1.0f, 0.0f);
-        _normals._02 = new Vector2(0.0f, 1.0f);
-        _normals._03 = new Vector2(-1.0f, 0.0f);
+        _normals[0] = new Vector2(0.0f, -1.0f);
+        _normals[1] = new Vector2(1.0f, 0.0f);
+        _normals[2] = new Vector2(0.0f, 1.0f);
+        _normals[3] = new Vector2(-1.0f, 0.0f);
     }
 
     public Polygon(Box2Rotated bounds)
@@ -97,10 +97,10 @@ internal partial record struct Polygon : IPhysShape
         VertexCount = 4;
         bounds.GetCorners(out var bottomLeft, out var bottomRight, out var topRight, out var topLeft);
 
-        _vertices._00 = bottomLeft;
-        _vertices._01 = bottomRight;
-        _vertices._02 = topRight;
-        _vertices._03 = topLeft;
+        _vertices[0] = bottomLeft;
+        _vertices[1] = bottomRight;
+        _vertices[2] = topRight;
+        _vertices[3] = topLeft;
 
         CalculateNormals(_vertices.AsSpan, _normals.AsSpan, 4);
 
@@ -113,10 +113,10 @@ internal partial record struct Polygon : IPhysShape
     internal Polygon(ReadOnlySpan<Vector2> vertices, ReadOnlySpan<Vector2> normals, Vector2 centroid, byte count)
     {
         Unsafe.SkipInit(out this);
-        vertices[..VertexCount].CopyTo(_vertices.AsSpan);
-        normals[..VertexCount].CopyTo(_normals.AsSpan);
         Centroid = centroid;
         VertexCount = count;
+        vertices[..VertexCount].CopyTo(_vertices.AsSpan);
+        normals[..VertexCount].CopyTo(_normals.AsSpan);
         Radius = 0f;
     }
 
@@ -131,12 +131,11 @@ internal partial record struct Polygon : IPhysShape
             return;
         }
 
-        VertexCount = (byte) vertices.Length;
+        VertexCount = (byte) hull.Count;
         var vertSpan = _vertices.AsSpan;
 
-        vertices.AsSpan().CopyTo(vertSpan);
         Set(hull);
-        Centroid = ComputeCentroid(vertSpan);
+        Centroid = ComputeCentroid(vertSpan[..VertexCount]);
     }
 
     public static explicit operator Polygon(PolygonShape polyShape)

@@ -31,6 +31,7 @@ using Robust.Shared.Physics.Shapes;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Serialization;
 using Robust.Shared.Serialization.Manager.Attributes;
+using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 using Robust.Shared.Utility;
 using Robust.Shared.ViewVariables;
 
@@ -45,7 +46,7 @@ namespace Robust.Shared.Physics.Collision.Shapes
         [ViewVariables]
         public int VertexCount => Vertices.Length;
 
-        [DataField("vertices"),
+        [DataField("vertices", customTypeSerializer: typeof(PhysicsHullSerializer)),
          Access(typeof(SharedPhysicsSystem), Friend = AccessPermissions.ReadWriteExecute,
              Other = AccessPermissions.Read)]
         public Vector2[] Vertices = Array.Empty<Vector2>();
@@ -198,6 +199,17 @@ namespace Robust.Shared.Physics.Collision.Shapes
         public PolygonShape(float radius)
         {
             Radius = radius;
+        }
+
+        /// <summary>
+        /// Copies the polygon as is.
+        /// </summary>
+        internal PolygonShape(PolygonShape other)
+        {
+            Vertices = other.Vertices.Length == 0 ? Array.Empty<Vector2>() : (Vector2[]) other.Vertices.Clone();
+            Normals = other.Normals.Length == 0 ? Array.Empty<Vector2>() : (Vector2[]) other.Normals.Clone();
+            Centroid = other.Centroid;
+            Radius = other.Radius;
         }
 
         void ISerializationHooks.AfterDeserialization()

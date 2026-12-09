@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using JetBrains.Annotations;
+using Robust.Client.GameStates;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
-using Robust.Shared.Serialization;
 using Robust.Shared.GameStates;
-using Robust.Shared.Utility;
 using Robust.Shared.Serialization.Manager;
+using Robust.Shared.Utility;
 
 namespace Robust.Client.GameObjects
 {
@@ -16,12 +17,12 @@ namespace Robust.Client.GameObjects
         private readonly Queue<(EntityUid uid, AppearanceComponent)> _queuedUpdates = new();
         [Dependency] private ISerializationManager _serialization = default!;
 
-        public override void Initialize()
+        [SubscribeLocalEvent]
+        private void OnReenteredPvs(Entity<AppearanceComponent> ent, ref ReenteredPvsEvent args)
         {
-            base.Initialize();
-
-            SubscribeLocalEvent<AppearanceComponent, ComponentStartup>(OnAppearanceStartup);
-            SubscribeLocalEvent<AppearanceComponent, ComponentHandleState>(OnAppearanceHandleState);
+            // Force an update even if not dirty because when detaching the visualizers get skipped.
+            if (ent.Comp.AppearanceDirty)
+                QueueUpdate(ent, ent.Comp);
         }
 
         protected override void OnAppearanceGetState(EntityUid uid, AppearanceComponent component, ref ComponentGetState args)
@@ -32,11 +33,13 @@ namespace Robust.Client.GameObjects
             args.State = new AppearanceComponentState(clone);
         }
 
+        [SubscribeLocalEvent]
         private void OnAppearanceStartup(EntityUid uid, AppearanceComponent component, ComponentStartup args)
         {
             QueueUpdate(uid, component);
         }
 
+        [SubscribeLocalEvent]
         private void OnAppearanceHandleState(EntityUid uid, AppearanceComponent component, ref ComponentHandleState args)
         {
             if (args.Current is not AppearanceComponentState actualState)
@@ -62,6 +65,8 @@ namespace Robust.Client.GameObjects
                 // Even if the appearance hasn't changed, we may need to update if we are re-entering PVS
                 if (component.AppearanceDirty)
                     QueueUpdate(uid, component);
+
+                return;
             }
 
             component.AppearanceData = CloneAppearanceData(actualState.Data);
@@ -69,10 +74,10 @@ namespace Robust.Client.GameObjects
         }
 
         /// <summary>
-        ///     Take in an appearance data dictionary and attempt to clone it.
+        /// Take in an appearance data dictionary and attempt to clone it.
         /// </summary>
         /// <remarks>
-        ///     As some appearance data values are not simple value-type objects, this is not just a shallow clone.
+        /// As some appearance data values are not simple value-type objects, this is not just a shallow clone.
         /// </remarks>
         private Dictionary<Enum, object> CloneAppearanceData(Dictionary<Enum, object> data)
         {
@@ -148,7 +153,7 @@ namespace Robust.Client.GameObjects
     }
 
     /// <summary>
-    ///     Raised whenever the appearance data for an entity changes.
+    /// Raised whenever the appearance data for an entity changes.
     /// </summary>
     [ByRefEvent]
     public struct AppearanceChangeEvent
@@ -156,5 +161,26 @@ namespace Robust.Client.GameObjects
         public AppearanceComponent Component;
         public IReadOnlyDictionary<Enum, object> AppearanceData;
         public SpriteComponent? Sprite;
+
+        /// <summary>
+        /// Looks up <paramref name="key"> in the appearance data if it can.
+        /// If it finds data of type <typeparamref name="T"/>,
+        /// it outputs the value in <paramref name="data"/> and returns true.
+        /// Otherwise, it outputs default into data, returning false.
+        /// </summary>
+        public bool TryGetData<T>(Enum key, [NotNullWhen(true)] out T? data)
+        {
+            if (AppearanceData.TryGetValue(key, out var objValue)
+                && objValue is T value)
+            {
+                data = value;
+                return true;
+            }
+            else
+            {
+                data = default!;
+                return false;
+            }
+        }
     }
 }

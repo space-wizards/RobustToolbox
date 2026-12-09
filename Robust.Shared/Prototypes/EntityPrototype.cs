@@ -247,16 +247,35 @@ namespace Robust.Shared.Prototypes
         public bool HasComp(CompName name)
             => Components.ContainsKey(name.Name);
 
+        private EntitySpawnPlan? _spawnPlan;
+
+        /// <summary>
+        /// Gets this prototype's <see cref="EntitySpawnPlan"/>.
+        /// </summary>
+        internal EntitySpawnPlan GetLoadPlan(IComponentFactory factory)
+        {
+            var plan = _spawnPlan;
+            if (plan == null || plan.Source != Components)
+                _spawnPlan = plan = new EntitySpawnPlan(Components, factory);
+
+            return plan;
+        }
+
         internal static void LoadEntity(
             Entity<MetaDataComponent> ent,
             IComponentFactory factory,
-            IEntityManager entityManager,
-            ISerializationManager serManager,
+            EntityManager entityManager,
+            SerializationManager serManager,
             IEntityLoadContext? context) //yeah officer this method right here
         {
             var (entity, meta) = ent;
             var prototype = meta.EntityPrototype;
-            var ctx = context as ISerializationContext;
+
+            if (context == null && prototype != null)
+            {
+                LoadEntityFromPlan(ent, prototype.GetLoadPlan(factory), factory, entityManager, serManager);
+                return;
+            }
 
             if (prototype != null)
             {
@@ -267,7 +286,7 @@ namespace Robust.Shared.Prototypes
 
                     var fullData = context != null && context.TryGetComponent(name, out var data) ? data : entry.Component;
                     var compReg = factory.GetRegistration(name);
-                    EnsureCompExistsAndDeserialize(entity, compReg, factory, entityManager, serManager, name, fullData, ctx);
+                    EnsureCompExistsAndDeserialize(entity, compReg, factory, entityManager, serManager, name, fullData, null);
 
                     if (!entry.Component.NetSyncEnabled && compReg.NetID is {} netId)
                         meta.NetComponents.Remove(netId);
@@ -293,9 +312,77 @@ namespace Robust.Shared.Prototypes
                     }
 
                     var compReg = factory.GetRegistration(name);
-                    EnsureCompExistsAndDeserialize(entity, compReg, factory, entityManager, serManager, name, data, ctx);
+                    EnsureCompExistsAndDeserialize(entity, compReg, factory, entityManager, serManager, name, data, null);
                 }
             }
+        }
+
+        private static void LoadEntityFromPlan(
+            Entity<MetaDataComponent> ent,
+            EntitySpawnPlan plan,
+            IComponentFactory factory,
+            EntityManager entityManager,
+            SerializationManager serManager)
+        {
+            var (entity, meta) = ent;
+            entityManager.EnsureArchetypeChain(plan);
+
+            var regs = plan.Registrations;
+            var archetypeFrom = plan.ArchetypeFrom!;
+            var archetypeTo = plan.ArchetypeTo!;
+
+            for (var i = 0; i < regs.Length; i++)
+            {
+                var reg = regs[i];
+
+                // While the entity is in the archetype the plan expects it can't have this component yet, so there's
+                // no need to look for it.
+                var expected = archetypeFrom[i] != EntityManager.NoArchetype &&
+                               entityManager.GetArchetypeIndex(entity) == archetypeFrom[i];
+
+                if (!expected && entityManager.TryGetComponent(entity, reg.Idx, out var existing))
+                {
+                    CopyFromPlan(plan, i, ref existing, serManager);
+
+                    if (plan.NoNetSync[i] && reg.NetID is { } netId)
+                        meta.NetComponents.Remove(netId);
+
+                    continue;
+                }
+
+                var component = factory.GetComponent(reg);
+#pragma warning disable CS0618 // Type or member is obsolete
+                component.Owner = entity;
+#pragma warning restore CS0618
+                CopyFromPlan(plan, i, ref component, serManager);
+                entityManager.AddComponentFromPlan(
+                    entity,
+                    component,
+                    reg,
+                    meta,
+                    expected ? archetypeTo[i] : EntityManager.NoArchetype);
+            }
+        }
+
+        /// <summary>
+        /// Copies the plan's data for a component onto the entity's component.
+        /// </summary>
+        private static void CopyFromPlan(
+            EntitySpawnPlan plan,
+            int index,
+            ref IComponent component,
+            SerializationManager serManager)
+        {
+            if (plan.Generated[index] is { } generated)
+            {
+                object target = component;
+                serManager.CopyToGenerated(generated, ref target, SerializationHookContext.DontSkipHooks);
+                component = (IComponent) target;
+                return;
+            }
+
+            // Fallback to the slower method.
+            serManager.CopyTo(plan.Data[index], ref component, notNullableOverride: true);
         }
 
         public static void EnsureCompExistsAndDeserialize(EntityUid entity,
@@ -336,7 +423,7 @@ namespace Robust.Shared.Prototypes
             return $"EntityPrototype({ID})";
         }
 
-        public sealed class ComponentRegistryEntry
+        public readonly struct ComponentRegistryEntry
         {
             public IComponent Component { get; }
 
@@ -408,7 +495,7 @@ namespace Robust.Shared.Prototypes
         public bool TryGetComponent(string componentName, [NotNullWhen(true)] out IComponent? component)
         {
             var success = TryGetValue(componentName, out var comp);
-            component = comp?.Component;
+            component = success ? comp.Component : null;
 
             return success;
         }

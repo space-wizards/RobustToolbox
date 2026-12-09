@@ -21,29 +21,34 @@ namespace Robust.Client.Placement.Modes
 
         public override void Render(in OverlayDrawArgs args)
         {
-            if (Grid != null)
+            var transformSys = pManager.EntityManager.System<SharedTransformSystem>();
+
+            if (Grid != null && transformSys.GetGrid(MouseCoords) is { } gridUid && gridUid.IsValid())
             {
-                var viewportSize = (Vector2)pManager.Clyde.ScreenSize;
+                args.WorldHandle.SetTransform(transformSys.GetWorldMatrix(gridUid));
 
-                var gridUid = pManager.EntityManager.System<SharedTransformSystem>().GetGrid(MouseCoords);
+                // Draw the tile grid within viewport and grid bounds from grid's position and rotation.
+                var drawBounds = transformSys.GetInvWorldMatrix(gridUid).TransformBox(args.WorldBounds).Intersect(Grid.LocalAABB);
 
-                var gridPosition = pManager.EntityManager.System<SharedMapSystem>().MapToGrid(gridUid!.Value, pManager.EyeManager.ScreenToMap(Vector2.Zero));
-
-                var gridstart = pManager.EyeManager.CoordinatesToScreen(
-                    gridPosition.WithPosition(new Vector2(MathF.Floor(gridPosition.X), MathF.Floor(gridPosition.Y))));
-
-                for (var a = gridstart.X; a < viewportSize.X; a += SnapSize * EyeManager.PixelsPerMeter) //Iterate through screen creating gridlines
+                if (!drawBounds.IsEmpty())
                 {
-                    var from = ScreenToWorld(new Vector2(a, 0));
-                    var to = ScreenToWorld(new Vector2(a, viewportSize.Y));
-                    args.WorldHandle.DrawLine(from, to, new Color(0, 0, 0.3f));
+                    var startX = MathF.Floor(drawBounds.Left / SnapSize) * SnapSize;
+                    var endX = MathF.Ceiling(drawBounds.Right / SnapSize) * SnapSize;
+                    var startY = MathF.Floor(drawBounds.Bottom / SnapSize) * SnapSize;
+                    var endY = MathF.Ceiling(drawBounds.Top / SnapSize) * SnapSize;
+
+                    var gridColor = new Color(0, 0, 0.3f);
+
+                    // Iterate through screen, creating gridlines.
+                    for (var x = startX; x <= endX; x += SnapSize)
+                        args.WorldHandle.DrawLine(new Vector2(x, startY), new Vector2(x, endY), gridColor);
+
+                    for (var y = startY; y <= endY; y += SnapSize)
+                        args.WorldHandle.DrawLine(new Vector2(startX, y), new Vector2(endX, y), gridColor);
                 }
-                for (var a = gridstart.Y; a < viewportSize.Y; a += SnapSize * EyeManager.PixelsPerMeter)
-                {
-                    var from = ScreenToWorld(new Vector2(0, a));
-                    var to = ScreenToWorld(new Vector2(viewportSize.X, a));
-                    args.WorldHandle.DrawLine(from, to, new Color(0, 0, 0.3f));
-                }
+
+                // Return to default matrix after rendering the grid.
+                args.WorldHandle.SetTransform(Matrix3x2.Identity);
             }
 
             // Draw grid BELOW the ghost thing.

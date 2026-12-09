@@ -277,7 +277,7 @@ public sealed partial class SerializationManager
         return type.IsPrimitive ||
                type.IsEnum ||
                type == typeof(string) ||
-               _copyByRefRegistrations.ContainsKey(type);
+               _copyByRefRegistrations.Contains(type);
     }
 
     private bool CopyToInternal<TCommon>(
@@ -415,6 +415,20 @@ public sealed partial class SerializationManager
 
     private void NotNullOverrideCheck<T>(bool notNullableOverride) =>
         NotNullOverrideCheck(notNullableOverride, typeof(T));
+
+    /// <summary>
+    /// Copies <paramref name="source"/> into <paramref name="target"/> with its generated copy code.
+    /// This is what CopyTo does for generated types, but it skips looking up a copy delegate by type which CopyTo has to do
+    /// when it is only given an interface such as IComponent.
+    /// </summary>
+    internal void CopyToGenerated(ISerializationGenerated source, ref object target, SerializationHookContext hookCtx)
+    {
+        DebugTools.Assert(target.GetType() == source.GetType());
+#pragma warning disable CS0618 // Type or member is obsolete
+        source.Copy(ref target, this, hookCtx);
+#pragma warning restore CS0618
+        TryRunAfterHook(target, hookCtx);
+    }
 
     public void CopyTo(object? source, ref object? target, ISerializationContext? context = null, bool skipHook = false, bool notNullableOverride = false)
     {

@@ -22,8 +22,6 @@
 
 using System;
 using System.Numerics;
-using System.Threading;
-using System.Threading.Tasks;
 using Robust.Shared.Maths;
 using Robust.Shared.Physics.Collision;
 using Robust.Shared.Physics.Components;
@@ -258,8 +256,8 @@ public abstract partial class SharedPhysicsSystem
             // If we have two points, then prepare the block solver.
             if (velocityConstraint.PointCount == 2)
             {
-                var vcp1 = velocityConstraint.Points._00;
-                var vcp2 = velocityConstraint.Points._01;
+                var vcp1 = velocityConstraint.Points[0];
+                var vcp2 = velocityConstraint.Points[1];
 
                 var rn1A = Vector2Helpers.Cross(vcp1.RelativeVelocityA, velocityConstraint.Normal);
                 var rn1B = Vector2Helpers.Cross(vcp1.RelativeVelocityB, velocityConstraint.Normal);
@@ -333,45 +331,13 @@ public abstract partial class SharedPhysicsSystem
 
     private static void SolveVelocityConstraints(
         in IslandData island,
-        ParallelOptions? options,
         ContactVelocityConstraint[] velocityConstraints,
         Vector2[] linearVelocities,
         float[] angularVelocities)
     {
         var contactCount = island.Contacts.Count;
 
-        if (options != null && contactCount > VelocityConstraintsPerThread * 2)
-        {
-            static void ProcessParallelInternal(
-                IslandData island,
-                int contactCount,
-                ParallelOptions options,
-                ContactVelocityConstraint[] velocityConstraints,
-                Vector2[] linearVelocities,
-                float[] angularVelocities)
-            {
-                var batches = (int) Math.Ceiling((float) contactCount / VelocityConstraintsPerThread);
-
-                Parallel.For(0, batches, options, i =>
-                {
-                    var start = i * VelocityConstraintsPerThread;
-                    var end = Math.Min(start + VelocityConstraintsPerThread, contactCount);
-                    SolveVelocityConstraints(island, start, end, velocityConstraints, linearVelocities, angularVelocities);
-                });
-            }
-
-            ProcessParallelInternal(
-                island,
-                contactCount,
-                options,
-                velocityConstraints,
-                linearVelocities,
-                angularVelocities);
-        }
-        else
-        {
-            SolveVelocityConstraints(in island, 0, contactCount, velocityConstraints, linearVelocities, angularVelocities);
-        }
+        SolveVelocityConstraints(in island, 0, contactCount, velocityConstraints, linearVelocities, angularVelocities);
     }
 
     private static void SolveVelocityConstraints(
@@ -441,7 +407,7 @@ public abstract partial class SharedPhysicsSystem
             // Solve normal constraints
             if (velocityConstraint.PointCount == 1)
             {
-                ref var vcp = ref velocityConstraint.Points._00;
+                ref var vcp = ref velocityConstraint.Points[0];
 
                 // Relative velocity at contact
                 Vector2 dv = vB + Vector2Helpers.Cross(wB, vcp.RelativeVelocityB) - vA - Vector2Helpers.Cross(wA, vcp.RelativeVelocityA);
@@ -498,8 +464,8 @@ public abstract partial class SharedPhysicsSystem
                 //    = A * x + b'
                 // b' = b - A * a;
 
-                ref var cp1 = ref velocityConstraint.Points._00;
-                ref var cp2 = ref velocityConstraint.Points._01;
+                ref var cp1 = ref velocityConstraint.Points[0];
+                ref var cp2 = ref velocityConstraint.Points[1];
 
                 Vector2 a = new Vector2(cp1.NormalImpulse, cp2.NormalImpulse);
                 DebugTools.Assert(a.X >= 0.0f && a.Y >= 0.0f);
@@ -682,43 +648,12 @@ public abstract partial class SharedPhysicsSystem
     private static bool SolvePositionConstraints(
         in SolverData data,
         in IslandData island,
-        ParallelOptions? options,
         ContactPositionConstraint[] positionConstraints,
         Vector2[] positions,
         float[] angles)
     {
         var contactCount = island.Contacts.Count;
 
-        // Parallel
-        if (options != null && contactCount > PositionConstraintsPerThread * 2)
-        {
-            static bool ProcessParallelInternal(
-                int contactCount,
-                SolverData data,
-                ParallelOptions options,
-                ContactPositionConstraint[] positionConstraints,
-                Vector2[] positions,
-                float[] angles)
-            {
-                var unsolved = 0;
-                var batches = (int) Math.Ceiling((float) contactCount / PositionConstraintsPerThread);
-
-                Parallel.For(0, batches, options, i =>
-                {
-                    var start = i * PositionConstraintsPerThread;
-                    var end = Math.Min(start + PositionConstraintsPerThread, contactCount);
-
-                    if (!SolvePositionConstraints(data, start, end, positionConstraints, positions, angles))
-                        Interlocked.Increment(ref unsolved);
-                });
-
-                return unsolved == 0;
-            }
-
-            return ProcessParallelInternal(contactCount, data, options, positionConstraints, positions, angles);
-        }
-
-        // No parallel
         return SolvePositionConstraints(data, 0, contactCount, positionConstraints, positions, angles);
     }
 
@@ -829,7 +764,7 @@ public abstract partial class SharedPhysicsSystem
             {
                 normal = new Vector2(1.0f, 0.0f);
                 Vector2 pointA = Physics.Transform.Mul(xfA, manifold.LocalPoint);
-                Vector2 pointB = Physics.Transform.Mul(xfB, manifold.Points._00.LocalPoint);
+                Vector2 pointB = Physics.Transform.Mul(xfB, manifold.Points[0].LocalPoint);
 
                 if ((pointA - pointB).LengthSquared() > float.Epsilon * float.Epsilon)
                 {
@@ -900,7 +835,7 @@ public abstract partial class SharedPhysicsSystem
                 case ManifoldType.Circles:
                     {
                         Vector2 pointA = Physics.Transform.Mul(xfA, pc.LocalPoint);
-                        Vector2 pointB = Physics.Transform.Mul(xfB, pc.LocalPoints._00);
+                        Vector2 pointB = Physics.Transform.Mul(xfB, pc.LocalPoints[0]);
                         normal = pointB - pointA;
 
                         //FPE: Fix to handle zero normalization

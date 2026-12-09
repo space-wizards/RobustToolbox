@@ -3,6 +3,7 @@ using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Arch.LowLevel.Jagged;
 using JetBrains.Annotations;
 using Robust.Shared.Collections;
 using Robust.Shared.Reflection;
@@ -16,6 +17,8 @@ internal sealed partial class EntityEventBus : IEventBus
     private IComponentFactory _comFac;
     private IReflectionManager _reflection;
 
+    private const int EventBusDefaultCapacity = 256;
+
     // Data on individual events. Used to check ordering info and fire broadcast events.
     private FrozenDictionary<Type, EventData> _eventData = FrozenDictionary<Type, EventData>.Empty;
     private readonly Dictionary<Type, EventData> _eventDataUnfrozen = new();
@@ -27,9 +30,10 @@ internal sealed partial class EntityEventBus : IEventBus
     // For queued message broadcast.
     private readonly Queue<(EventSource source, object args)> _eventQueue = new();
 
-    // eUid -> EventType -> { CompType1, ... CompTypeN }
-    // See EventTable declaration for layout details
-    internal Dictionary<EntityUid, EventTable> _entEventTables = new();
+    /// <summary>
+    /// Directed event table with each index corresponding to the event type.
+    /// </summary>
+    private EventData?[] _eventDataById = [];
 
     /// <summary>
     /// Array of component events and their handlers. The array is indexed by a component's
@@ -46,6 +50,7 @@ internal sealed partial class EntityEventBus : IEventBus
     // pre-freeze event subscription data
     private Dictionary<Type, DirectedRegistration>?[] _eventSubsUnfrozen = [];
     private Dictionary<Type, DirectedEventHandler>?[] _compEventSubsUnfrozen = [];
+    private Dictionary<(Type, bool Comp), Type?>?[] _compEventSubsDeclaringTypes = [];
 
     /// <summary>
     /// Inverse of <see cref="_eventSubs"/>, mapping event types to sets of components.
@@ -78,6 +83,7 @@ internal sealed partial class EntityEventBus : IEventBus
             throw new InvalidOperationException("Subscription locked.");
 
         subs = _eventDataUnfrozen.GetOrNew(eventType);
+        subs.Type = eventType;
 
         if (data == null)
             return;
@@ -94,9 +100,15 @@ internal sealed partial class EntityEventBus : IEventBus
     /// </summary>
     private sealed class EventData
     {
+        public Type Type = default!;
         public bool IsOrdered;
         public bool OrderingUpToDate;
         public ValueList<BroadcastRegistration> BroadcastRegistrations;
+
+        /// <summary>
+        /// Directed handlers for this event indexed by archetype and sorted by order, lazily loaded.
+        /// </summary>
+        public ArchetypeEventEntry[]?[] Archetypes = [];
     }
 
     // This is not a real type. Whenever you see a "ref Unit" it means it's a ref to *some* kind of other type.

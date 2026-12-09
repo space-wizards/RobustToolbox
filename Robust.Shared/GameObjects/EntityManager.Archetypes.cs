@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Arch.LowLevel.Jagged;
+using Robust.Shared.Prototypes;
 
 namespace Robust.Shared.GameObjects;
 
@@ -96,6 +97,14 @@ public abstract partial class EntityManager
         if (current == NoArchetype)
             return;
 
+        _entArchetypes[uid.Id] = ArchetypeAddTransition(current, idx);
+    }
+
+    /// <summary>
+    /// Returns the archetype an entity moves to from <paramref name="current"/> when <paramref name="idx"/> is added.
+    /// </summary>
+    private int ArchetypeAddTransition(int current, CompIdx idx)
+    {
         var archetype = _archetypes[current];
         if (!archetype.AddEdges.TryGetValue(idx.Value, out var next))
         {
@@ -103,7 +112,43 @@ public abstract partial class EntityManager
             archetype.AddEdges[idx.Value] = next;
         }
 
-        _entArchetypes[uid.Id] = next;
+        return next;
+    }
+
+    /// <summary>
+    /// Works out the archetype changes for spawning <paramref name="plan"/>'s prototype on a new entity.
+    /// </summary>
+    /// Mostly a temporary measure until we get better batching.
+    internal void EnsureArchetypeChain(EntitySpawnPlan plan)
+    {
+        if (plan.ArchetypeFrom != null)
+            return;
+
+        if (ArchetypeCount == 0)
+            InternArchetype([]);
+
+        var current = ArchetypeAddTransition(ArchetypeAddTransition(0, _metaReg.Idx), _xformReg.Idx);
+
+        var regs = plan.Registrations;
+        var from = new int[regs.Length];
+        var to = new int[regs.Length];
+        for (var i = 0; i < regs.Length; i++)
+        {
+            var idx = regs[i].Idx;
+            if (idx == _metaReg.Idx || idx == _xformReg.Idx)
+            {
+                from[i] = NoArchetype;
+                to[i] = NoArchetype;
+                continue;
+            }
+
+            from[i] = current;
+            current = ArchetypeAddTransition(current, idx);
+            to[i] = current;
+        }
+
+        plan.ArchetypeFrom = from;
+        plan.ArchetypeTo = to;
     }
 
     internal void ArchetypeRemoveComponent(EntityUid uid, CompIdx idx)

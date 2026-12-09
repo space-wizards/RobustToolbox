@@ -368,6 +368,22 @@ namespace Robust.Shared.GameObjects
             AddComponentInternal(uid, component, overwrite, false, metadata);
         }
 
+        /// <summary>
+        /// Adds a new component when its registration is already known. The component's owner must already be set.
+        /// </summary>
+        internal void AddComponentFromPlan(
+            EntityUid uid,
+            IComponent component,
+            ComponentRegistration reg,
+            MetaDataComponent metadata,
+            int archetype = NoArchetype)
+        {
+#pragma warning disable CS0618 // Type or member is obsolete
+            DebugTools.Assert(component.Owner == uid);
+#pragma warning restore CS0618 // Type or member is obsolete
+            AddComponentInternal(uid, component, reg, false, false, metadata, archetype);
+        }
+
         private void AddComponentInternal<T>(
             EntityUid uid,
             T component,
@@ -394,7 +410,14 @@ namespace Robust.Shared.GameObjects
             AddComponentInternal(uid, component, reg, overwrite, skipInit, metadata);
         }
 
-        private void AddComponentInternal<T>(EntityUid uid, T component, ComponentRegistration reg, bool overwrite, bool skipInit, MetaDataComponent metadata) where T : IComponent
+        private void AddComponentInternal<T>(
+            EntityUid uid,
+            T component,
+            ComponentRegistration reg,
+            bool overwrite,
+            bool skipInit,
+            MetaDataComponent metadata,
+            int archetype = NoArchetype) where T : IComponent
         {
             ThreadCheck();
 
@@ -463,8 +486,18 @@ namespace Robust.Shared.GameObjects
             component.Networked = reg.Networked;
 
             var eventArgs = new AddedComponentEventArgs(new ComponentEventArgs(component, uid), reg);
+
+            // Set a known archetype before anything else can add components.
+            if (archetype != NoArchetype)
+            {
+                DebugTools.Assert(GetArchetype(GetArchetypeIndex(uid)).AddEdges.TryGetValue(reg.Idx.Value, out var next) && next == archetype);
+                _entArchetypes[uid.Id] = archetype;
+            }
+
             ComponentAdded?.Invoke(eventArgs);
-            EventBusInternal.OnComponentAdded(eventArgs);
+
+            if (archetype == NoArchetype)
+                EventBusInternal.OnComponentAdded(eventArgs);
 
             LifeAddToEntity(uid, component, reg.Idx);
 

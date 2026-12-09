@@ -20,8 +20,9 @@ namespace Robust.Shared.GameObjects
     ///     and move when their parent moves cheaply.
     /// </summary>
     /// <seealso cref="SharedTransformSystem"/>
+    [DenseComponent]
     [RegisterComponent, NetworkedComponent]
-    public sealed partial class TransformComponent : Component, IComponentDebug
+    public sealed partial class TransformComponent : Component, IComponentDebug, IComponentDelta
     {
         [Dependency] private IEntityManager _entMan = default!;
 
@@ -39,6 +40,12 @@ namespace Robust.Shared.GameObjects
 
         [DataField("anchored")]
         internal bool _anchored;
+
+        /// <inheritdoc />
+        public GameTick LastUnclassifiedDirty { get; set; }
+
+        /// <inheritdoc />
+        public GameTick[] LastModifiedFields { get; set; } = default!;
 
         /// <summary>
         /// Indicates this entity can traverse grids.
@@ -99,7 +106,15 @@ namespace Robust.Shared.GameObjects
 
         [ViewVariables] public GameTick LastLerp = GameTick.Zero;
 
-        [ViewVariables] internal readonly HashSet<EntityUid> _children = new();
+        [ViewVariables] internal HashSet<EntityUid> _children => _childrenSet ?? EmptyChildren;
+
+        private HashSet<EntityUid>? _childrenSet;
+
+        private static readonly HashSet<EntityUid> EmptyChildren = new();
+
+        internal bool AddChild(EntityUid child) => (_childrenSet ??= new()).Add(child);
+
+        internal bool RemoveChild(EntityUid child) => _childrenSet?.Remove(child) ?? false;
 
         /// <summary>
         ///     Returns the index of the map which this object is on
@@ -138,7 +153,7 @@ namespace Robust.Shared.GameObjects
                     LocalRotation = Angle.Zero;
 
                 _noLocalRotation = value;
-                _entMan.Dirty(Owner, this);
+                _entMan.DirtyField(Owner, this, nameof(NoLocalRotation));
             }
         }
 
@@ -164,7 +179,7 @@ namespace Robust.Shared.GameObjects
                 var oldRotation = _localRotation;
                 _localRotation = value;
                 var meta = _entMan.GetComponent<MetaDataComponent>(Owner);
-                _entMan.Dirty(Owner, this, meta);
+                _entMan.DirtyField(Owner, this, nameof(LocalRotation), meta);
                 MatricesDirty = true;
 
                 if (!Initialized)
@@ -350,7 +365,7 @@ namespace Robust.Shared.GameObjects
 
                 _localPosition = value;
                 var meta = _entMan.GetComponent<MetaDataComponent>(Owner);
-                _entMan.Dirty(Owner, this, meta);
+                _entMan.DirtyField(Owner, this, nameof(LocalPosition), meta);
                 MatricesDirty = true;
 
                 if (!Initialized)
@@ -363,30 +378,17 @@ namespace Robust.Shared.GameObjects
         /// <summary>
         /// Is this transform anchored to a grid tile?
         /// </summary>
-        [ViewVariables(VVAccess.ReadWrite)]
+        [ViewVariables]
         public bool Anchored
         {
             get => _anchored;
-            [Obsolete("Use the SharedTransformSystem.AnchorEntity/Unanchor methods instead.")]
-            set
-            {
-                // This will be set again when the transform initializes, actually anchoring it.
-                if (!Initialized)
-                {
-                    _anchored = value;
-                }
-                else if (value && !_anchored && _entMan.EntitySysManager.GetEntitySystem<SharedMapSystem>().TryFindGridAt(MapPosition, out _, out var grid))
-                {
-                    _anchored = _entMan.EntitySysManager.GetEntitySystem<SharedTransformSystem>().AnchorEntity(Owner, this, grid);
-                }
-                else if (!value && _anchored)
-                {
-                    // An anchored entity is always parented to the grid.
-                    // If Transform.Anchored is true in the prototype but the entity was not spawned with a grid as the parent,
-                    // then this will be false.
-                    _entMan.EntitySysManager.GetEntitySystem<SharedTransformSystem>().Unanchor(Owner, this);
-                }
-            }
+        }
+
+        [ViewVariables(VVAccess.ReadWrite)]
+        internal bool VVAnchored
+        {
+            get => Anchored;
+            set => _entMan.System<SharedTransformSystem>().TryAnchor((Owner, this, null), value);
         }
 
         public TransformChildrenEnumerator ChildEnumerator => new(_children.GetEnumerator());
@@ -592,42 +594,22 @@ namespace Robust.Shared.GameObjects
     public readonly struct AnchorStateChangedEvent(
         EntityUid entity,
         TransformComponent transform,
-        bool detaching = false)
+        bool detaching = false,
+        bool reanchoring = false)
     {
         public readonly TransformComponent Transform = transform;
-        public EntityUid Entity { get; } = entity;
+        public readonly EntityUid Entity = entity;
         public bool Anchored => Transform.Anchored;
 
         /// <summary>
         ///     If true, the entity is being detached to null-space
         /// </summary>
         public readonly bool Detaching = detaching;
-    }
-
-    /// <summary>
-    /// Raised when an entity is re-anchored to another grid.
-    /// </summary>
-    [ByRefEvent]
-    public readonly struct ReAnchorEvent
-    {
-        public readonly EntityUid Entity;
-        public readonly EntityUid OldGrid;
-        public readonly EntityUid Grid;
-        public readonly TransformComponent Xform;
 
         /// <summary>
-        /// Tile on both the old and new grid being re-anchored.
+        /// This unanchor is temporary and the entity will be re-anchored somewhere else.
         /// </summary>
-        public readonly Vector2i TilePos;
-
-        public ReAnchorEvent(EntityUid uid, EntityUid oldGrid, EntityUid grid, Vector2i tilePos, TransformComponent xform)
-        {
-            Entity = uid;
-            OldGrid = oldGrid;
-            Grid = grid;
-            TilePos = tilePos;
-            Xform = xform;
-        }
+        public readonly bool Reanchoring = reanchoring;
     }
 
     /// <summary>

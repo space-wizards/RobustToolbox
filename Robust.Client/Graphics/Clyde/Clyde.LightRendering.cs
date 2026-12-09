@@ -300,8 +300,7 @@ namespace Robust.Client.Graphics.Clyde
 
             IsBlending = false;
 
-            GL.Enable(EnableCap.DepthTest);
-            CheckGlError();
+            IsDepthTesting = true;
             GL.DepthFunc(DepthFunction.Lequal);
             CheckGlError();
             GL.DepthMask(true);
@@ -344,8 +343,7 @@ namespace Robust.Client.Graphics.Clyde
 
             GL.DepthMask(false);
             CheckGlError();
-            GL.Disable(EnableCap.DepthTest);
-            CheckGlError();
+            IsDepthTesting = false;
 
             IsBlending = true;
         }

@@ -35,7 +35,7 @@ public abstract partial class SharedTransformSystem
         var localRotation = xform.LocalRotation + rotation;
         var coordinates = new EntityCoordinates(newGridUid, tilePos + newGrid.TileSizeHalfVector);
 
-        Unanchor(uid, xform);
+        Unanchor(uid, xform, reanchoring: true);
         SetCoordinates((uid, xform, meta), coordinates, localRotation);
         AnchorEntityResolved((uid, xform, meta), (newGridUid, newGrid), tilePos);
 
@@ -408,7 +408,7 @@ public abstract partial class SharedTransformSystem
     ///     Unanchors an entity.
     /// </summary>
     /// <returns>Whether the entity is anchored after this call.</returns>
-    public bool Unanchor(EntityUid uid, TransformComponent xform, bool setPhysics = true)
+    public bool Unanchor(EntityUid uid, TransformComponent xform, bool setPhysics = true, bool reanchoring = false)
     {
         if (!xform._anchored)
             return false;
@@ -431,7 +431,7 @@ public abstract partial class SharedTransformSystem
         if (!xform.Running)
             return xform.Anchored;
 
-        var ev = new AnchorStateChangedEvent(uid, xform);
+        var ev = new AnchorStateChangedEvent(uid, xform, reanchoring: reanchoring);
         RaiseLocalEvent(uid, ref ev, true);
         return xform.Anchored;
     }
@@ -530,7 +530,7 @@ public abstract partial class SharedTransformSystem
 #endif
             }
 
-            parentXform._children.Add(uid);
+            parentXform.AddChild(uid);
         }
 
         InitializeGridUid(uid, component);
@@ -868,6 +868,16 @@ public abstract partial class SharedTransformSystem
                     throw new InvalidOperationException($"Attempted to re-parent to a terminating object. Entity: {ToPrettyString(uid)}, new parent: {ToPrettyString(value.EntityId)}");
                 }
 
+#if DEBUG
+                if (_metaQuery.TryGetComponent(value.EntityId, out var newParentMeta) &&
+                    (newParentMeta.Flags & MetaDataFlags.Detached) != 0x0 &&
+                    (meta.Flags & MetaDataFlags.Detached) == 0x0)
+                {
+                    DebugTools.Assert(false,
+                        $"Attempted to parent an attached entity to a detached entity. Entity: {ToPrettyString(uid, meta)}, new parent: {ToPrettyString(value.EntityId, newParentMeta)}");
+                }
+#endif
+
                 InitializeMapUid(value.EntityId, newParent);
 
                 // Check for recursive/circular transform hierarchies.
@@ -900,8 +910,8 @@ public abstract partial class SharedTransformSystem
             if (xform._parent.IsValid())
                 XformQuery.Resolve(xform._parent, ref oldParent);
 
-            oldParent?._children.Remove(uid);
-            newParent?._children.Add(uid);
+            oldParent?.RemoveChild(uid);
+            newParent?.AddChild(uid);
 
             xform._parent = value.EntityId;
 

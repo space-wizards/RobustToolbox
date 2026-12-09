@@ -76,6 +76,42 @@ namespace Robust.Client.Graphics
             set => Stencil = _stencil with { Op = value};
         }
 
+        private DepthParameters _depth = new();
+
+        /// <summary>
+        ///     Depth test state used when drawing with this shader.
+        ///     The render target needs a depth buffer for the test to have any effect.
+        /// </summary>
+        public DepthParameters Depth
+        {
+            get => _depth;
+            set
+            {
+                EnsureAlive();
+                EnsureMutable();
+                _depth = value;
+                SetDepthImpl(_depth);
+            }
+        }
+
+        public bool DepthTestEnabled
+        {
+            get => _depth.Enabled;
+            set => Depth = _depth with { Enabled = value };
+        }
+
+        public bool DepthWrite
+        {
+            get => _depth.WriteEnabled;
+            set => Depth = _depth with { WriteEnabled = value };
+        }
+
+        public DepthFunc DepthFunc
+        {
+            get => _depth.Func;
+            set => Depth = _depth with { Func = value };
+        }
+
         public void SetParameter(string name, float value)
         {
             EnsureAlive();
@@ -197,7 +233,10 @@ namespace Robust.Client.Graphics
         {
             EnsureAlive();
 
-            return DuplicateImpl();
+            var duplicate = DuplicateImpl();
+            duplicate._stencil = _stencil;
+            duplicate._depth = _depth;
+            return duplicate;
         }
 
         public abstract void Dispose();
@@ -237,6 +276,7 @@ namespace Robust.Client.Graphics
         private protected abstract void SetParameterImpl(string name, in Matrix4x4 value);
         private protected abstract void SetParameterImpl(string name, Texture value);
         private protected abstract void SetStencilImpl(StencilParameters value);
+        private protected abstract void SetDepthImpl(DepthParameters value);
     }
 
     [DataDefinition]
@@ -252,5 +292,17 @@ namespace Robust.Client.Graphics
         [DataField("readMask")] public int ReadMask = unchecked((int)uint.MaxValue);
         [DataField("op")] public StencilOp Op = StencilOp.Keep;
         [DataField("func")] public StencilFunc Func  = StencilFunc.Always;
+    }
+
+    [DataDefinition]
+    public partial struct DepthParameters
+    {
+        public DepthParameters()
+        {
+        }
+
+        [ViewVariables] public bool Enabled = false;
+        [DataField("write")] public bool WriteEnabled = true;
+        [DataField("func")] public DepthFunc Func = DepthFunc.Less;
     }
 }

@@ -459,8 +459,8 @@ public sealed partial class AudioSystem : SharedAudioSystem
         }
 
         // If content wants to add something, we let them do it.
-        var ev = new AudioPlayingEvent(entity, component, xform, listener);
-        RaiseLocalEvent(ev);
+        var ev = new AudioPlayingEvent(component, xform, listener);
+        RaiseLocalEvent(entity, ev);
     }
 
     /// <summary>

@@ -255,7 +255,9 @@ public sealed partial class SerializationManager
         ///     See <see cref="SerializationManager.SerializerNodeInterfaces"/> for the first index.
         ///     See <see cref="_typeNodeSerializersArray"/> for type interfaces that do not have a node.
         /// </summary>
-        private (object? Regular, object? Generic, bool Init)[] _typeNodeSerializersArray = [];
+        private (object? Regular, object? Generic)[] _typeNodeSerializersArray = [];
+
+        private static readonly object NoSerializer = new();
 
         /// <summary>
         ///     Type serializers indexed by their
@@ -291,21 +293,21 @@ public sealed partial class SerializationManager
             if (index < _typeNodeSerializersArray.Length)
             {
                 ref var serializers = ref _typeNodeSerializersArray[index];
-                if (serializers.Init)
-                {
-                    if (serializers.Regular != null)
-                    {
-                        serializer = (TInterface) serializers.Regular;
-                        return true;
-                    }
-
-                    if (serializers.Generic != null)
-                    {
-                        serializer = (TInterface) serializers.Generic;
-                        return true;
-                    }
-
+                var regular = serializers.Regular;
+                if (regular == NoSerializer)
                     return false;
+
+                if (regular != null)
+                {
+                    serializer = (TInterface) regular;
+                    return true;
+                }
+
+                var generic = serializers.Generic;
+                if (generic != null)
+                {
+                    serializer = (TInterface) generic;
+                    return true;
                 }
 
                 if (TryGetTypeNodeSerializer(typeof(TInterface).GetGenericTypeDefinition(),
@@ -317,7 +319,7 @@ public sealed partial class SerializationManager
                     return true;
                 }
 
-                serializers.Init = true;
+                serializers.Regular = NoSerializer;
                 return false;
             }
 
@@ -435,8 +437,8 @@ public sealed partial class SerializationManager
             copier = null;
             copyCreator = null;
 
-            var index = SerializedType<TType>.Information.Id;
-            if (index < _typeSerializersArray.Length)
+            var index = SerializedType<TType>.Information.Id * TypeInterfaces;
+            if (index + TypeInterfaces <= _typeSerializersArray.Length)
             {
                 var copiers = _typeSerializersArray[index + CopierIndex];
                 var copyCreators = _typeSerializersArray[index + CopyCreatorIndex];
@@ -626,9 +628,10 @@ public sealed partial class SerializationManager
         {
             lock (_serializerLock)
             {
-                var id = SerializedType.GetId(elementType) + SerializerInterfaces.IndexOf(interfaceType);
-                if (id >= _typeSerializersArray.Length)
-                    Array.Resize(ref _typeSerializersArray, Math.Max(id, _typeSerializersArray.Length) * 2 + 1);
+                var start = SerializedType.GetId(elementType) * TypeInterfaces;
+                var id = start + SerializerInterfaces.IndexOf(interfaceType);
+                if (start + TypeInterfaces > _typeSerializersArray.Length)
+                    Array.Resize(ref _typeSerializersArray, Math.Max(start + TypeInterfaces, _typeSerializersArray.Length * 2));
 
                 ref var serializers = ref _typeSerializersArray[id];
                 if (regular)
@@ -648,11 +651,15 @@ public sealed partial class SerializationManager
 
                 ref var tuple = ref _typeNodeSerializersArray[id];
                 if (regular)
+                {
                     tuple.Regular = serializer;
+                }
                 else
+                {
                     tuple.Generic = serializer;
-
-                tuple.Init = true;
+                    if (tuple.Regular == NoSerializer)
+                        tuple.Regular = null;
+                }
             }
         }
 
@@ -709,9 +716,8 @@ public sealed partial class SerializationManager
             if (nodeIndex == -1)
                 throw new ArgumentException($"Invalid node type: {typeInterface}");
 
-            return SerializedType.GetId(type) *
-                   (TypeNodeInterfaces + NodeTypes) +
-                   interfaceIndex +
+            return SerializedType.GetId(type) * TypeNodeInterfaces * NodeTypes +
+                   interfaceIndex * NodeTypes +
                    nodeIndex;
         }
     }
@@ -733,9 +739,8 @@ public sealed partial class SerializationManager
             if (nodeIndex == -1)
                 throw new ArgumentException($"Invalid node type: {typeof(TNode)}");
 
-            Index = SerializedType<TType>.Information.Id *
-                    (TypeNodeInterfaces + NodeTypes) +
-                    interfaceIndex +
+            Index = SerializedType<TType>.Information.Id * TypeNodeInterfaces * NodeTypes +
+                    interfaceIndex * NodeTypes +
                     nodeIndex;
         }
     }

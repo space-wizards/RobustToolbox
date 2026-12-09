@@ -106,7 +106,7 @@ internal sealed partial class EntityEventBus : IEventBus
         public ValueList<BroadcastRegistration> BroadcastRegistrations;
 
         /// <summary>
-        /// Directed handlers for this event indexed by archetype and sorted by order, lazily loaded.
+        /// Directed handlers for this event indexed by the archetype's dispatch index (see EntityManager.GetDispatchIndex) and sorted by order, lazily loaded.
         /// </summary>
         public ArchetypeEventEntry[]?[] Archetypes = [];
     }

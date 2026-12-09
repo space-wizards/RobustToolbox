@@ -1027,11 +1027,15 @@ public class Generator : IIncrementalGenerator
     private static string GetWriter(DataDefinition definition)
     {
         var builder = new StringBuilder();
+        var baseCount = GetBaseFieldCountExpression(definition);
+        var own = -1;
         for (var i = 0; i < definition.Fields.Count; i++)
         {
             var field = definition.Fields[i];
             if (!definition.Type.Equals(field.Symbol.ContainingType, SymbolEqualityComparer.Default))
                 continue;
+
+            own++;
 
             if (field.Attribute.ReadOnly)
                 continue;
@@ -1069,7 +1073,7 @@ public class Generator : IIncrementalGenerator
             if (!field.Attribute.IsDataFieldAttribute || !field.Attribute.Required)
             {
                 builder.AppendLine($$"""
-                    if (alwaysWrite || !EqualityComparer<{{fieldType}}>.Default.Equals(obj.{{field.Symbol.Name}}, ({{fieldType}}) defaultValues[{{i}}].DefaultValue!))
+                    if (alwaysWrite || !EqualityComparer<{{fieldType}}>.Default.Equals(obj.{{field.Symbol.Name}}, ({{fieldType}}) defaultValues[{{baseCount}} + {{own}}].DefaultValue!))
                     {
                     """);
             }
@@ -1256,13 +1260,20 @@ public class Generator : IIncrementalGenerator
         return true;
     }
 
+    private static string GetBaseFieldCountExpression(DataDefinition definition)
+    {
+        return definition.GetFirstDataDefinitionBaseType() is { } baseType
+            ? $"global::{baseType.ToDisplayString()}.GetDataFieldCount()"
+            : "0";
+    }
+
     private static string GetFieldDefinitions(DataDefinition definition)
     {
         var builder = new StringBuilder();
         var nullConditional = definition.Type.IsValueType ? string.Empty : "?";
         var fields = new StringBuilder();
         var duplicates = new StringBuilder();
-        var inherited = new Dictionary<INamedTypeSymbol, int>();
+        var own = 0;
         for (var i = 0; i < definition.Fields.Count; i++)
         {
             var field = definition.Fields[i];
@@ -1313,41 +1324,49 @@ public class Generator : IIncrementalGenerator
                 )
                 """;
 
-            var containing = field.Symbol.ContainingType;
-            if (definition.Type.Equals(containing, SymbolEqualityComparer.Default))
-            {
-                builder.AppendLine($"builder.Add({fieldDefinition});");
-                fields.AppendLine($"{i} => {fieldDefinition},");
-            }
-            else
-            {
-                inherited.TryGetValue(containing, out var inheritedIndex);
+            if (!definition.Type.Equals(field.Symbol.ContainingType, SymbolEqualityComparer.Default))
+                continue;
 
-                builder.AppendLine($"builder.Add(global::{containing.ToDisplayString()}.GetFieldDefinition(instance, {inheritedIndex}));");
-                fields.AppendLine($"{i} => global::{containing.ToDisplayString()}.GetFieldDefinition(instance, {inheritedIndex}),");
-
-                inheritedIndex++;
-                inherited[containing] = inheritedIndex;
-            }
+            builder.AppendLine($"builder.Add({fieldDefinition});");
+            fields.AppendLine($"{own} => {fieldDefinition},");
+            own++;
         }
 
         var instance = definition.Type.IsAbstract
             ? string.Empty
-            : $"instance = global::{definition.Type.ToDisplayString()}.StaticInstantiate();";
+            : definition.Type.IsValueType
+                ? $"instance = global::{definition.Type.ToDisplayString()}.StaticInstantiate();"
+                : $"instance ??= global::{definition.Type.ToDisplayString()}.StaticInstantiate();";
+
+        var baseType = definition.GetFirstDataDefinitionBaseType() is { } baseSymbol
+            ? $"global::{baseSymbol.ToDisplayString()}"
+            : null;
+        var baseFields = baseType == null ? string.Empty : $"builder.AddRange({baseType}.GetFieldDefinitions(instance));";
+        var baseCount = GetBaseFieldCountExpression(definition);
+        var baseField = baseType == null
+            ? string.Empty
+            : $"if (field < {baseCount}) return {baseType}.GetFieldDefinition(instance, field);";
 
         return $$"""
             public static global::System.Collections.Immutable.ImmutableArray<DataFieldDefinition> GetFieldDefinitions({{definition.GenericTypeName}}{{nullConditional}} instance)
             {
                 {{instance}}
 
-                var builder = global::System.Collections.Immutable.ImmutableArray.CreateBuilder<DataFieldDefinition>({{definition.Fields.Count}});
+                var builder = global::System.Collections.Immutable.ImmutableArray.CreateBuilder<DataFieldDefinition>(GetDataFieldCount());
+                {{baseFields}}
                 {{builder}}
                 return builder.MoveToImmutable();
             }
 
+            public static int GetDataFieldCount()
+            {
+                return {{baseCount}} + {{own}};
+            }
+
             public static DataFieldDefinition GetFieldDefinition({{definition.GenericTypeName}}{{nullConditional}} instance, int field)
             {
-                return field switch
+                {{baseField}}
+                return (field - {{baseCount}}) switch
                 {
                     {{fields}}
                     _ => throw new global::System.ArgumentOutOfRangeException(nameof(field)),

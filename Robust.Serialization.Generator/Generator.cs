@@ -118,7 +118,6 @@ public class Generator : IIncrementalGenerator
         bool isDataRecord,
         CancellationToken cancellationToken)
     {
-        var builder = new StringBuilder();
         var containingTypes = new Stack<INamedTypeSymbol>();
         containingTypes.Clear();
 
@@ -159,7 +158,7 @@ public class Generator : IIncrementalGenerator
         if (nonPartial || definition.InvalidFields)
             return null;
 
-        builder.AppendLine($$"""
+        var code = $$"""
             #nullable enable
             using System;
             using System.Collections.Generic;
@@ -207,9 +206,9 @@ public class Generator : IIncrementalGenerator
             }
 
             {{containingTypesEnd}}
-            """);
+            """ + '\n';
 
-        return ($"{symbolName}.g.cs", builder.ToString());
+        return ($"{symbolName}.g.cs", code);
     }
 
     private static void GetDataFields(

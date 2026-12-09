@@ -19,14 +19,14 @@ public sealed class PreferNonGenericVariantForAnalyzer : DiagnosticAnalyzer
         Diagnostics.IdUseNonGenericVariant,
         "Consider using the non-generic variant of this method",
         "Use the non-generic variant of this method for type {0}",
-        "Usage",
+        DiagnosticCategories.Performance,
         DiagnosticSeverity.Warning,
         true,
         "Use the generic variant of this method.");
 
     public override void Initialize(AnalysisContext context)
     {
-        context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.ReportDiagnostics | GeneratedCodeAnalysisFlags.Analyze);
+        context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
         context.RegisterCompilationStartAction(compilationContext =>
         {

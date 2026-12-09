@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using JetBrains.Annotations;
 using Prometheus;
 using Robust.Server.GameStates;
@@ -141,9 +142,14 @@ namespace Robust.Server.GameObjects
         /// <inheritdoc />
         public event EventHandler<object>? ReceivedSystemMessage;
 
-        private readonly PriorityQueue<MsgEntity> _queue = new(new MessageSequenceComparer());
+        private readonly PriorityQueue<(ulong arrival, MsgEntity msg)> _queue = new(new MessageSequenceComparer());
 
-        private readonly Dictionary<ICommonSession, uint> _lastProcessedSequencesCmd =
+        // PriorityQueue isn't stable, and non-predicted messages all have Sequence 0.
+        // Without this, same-tick messages from a client could be dispatched in a different order than they were sent.
+        private ulong _incomingMsgSequence;
+
+        // Sequenced client messages need scheduling state per session; SourceTick alone can reorder them.
+        private readonly Dictionary<ICommonSession, SequencedMessageState> _sequencedMessageStates =
             new();
 
         private bool _logLateMsgs;
@@ -165,9 +171,9 @@ namespace Robust.Server.GameObjects
 
             using (_entityNetHistogram?.NewTimer())
             {
-                while (_queue.Count != 0 && _queue.Peek().SourceTick <= _gameTiming.CurTick)
+                while (_queue.Count != 0 && _queue.Peek().msg.SourceTick <= _gameTiming.CurTick)
                 {
-                    DispatchEntityNetworkMessage(_queue.Take());
+                    DispatchEntityNetworkMessage(_queue.Take().msg);
                 }
             }
 
@@ -187,7 +193,9 @@ namespace Robust.Server.GameObjects
 
         public uint GetLastMessageSequence(ICommonSession? session)
         {
-            return session == null ? default : _lastProcessedSequencesCmd.GetValueOrDefault(session);
+            return session != null && _sequencedMessageStates.TryGetValue(session, out var state)
+                ? state.LastProcessedSequence
+                : 0;
         }
 
         /// <inheritdoc />
@@ -234,7 +242,26 @@ namespace Robust.Server.GameObjects
                 }
             }
 
-            _queue.Add(message);
+            if (!QueueEntityNetworkMessage(message))
+                return;
+
+            // Tag each message with an increasing arrival number, so ties keep the order they came in
+            _queue.Add((++_incomingMsgSequence, message));
+        }
+
+        private bool QueueEntityNetworkMessage(MsgEntity message)
+        {
+            if (message.Sequence == 0 || !message.MsgChannel.IsConnected)
+                return true;
+
+            var player = _playerManager.GetSessionByChannel(message.MsgChannel);
+            ref var state = ref CollectionsMarshal.GetValueRefOrAddDefault(
+                _sequencedMessageStates,
+                player,
+                out _);
+
+            // Preserve reliable stream order while still using SourceTick as the eligibility tick.
+            return state.Queue(message);
         }
 
         private void DispatchEntityNetworkMessage(MsgEntity message)
@@ -249,10 +276,14 @@ namespace Robust.Server.GameObjects
 
             if (message.Sequence != 0)
             {
-                if (_lastProcessedSequencesCmd[player] < message.Sequence)
-                {
-                    _lastProcessedSequencesCmd[player] = message.Sequence;
-                }
+                ref var state = ref CollectionsMarshal.GetValueRefOrAddDefault(
+                    _sequencedMessageStates,
+                    player,
+                    out _);
+
+                // Stale queued messages must not overwrite newer input state.
+                if (!state.MarkProcessed(message.Sequence))
+                    return;
             }
 
 #if EXCEPTION_TOLERANCE
@@ -284,29 +315,85 @@ namespace Robust.Server.GameObjects
             switch (args.NewStatus)
             {
                 case SessionStatus.Connected:
-                    _lastProcessedSequencesCmd.Add(args.Session, 0);
+                    _sequencedMessageStates.Add(args.Session, default);
                     break;
 
                 case SessionStatus.Disconnected:
-                    _lastProcessedSequencesCmd.Remove(args.Session);
+                    _sequencedMessageStates.Remove(args.Session);
                     break;
             }
         }
 
-        internal sealed class MessageSequenceComparer : IComparer<MsgEntity>
+        /// <summary>
+        /// Per-session state for preserving client sequence order through SourceTick scheduling.
+        /// </summary>
+        internal struct SequencedMessageState
         {
-            public int Compare(MsgEntity? x, MsgEntity? y)
-            {
-                DebugTools.AssertNotNull(x);
-                DebugTools.AssertNotNull(y);
+            /// <summary>
+            /// Highest sequenced message that has been dispatched to systems.
+            /// </summary>
+            public uint LastProcessedSequence;
 
-                var cmp = y!.SourceTick.CompareTo(x!.SourceTick);
-                if (cmp != 0)
+            /// <summary>
+            /// Highest sequenced message admitted to the scheduling queue.
+            /// </summary>
+            public uint LastQueuedSequence;
+
+            /// <summary>
+            /// Last effective SourceTick assigned to a queued sequenced message.
+            /// </summary>
+            public GameTick LastScheduledTick;
+
+            /// <summary>
+            /// Validates a newly arrived sequenced message before queueing.
+            /// </summary>
+            public bool Queue(MsgEntity message)
+            {
+                if (message.Sequence == 0)
+                    return true;
+
+                if (message.Sequence <= LastProcessedSequence || message.Sequence <= LastQueuedSequence)
+                    return false;
+
+                if (message.SourceTick < LastScheduledTick)
                 {
-                    return cmp;
+                    // Do not let a later sequence execute before an earlier message.
+                    message.SourceTick = LastScheduledTick;
+                }
+                else
+                {
+                    LastScheduledTick = message.SourceTick;
                 }
 
-                return y.Sequence.CompareTo(x.Sequence);
+                LastQueuedSequence = message.Sequence;
+                return true;
+            }
+
+            /// <summary>
+            /// Marks a queued sequenced message as dispatched, rejecting stale duplicates.
+            /// </summary>
+            public bool MarkProcessed(uint sequence)
+            {
+                if (sequence <= LastProcessedSequence)
+                    return false;
+
+                LastProcessedSequence = sequence;
+                return true;
+            }
+        }
+
+        internal sealed class MessageSequenceComparer : IComparer<(ulong arrival, MsgEntity msg)>
+        {
+            public int Compare((ulong arrival, MsgEntity msg) x, (ulong arrival, MsgEntity msg) y)
+            {
+                // Earliest first: by tick, then by sequence, then by arrival.
+                var cmp = y.msg.SourceTick.CompareTo(x.msg.SourceTick);
+                if (cmp == 0)
+                    cmp = y.msg.Sequence.CompareTo(x.msg.Sequence);
+                if (cmp == 0)
+                    cmp = y.arrival.CompareTo(x.arrival);
+
+                return cmp;
             }
         }
 

@@ -334,22 +334,33 @@ namespace Robust.Shared.Prototypes
             for (var i = 0; i < regs.Length; i++)
             {
                 var reg = regs[i];
-                if (entityManager.TryGetComponent(entity, reg.Idx, out var component))
+
+                // While the entity is in the archetype the plan expects it can't have this component yet, so there's
+                // no need to look for it.
+                var expected = archetypeFrom[i] != EntityManager.NoArchetype &&
+                               entityManager.GetArchetypeIndex(entity) == archetypeFrom[i];
+
+                if (!expected && entityManager.TryGetComponent(entity, reg.Idx, out var existing))
                 {
-                    CopyFromPlan(plan, i, ref component, serManager);
-                }
-                else
-                {
-                    component = factory.GetComponent(reg);
-#pragma warning disable CS0618 // Type or member is obsolete
-                    component.Owner = entity;
-#pragma warning restore CS0618
-                    CopyFromPlan(plan, i, ref component, serManager);
-                    entityManager.AddComponentFromPlan(entity, component, reg, meta, archetypeFrom[i], archetypeTo[i]);
+                    CopyFromPlan(plan, i, ref existing, serManager);
+
+                    if (plan.NoNetSync[i] && reg.NetID is { } netId)
+                        meta.NetComponents.Remove(netId);
+
+                    continue;
                 }
 
-                if (plan.NoNetSync[i] && reg.NetID is { } netId)
-                    meta.NetComponents.Remove(netId);
+                var component = factory.GetComponent(reg);
+#pragma warning disable CS0618 // Type or member is obsolete
+                component.Owner = entity;
+#pragma warning restore CS0618
+                CopyFromPlan(plan, i, ref component, serManager);
+                entityManager.AddComponentFromPlan(
+                    entity,
+                    component,
+                    reg,
+                    meta,
+                    expected ? archetypeTo[i] : EntityManager.NoArchetype);
             }
         }
 
@@ -362,7 +373,7 @@ namespace Robust.Shared.Prototypes
             ref IComponent component,
             SerializationManager serManager)
         {
-            if (plan.Generated[index] is { } generated && component.GetType() == generated.GetType())
+            if (plan.Generated[index] is { } generated)
             {
                 object target = component;
                 serManager.CopyToGenerated(generated, ref target, SerializationHookContext.DontSkipHooks);

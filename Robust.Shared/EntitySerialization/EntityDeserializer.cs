@@ -631,9 +631,10 @@ public sealed partial class EntityDeserializer :
         if (proto != null)
         {
             var plan = proto.GetLoadPlan(_factory);
-            for (var i = 0; i < plan.Names.Length; i++)
+            for (var i = 0; i < plan.Registrations.Length; i++)
             {
-                var name = plan.Names[i];
+                var compReg = plan.Registrations[i];
+                var name = compReg.Name;
                 if (missingComps != null && missingComps.Contains(name))
                     continue;
 
@@ -641,11 +642,13 @@ public sealed partial class EntityDeserializer :
                     continue;
 
                 CurrentComponent = name;
-                var compReg = plan.Registrations[i];
 
                 if (!EntMan.TryGetComponent(uid, compReg.Idx, out var component))
                 {
                     var newComponent = _factory.GetComponent(compReg);
+#pragma warning disable CS0618 // Type or member is obsolete
+                    newComponent.Owner = uid;
+#pragma warning restore CS0618
                     EntMan.AddComponentFromPlan(uid, newComponent, compReg, meta);
                     component = newComponent;
                 }

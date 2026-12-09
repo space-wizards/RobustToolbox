@@ -14,10 +14,8 @@ internal sealed class EntitySpawnPlan
     public readonly ComponentRegistry Source;
 
     /// <summary>
-    /// Component names in the same order as the prototype's components.
+    /// Component registrations in the same order as the prototype's components.
     /// </summary>
-    public readonly string[] Names;
-
     public readonly ComponentRegistration[] Registrations;
 
     /// <summary>
@@ -44,7 +42,6 @@ internal sealed class EntitySpawnPlan
     {
         Source = source;
         var count = source.Count;
-        Names = new string[count];
         Registrations = new ComponentRegistration[count];
         Data = new IComponent[count];
         Generated = new ISerializationGenerated?[count];
@@ -53,7 +50,6 @@ internal sealed class EntitySpawnPlan
         var i = 0;
         foreach (var (name, entry) in source)
         {
-            Names[i] = name;
             Registrations[i] = factory.GetRegistration(name);
             Data[i] = entry.Component;
             if (entry.Component is ISerializationGenerated generated && entry.Component.GetType() == Registrations[i].Type)

@@ -26,8 +26,5 @@ public abstract partial class VisualizerSystem<T> : EntitySystem
     /// <summary>
     /// Called after all EntitySystems/Visualizers have handled AppearanceChangedEvent
     /// </summary>
-    /// <param name="uid"></param>
-    /// <param name="component"></param>
-    /// <param name="args"></param>
     protected virtual void AfterAppearanceChange(EntityUid uid, T component, ref AfterAppearanceChangeEvent args) { }
 }

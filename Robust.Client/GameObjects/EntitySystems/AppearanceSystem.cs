@@ -163,9 +163,11 @@ namespace Robust.Client.GameObjects
         public IReadOnlyDictionary<Enum, object> AppearanceData;
         public SpriteComponent? Sprite;
     }
-
+    /// <summary>
+    /// Raised directed on an entity after AppearanceChangeEvent is run.
+    /// </summary>
     [ByRefEvent]
-    public struct AfterAppearanceChangeEvent
+    public record struct AfterAppearanceChangeEvent
     {
         public AppearanceComponent Component;
     }

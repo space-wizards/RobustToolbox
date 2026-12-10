@@ -66,10 +66,16 @@ namespace Robust.Shared.GameObjects
         internal EntityPrototype? _entityPrototype;
 
         /// <summary>
-        /// The components attached to the entity that are currently networked.
+        /// This entity's networked component instances in the order of <see cref="NetLayout"/>. Null for components
+        /// that aren't net synced. Use <see cref="EntityManager.NetComponents"/> to access them.
         /// </summary>
-        [ViewVariables]
-        internal readonly Dictionary<ushort, IComponent> NetComponents = new();
+        internal IComponent?[] NetSlots = [];
+
+        /// <summary>
+        /// The layout <see cref="NetSlots"/> was built for. Null if the entity's networked components changed since
+        /// and it needs to be rebuilt.
+        /// </summary>
+        internal NetComponentLayout? NetLayout;
 
         /// <summary>
         /// Network identifier for this entity.

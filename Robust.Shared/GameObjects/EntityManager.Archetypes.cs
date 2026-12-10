@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
+using System.Threading;
+using Robust.Shared.Utility;
 using Arch.LowLevel.Jagged;
 using Robust.Shared.Prototypes;
 
@@ -29,6 +31,8 @@ public abstract partial class EntityManager
     internal int ArchetypeCount { get; private set; }
 
     private readonly Dictionary<ulong[], int> _archetypeLookup = new(ArchetypeMaskComparer.Instance);
+
+    private readonly Dictionary<ushort[], NetComponentLayout> _netLayouts = new(NetIdsComparer.Instance);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal Archetype GetArchetype(int index) => _archetypes[index];
@@ -75,6 +79,110 @@ public abstract partial class EntityManager
 
         return count == result.Length ? result : result[..count];
     }
+
+    /// <summary>
+    /// The entity's networked components.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal NetComponentView NetComponents(MetaDataComponent meta) => new(this, meta);
+
+    /// <summary>
+    /// The networked component layout of an archetype.
+    /// </summary>
+    internal NetComponentLayout GetNetLayout(int archetypeIndex)
+    {
+        if (archetypeIndex == NoArchetype)
+            return NetComponentLayout.Empty;
+
+        var archetype = _archetypes[archetypeIndex];
+        if (archetype.NetLayout is { } cached)
+            return cached;
+
+        var result = new List<(ushort NetId, CompIdx Idx)>();
+        foreach (var idx in archetype.Components)
+        {
+            if (_componentFactory.GetRegistration(idx).NetID is { } netId)
+                result.Add((netId, idx));
+        }
+
+        result.Sort((x, y) => x.NetId.CompareTo(y.NetId));
+        var netIds = result.ConvertAll(x => x.NetId).ToArray();
+
+        // Just here because PVS can slam it in parallel.
+        lock (_netLayouts)
+        {
+            if (!_netLayouts.TryGetValue(netIds, out var layout))
+            {
+                layout = netIds.Length == 0
+                    ? NetComponentLayout.Empty
+                    : new NetComponentLayout(netIds, result.ConvertAll(x => x.Idx).ToArray());
+                _netLayouts[netIds] = layout;
+            }
+
+            archetype.NetLayout = layout;
+            return layout;
+        }
+    }
+
+    /// <summary>
+    /// Gets the entity's networked component instances in the order of layout.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal IComponent?[] GetNetSlots(MetaDataComponent meta, out NetComponentLayout layout)
+    {
+        // Just here because it's lazy + PVS is parallel. The only requirement isn't the entity isn't being mutated or this is exploding.
+        if (Volatile.Read(ref meta.NetLayout) is { } current)
+        {
+            layout = current;
+#if DEBUG
+            AssertNetSlots(meta, current);
+#endif
+            return meta.NetSlots;
+        }
+
+        return BuildNetSlots(meta, out layout);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private IComponent?[] BuildNetSlots(MetaDataComponent meta, out NetComponentLayout layout)
+    {
+#pragma warning disable CS0618
+        var uid = meta.Owner;
+#pragma warning restore CS0618
+        layout = GetNetLayout(GetArchetypeIndex(uid));
+
+        var types = layout.Types;
+        var slots = types.Length == 0 ? [] : new IComponent?[types.Length];
+        for (var i = 0; i < types.Length; i++)
+        {
+            _entTraitArray[types[i].Value].TryGetValue(uid, out var comp);
+            slots[i] = comp is { NetSyncEnabled: true } ? comp : null;
+        }
+
+        meta.NetSlots = slots;
+        Volatile.Write(ref meta.NetLayout, layout);
+        return slots;
+    }
+
+    /// <summary>
+    /// Marks the entity's networked components as changed so they get rebuilt the next time they are read.
+    /// </summary>
+    internal static void InvalidateNetSlots(MetaDataComponent meta)
+    {
+        meta.NetLayout = null;
+    }
+
+#if DEBUG
+    private void AssertNetSlots(MetaDataComponent meta, NetComponentLayout layout)
+    {
+#pragma warning disable CS0618
+        var uid = meta.Owner;
+#pragma warning restore CS0618
+        var expected = GetNetLayout(GetArchetypeIndex(uid));
+        DebugTools.Assert(ReferenceEquals(expected, layout),
+            $"Networked components of {uid} are out of date: the cached layout doesn't match the entity's archetype");
+    }
+#endif
 
     internal void ArchetypeAddEntity(EntityUid uid)
     {

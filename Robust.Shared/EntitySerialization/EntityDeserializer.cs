@@ -655,8 +655,8 @@ public sealed partial class EntityDeserializer :
 
                 _seriMan.CopyTo(plan.Data[i], ref component, this, notNullableOverride: true);
 
-                if (plan.NoNetSync[i] && compReg.NetID is { } netId)
-                    meta.NetComponents.Remove(netId);
+                if (plan.NoNetSync[i] && compReg.NetID != null)
+                    EntityManager.InvalidateNetSlots(meta);
             }
         }
 
@@ -1000,7 +1000,7 @@ public sealed partial class EntityDeserializer :
         if (entData.Components == null)
             return;
 
-        foreach (var component in metadata.NetComponents.Values)
+        foreach (var component in EntMan.NetComponents(metadata).Values)
         {
             var compName = _factory.GetComponentName(component.GetType());
 

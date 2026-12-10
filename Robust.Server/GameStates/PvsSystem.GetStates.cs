@@ -23,13 +23,13 @@ internal sealed partial class PvsSystem
     /// <returns>New entity State for the given entity.</returns>
     private EntityState GetEntityState(ICommonSession? player, EntityUid entityUid, GameTick fromTick, MetaDataComponent meta)
     {
-        var changed = GetComponentChangeList(meta.NetComponents.Count);
+        var changed = GetComponentChangeList(EntityManager.NetComponents(meta).Count);
 
         bool sendCompList = meta.LastComponentRemoved > fromTick;
         HashSet<ushort>? netComps = sendCompList ? GetNetComponentSet() : null;
         var stateEv = new ComponentGetState(player, fromTick);
 
-        foreach (var (netId, component) in meta.NetComponents)
+        foreach (var (netId, component) in EntityManager.NetComponents(meta))
         {
             DebugTools.Assert(component.NetSyncEnabled);
 
@@ -102,12 +102,12 @@ internal sealed partial class PvsSystem
     private EntityState GetFullEntityState(ICommonSession player, EntityUid entityUid, MetaDataComponent meta)
     {
         var bus = EntityManager.EventBusInternal;
-        var changed = GetComponentChangeList(meta.NetComponents.Count);
+        var changed = GetComponentChangeList(EntityManager.NetComponents(meta).Count);
         var stateEv = new ComponentGetState(player, GameTick.Zero);
 
         HashSet<ushort> netComps = GetNetComponentSet();
 
-        foreach (var (netId, component) in meta.NetComponents)
+        foreach (var (netId, component) in EntityManager.NetComponents(meta))
         {
             DebugTools.Assert(component.NetSyncEnabled);
 

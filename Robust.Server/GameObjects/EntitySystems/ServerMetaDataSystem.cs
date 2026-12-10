@@ -42,7 +42,7 @@ public sealed class ServerMetaDataSystem : MetaDataSystem
         if (obj.Terminating || !removed.NetSyncEnabled || (!removed.SessionSpecific && !removed.SendOnlyToOwner))
             return;
 
-        foreach (var comp in obj.Meta.NetComponents.Values)
+        foreach (var comp in EntityManager.NetComponents(obj.Meta).Values)
         {
             if (comp.LifeStage >= ComponentLifeStage.Removing)
                 continue;
@@ -64,7 +64,7 @@ public sealed class ServerMetaDataSystem : MetaDataSystem
         if ((meta.Flags & MetaDataFlags.SessionSpecific) == 0)
             return;
 
-        foreach (var (_, comp) in meta.NetComponents)
+        foreach (var (_, comp) in EntityManager.NetComponents(meta))
         {
             if (comp.SessionSpecific || comp.SendOnlyToOwner)
                 Dirty(uid, comp);

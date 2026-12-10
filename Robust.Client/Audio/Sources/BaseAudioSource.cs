@@ -33,6 +33,8 @@ public abstract class BaseAudioSource : IAudioSource
     /// </summary>
     private float _gain;
 
+    private float _clientGainCoef = 1f;
+
     private float _occlusion;
 
     private bool IsEfxSupported => Master.IsEfxSupported;
@@ -223,8 +225,28 @@ public abstract class BaseAudioSource : IAudioSource
             }
 
             _gain = value;
-            AL.Source(SourceHandle, ALSourcef.Gain, _gain * priorOcclusion);
+            AL.Source(SourceHandle, ALSourcef.Gain, _gain * priorOcclusion * ClientGainCoef);
             Master.LogALError($"Gain is {_gain:0.00} and priorOcclusion is {priorOcclusion:0.00}. EFX supported: {IsEfxSupported}");
+        }
+    }
+
+    /// <inheritdoc />
+    public float ClientGainCoef
+    {
+        get
+        {
+            return _clientGainCoef;
+        }
+        set
+        {
+            if (float.IsNaN(value))
+            {
+                Master.LogError($"Tried to set NaN client gain, setting audio source to 1f: {Environment.StackTrace}");
+                value = 1f;
+            }
+            _checkDisposed();
+
+            _clientGainCoef = value;
         }
     }
 

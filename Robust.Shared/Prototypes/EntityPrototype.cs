@@ -288,8 +288,8 @@ namespace Robust.Shared.Prototypes
                     var compReg = factory.GetRegistration(name);
                     EnsureCompExistsAndDeserialize(entity, compReg, factory, entityManager, serManager, name, fullData, null);
 
-                    if (!entry.Component.NetSyncEnabled && compReg.NetID is {} netId)
-                        meta.NetComponents.Remove(netId);
+                    if (!entry.Component.NetSyncEnabled && compReg.NetID != null)
+                        EntityManager.InvalidateNetSlots(meta);
                 }
             }
 
@@ -344,8 +344,8 @@ namespace Robust.Shared.Prototypes
                 {
                     CopyFromPlan(plan, i, ref existing, serManager);
 
-                    if (plan.NoNetSync[i] && reg.NetID is { } netId)
-                        meta.NetComponents.Remove(netId);
+                    if (plan.NoNetSync[i] && reg.NetID != null)
+                        EntityManager.InvalidateNetSlots(meta);
 
                     continue;
                 }

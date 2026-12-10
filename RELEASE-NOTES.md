@@ -51,6 +51,7 @@ END TEMPLATE-->
 ### Other
 
 * Test pairs now also fail on errors logged while starting up.
+* Entities no longer each keep a dictionary of their networked components and rely upon the archetype.
 
 ### Internal
 

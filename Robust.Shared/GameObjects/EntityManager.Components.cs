@@ -463,15 +463,6 @@ namespace Robust.Shared.GameObjects
             }
 
 
-            // add the component to the netId grid
-            if (reg.NetID != null && component.NetSyncEnabled)
-            {
-                // the main comp grid keeps this in sync
-                var netId = reg.NetID.Value;
-                metadata ??= MetaQuery.GetComponentInternal(uid);
-                metadata.NetComponents.Add(netId, component);
-            }
-
             if (component is IComponentDelta delta)
             {
                 var curTick = _gameTiming.CurTick;
@@ -492,6 +483,13 @@ namespace Robust.Shared.GameObjects
             {
                 DebugTools.Assert(GetArchetype(GetArchetypeIndex(uid)).AddEdges.TryGetValue(reg.Idx.Value, out var next) && next == archetype);
                 _entArchetypes[uid.Id] = archetype;
+            }
+
+            // The entity's networked components get rebuilt from its new archetype when they are next read.
+            if (reg.NetID != null)
+            {
+                metadata ??= MetaQuery.GetComponentInternal(uid);
+                InvalidateNetSlots(metadata);
             }
 
             ComponentAdded?.Invoke(eventArgs);
@@ -868,8 +866,7 @@ namespace Robust.Shared.GameObjects
                 DebugTools.Assert(component.Networked == reg.Networked);
                 if (reg.NetID != null)
                 {
-                    if (!metadata.NetComponents.Remove(reg.NetID.Value))
-                        _sawmill.Error($"Entity {ToPrettyString(entityUid, metadata)} did not have {component.GetType().Name} in its networked component dictionary during component deletion.");
+                    InvalidateNetSlots(metadata);
 
                     if (component.NetSyncEnabled)
                     {
@@ -953,7 +950,7 @@ namespace Robust.Shared.GameObjects
             if (!MetaQuery.Resolve(uid, ref meta))
                 return false;
 
-            return meta.NetComponents.ContainsKey(netId);
+            return NetComponents(meta).ContainsKey(netId);
         }
 
         /// <inheritdoc />
@@ -1078,7 +1075,7 @@ namespace Robust.Shared.GameObjects
         [Pure]
         public IComponent GetComponent(EntityUid uid, ushort netId, MetaDataComponent? meta = null)
         {
-            return (meta ?? MetaQuery.GetComponentInternal(uid)).NetComponents[netId];
+            return NetComponents(meta ?? MetaQuery.GetComponentInternal(uid))[netId];
         }
 
         /// <inheritdoc />
@@ -1228,7 +1225,7 @@ namespace Robust.Shared.GameObjects
         public bool TryGetComponent(EntityUid uid, ushort netId, [MaybeNullWhen(false)] out IComponent component, MetaDataComponent? meta = null)
         {
             if (MetaQuery.TryGetComponentInternal(uid, out var metadata)
-                && metadata.NetComponents.TryGetValue(netId, out var comp))
+                && NetComponents(metadata).TryGetValue(netId, out var comp))
             {
                 component = comp;
                 return true;
@@ -1458,14 +1455,14 @@ namespace Robust.Shared.GameObjects
         public NetComponentEnumerable GetNetComponents(EntityUid uid, MetaDataComponent? meta = null)
         {
             meta ??= MetaQuery.GetComponentInternal(uid);
-            return new NetComponentEnumerable(meta.NetComponents);
+            return new NetComponentEnumerable(this, meta);
         }
 
         /// <inheritdoc />
         public NetComponentEnumerable? GetNetComponentsOrNull(EntityUid uid, MetaDataComponent? meta = null)
         {
             return MetaQuery.Resolve(uid, ref meta)
-                ? new NetComponentEnumerable(meta.NetComponents)
+                ? new NetComponentEnumerable(this, meta)
                 : null;
         }
 
@@ -2025,27 +2022,33 @@ namespace Robust.Shared.GameObjects
 
     public readonly struct NetComponentEnumerable
     {
-        private readonly Dictionary<ushort, IComponent> _dictionary;
+        private readonly EntityManager _entMan;
+        private readonly MetaDataComponent _meta;
 
-        public NetComponentEnumerable(Dictionary<ushort, IComponent> dictionary) => _dictionary = dictionary;
-        public NetComponentEnumerator GetEnumerator() => new(_dictionary);
+        internal NetComponentEnumerable(EntityManager entMan, MetaDataComponent meta)
+        {
+            _entMan = entMan;
+            _meta = meta;
+        }
+
+        public NetComponentEnumerator GetEnumerator() => new(_entMan, _meta);
     }
 
     public struct NetComponentEnumerator
     {
         // DO NOT MAKE THIS READONLY
-        private Dictionary<ushort, IComponent>.Enumerator _dictEnum;
+        private NetComponentView.Enumerator _enum;
 
-        public NetComponentEnumerator(Dictionary<ushort, IComponent> dictionary) =>
-            _dictEnum = dictionary.GetEnumerator();
+        internal NetComponentEnumerator(EntityManager entMan, MetaDataComponent meta) =>
+            _enum = new NetComponentView.Enumerator(entMan, meta);
 
-        public bool MoveNext() => _dictEnum.MoveNext();
+        public bool MoveNext() => _enum.MoveNext();
 
         public (ushort netId, IComponent component) Current
         {
             get
             {
-                var val = _dictEnum.Current;
+                var val = _enum.Current;
                 return (val.Key, val.Value);
             }
         }

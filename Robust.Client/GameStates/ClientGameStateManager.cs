@@ -696,7 +696,7 @@ namespace Robust.Client.GameStates
                     if (predictedDetached)
                         meta.Flags &= ~MetaDataFlags.Detached;
 
-                    foreach (var (netId, comp) in meta.NetComponents)
+                    foreach (var (netId, comp) in _entities.NetComponents(meta))
                     {
                         if (!comp.NetSyncEnabled)
                             continue;
@@ -761,7 +761,7 @@ namespace Robust.Client.GameStates
                 {
                     foreach (var netId in netIds)
                     {
-                        if (meta.NetComponents.ContainsKey(netId))
+                        if (_entities.NetComponents(meta).ContainsKey(netId))
                             continue;
 
                         if (!last.TryGetValue(netId, out var state))
@@ -826,9 +826,9 @@ namespace Robust.Client.GameStates
                 }
 
                 var fullRep = _processor.GetLastServerStates(netEntity);
-                fullRep.EnsureCapacity(meta.NetComponents.Count);
+                fullRep.EnsureCapacity(_entities.NetComponents(meta).Count);
 
-                foreach (var (netId, component) in meta.NetComponents)
+                foreach (var (netId, component) in _entities.NetComponents(meta))
                 {
                     DebugTools.Assert(component.NetSyncEnabled);
 
@@ -1657,7 +1657,7 @@ namespace Robust.Client.GameStates
             {
                 _toRemove.Clear();
 
-                foreach (var (id, comp) in data.Meta.NetComponents)
+                foreach (var (id, comp) in _entities.NetComponents(data.Meta))
                 {
                     DebugTools.Assert(comp.NetSyncEnabled);
 
@@ -1680,7 +1680,7 @@ namespace Robust.Client.GameStates
                 // as to why we need to reset: because in the process of detaching to null-space, we will have dirtied
                 // the entity. most notably, all entities will have been ejected from their containers.
                 var lastState = _processor.GetLastServerStates(data.NetEntity);
-                var netComponents = data.Meta.NetComponents;
+                var netComponents = _entities.NetComponents(data.Meta);
                 var uid = data.Uid;
                 var meta = data.Meta;
 
@@ -1719,7 +1719,7 @@ namespace Robust.Client.GameStates
             {
                 foreach (var compChange in data.CurState.ComponentChanges.Span)
                 {
-                    if (!data.Meta.NetComponents.TryGetValue(compChange.NetID, out var comp))
+                    if (!_entities.NetComponents(data.Meta).TryGetValue(compChange.NetID, out var comp))
                     {
                         comp = _compFactory.GetComponent(compChange.NetID);
                         _entities.AddComponent(data.Uid, comp, true, metadata: data.Meta);
@@ -1740,7 +1740,7 @@ namespace Robust.Client.GameStates
                     if (compState.LastModifiedTick != toTick + 1)
                         continue;
 
-                    if (!data.Meta.NetComponents.TryGetValue(compState.NetID, out var comp))
+                    if (!_entities.NetComponents(data.Meta).TryGetValue(compState.NetID, out var comp))
                     {
                         // The component can be null here due to interp, because the NEXT state will have a new
                         // component, but the component does not yet exist.
@@ -1765,7 +1765,7 @@ namespace Robust.Client.GameStates
 
                 foreach (var netId in reapplyTypes)
                 {
-                    if (!data.Meta.NetComponents.TryGetValue(netId, out var comp) ||
+                    if (!_entities.NetComponents(data.Meta).TryGetValue(netId, out var comp) ||
                         !lastState.TryGetValue(netId, out var lastCompState))
                     {
                         continue;
@@ -1933,7 +1933,7 @@ namespace Robust.Client.GameStates
 
             foreach (var (id, state) in lastState)
             {
-                if (!meta.NetComponents.TryGetValue(id, out var comp))
+                if (!_entities.NetComponents(meta).TryGetValue(id, out var comp))
                 {
                     comp = _compFactory.GetComponent(id);
                     _entities.AddComponent(uid, comp, true, meta);
@@ -1949,7 +1949,7 @@ namespace Robust.Client.GameStates
             // ensure we don't have any extra components
             _toRemove.Clear();
 
-            foreach (var (id, comp) in meta.NetComponents)
+            foreach (var (id, comp) in _entities.NetComponents(meta))
             {
                 if (comp.NetSyncEnabled && !lastState.ContainsKey(id))
                     _toRemove.Add(comp);

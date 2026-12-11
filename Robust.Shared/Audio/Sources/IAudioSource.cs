@@ -61,6 +61,11 @@ public interface IAudioSource : IDisposable
     /// </summary>
     float Gain { get; set; }
 
+    /// <summary>
+    /// Additional client-only gain coefficient.
+    /// </summary>
+    float ClientGainCoef { get; set; }
+
     float MaxDistance { get; set; }
 
     float RolloffFactor { get; set; }

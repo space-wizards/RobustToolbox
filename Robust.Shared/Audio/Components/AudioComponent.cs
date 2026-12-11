@@ -214,6 +214,17 @@ public sealed partial class AudioComponent : Component, IAudioSource
     }
 
     /// <summary>
+    /// Client-only. allows the client to additionally change the gain of the sound.
+    /// </summary>
+    [ViewVariables]
+    [Access(Other = AccessPermissions.ReadWriteExecute)]
+    public float ClientGainCoef
+    {
+        get => Source.ClientGainCoef;
+        set => Source.ClientGainCoef = value;
+    }
+
+    /// <summary>
     /// <see cref="IAudioSource.Occlusion"/>
     /// </summary>
     [ViewVariables]

@@ -39,7 +39,7 @@ END TEMPLATE-->
 
 ### New features
 
-*None yet*
+* Replays now have their own compression level cvar, `replay.compress_level` (default 9) instead of using `net.pvs_compress_level` (default 3).
 
 ### Bugfixes
 
@@ -51,6 +51,7 @@ END TEMPLATE-->
 ### Other
 
 * Test pairs now also fail on errors logged while starting up.
+* `replay.replay_tick_batchSize` (default 1MB) is now set to 16MB to further increase compression of replays.
 
 ### Internal
 

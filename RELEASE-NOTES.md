@@ -39,7 +39,7 @@ END TEMPLATE-->
 
 ### New features
 
-*None yet*
+* ReplayControlWidget now has a game.time_scale slider.
 
 ### Bugfixes
 

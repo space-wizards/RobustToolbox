@@ -601,6 +601,7 @@ namespace Robust.Shared.Prototypes
             finally
             {
                 Task.WhenAll(inheritanceTasks.Values).GetAwaiter().GetResult();
+                _prototypeStringInterner.Clear();
             }
         }
 

@@ -20,7 +20,10 @@ namespace Robust.Shared.Prototypes;
 
 public partial class PrototypeManager
 {
-    private readonly StringInterner _prototypeStringInterner = new(8192, 128);
+    /// <summary>
+    /// Shares identical strings between the YAML nodes of prototypes being loaded.
+    /// </summary>
+    private readonly StringInterner _prototypeStringInterner = new(256_000, 128);
 
     /// <summary>
     ///     Which files to force all prototypes within to be abstract.

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Sockets;
@@ -45,6 +46,7 @@ using Robust.Shared.Upload;
 using Robust.Shared.Utility;
 using Serilog.Debugging;
 using Serilog.Sinks.Loki;
+using Serilog.Sinks.OpenTelemetry;
 
 namespace Robust.Server
 {
@@ -266,6 +268,11 @@ namespace Robust.Server
             SelfLog.Enable(s => { System.Console.WriteLine("SERILOG ERROR: {0}", s); });
 
             if (!SetupLoki())
+            {
+                return true;
+            }
+
+            if (!SetupOtel())
             {
                 return true;
             }
@@ -513,6 +520,70 @@ namespace Robust.Server
 
             var handler = new LokiLogHandler(cfg);
             _log.RootSawmill.AddHandler(handler);
+            return true;
+        }
+
+        private bool SetupOtel()
+        {
+            if (!_config.GetCVar(CVars.OtelLogsEnabled))
+            {
+                return true;
+            }
+
+            var logger = _log.GetSawmill("otel.logs");
+            var serviceName = _config.GetCVar(CVars.OtelLogsName);
+            var endpoint = _config.GetCVar(CVars.OtelLogsEndpoint);
+            var protocolName = _config.GetCVar(CVars.OtelLogsProtocol);
+            var headerString = _config.GetCVar(CVars.OtelLogsHeaders);
+
+            if (string.IsNullOrWhiteSpace(serviceName))
+            {
+                logger.Fatal("Misconfiguration: OpenTelemetry service name is not specified/empty.");
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(endpoint))
+            {
+                logger.Fatal("Misconfiguration: OpenTelemetry endpoint is not specified/empty.");
+                return false;
+            }
+
+            OtlpProtocol protocol;
+            switch (protocolName.Trim().ToLowerInvariant())
+            {
+                case "http":
+                    protocol = OtlpProtocol.HttpProtobuf;
+                    break;
+                case "grpc":
+                    protocol = OtlpProtocol.Grpc;
+                    break;
+                default:
+                    logger.Fatal("Misconfiguration: otel.logs.protocol must be 'http' or 'grpc', got '{Protocol}'.", protocolName);
+                    return false;
+            }
+
+            var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var pair in headerString.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var idx = pair.IndexOf('=');
+                if (idx <= 0)
+                {
+                    logger.Fatal("Misconfiguration: otel.logs.headers must be formatted as 'key=value,key2=value2'.");
+                    return false;
+                }
+
+                var key = pair[..idx].Trim();
+                headers[key] = pair[(idx + 1)..].Trim();
+            }
+
+            logger.Debug(
+                "OpenTelemetry logs enabled for service {ServiceName}, endpoint {Endpoint} ({Protocol}).",
+                serviceName,
+                endpoint,
+                protocol
+            );
+
+            _log.RootSawmill.AddHandler(new OtelLogHandler(serviceName, endpoint, protocol, headers));
             return true;
         }
 

@@ -55,6 +55,7 @@ END TEMPLATE-->
 ### Internal
 
 * Entity prototypes now cache data needed for spawning, making it faster.
+* Intermediate archetypes no longer receive event table slots, saving memory.
 
 
 ## 298.0.0

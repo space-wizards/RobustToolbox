@@ -44,6 +44,8 @@ END TEMPLATE-->
 ### Bugfixes
 
 * Fix replay writing returning the TCS before writing is finished.
+* `CurTime` no longer moves back and forth within a tick while a replay is paused.
+* `Sprite` and `AnimationPlayer` animations now follow `game.time_scale` and stop while the game or a replay is paused. Use`IClientGameTiming.AnimationSpeed` and `IClientGameTiming.AnimationTime` instead of `RealTime` for visuals in the game world.
 * Prototype validation now reports prototypes that fail to be read e.g. because a required data-field is missing. These errors were being silently discarded.
 * Fix a crash when opening multiple popout windows at once.
 * ClientGameStateManager will now drop predicted deletions if they occur while an entity is detached to nullspace due to PVS.

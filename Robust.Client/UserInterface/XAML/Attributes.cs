@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 
 namespace Avalonia.Metadata
 {
@@ -29,6 +30,16 @@ namespace Robust.Client.UserInterface.XAML
     {
         object TargetObject { get; }
         object TargetProperty { get; }
+    }
+
+    public interface IXamlNameScopeProvider
+    {
+        NameScope NameScope { get; }
+    }
+
+    public interface ITestParentStackProvider
+    {
+        IEnumerable<object> Parents { get; }
     }
 
     public interface ITestUriContext

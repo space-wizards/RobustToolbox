@@ -91,6 +91,9 @@ Types:
   Avalonia.Metadata:
     XmlnsDefinitionAttribute:
       All: True
+  Avalonia.Data:
+    Binding:
+      All: True
   NetSerializer:
     NetListAsArray`1:
       Fields:
@@ -503,6 +506,9 @@ Types:
     IList: { All: True }
   System.ComponentModel:
     CancelEventArgs: { All: True }
+    INotifyPropertyChanged: { All: True }
+    PropertyChangedEventArgs: { All: True }
+    PropertyChangedEventHandler: { All: True }
     PropertyDescriptor: { }
     ISite: { All: True }
     IComponent: { All: True }
@@ -737,6 +743,7 @@ Types:
     AsyncValueTaskMethodBuilder`1: { All: True }
     AsyncVoidMethodBuilder: { All: True }
     CallerArgumentExpressionAttribute: { All: True }
+    CallerMemberNameAttribute: { All: True }
     CompilationRelaxationsAttribute: { All: True }
     CompilerFeatureRequiredAttribute: { All: True }
     CompilerGeneratedAttribute: { All: True }

@@ -2054,7 +2054,8 @@ public abstract partial class SharedTransformSystem
     /// this will attempt to insert that entity into the same container. Otherwise it will attach the entity to the
     /// grid or map at the same world-position as the target entity.
     /// </summary>
-    public void DropNextTo(Entity<TransformComponent?> entity, Entity<TransformComponent?> target)
+    /// <param name="forceRemoval">Whether to bypass normal removal checks (forcing the entity out of current container, if it's inside one)</param>
+    public void DropNextTo(Entity<TransformComponent?> entity, Entity<TransformComponent?> target, bool forceRemoval = false)
     {
         var xform = entity.Comp;
         if (!XformQuery.Resolve(entity, ref xform))
@@ -2075,7 +2076,7 @@ public abstract partial class SharedTransformSystem
         {
             if (_container.IsEntityInContainer(targetUid)
                 && _container.TryGetContainingContainer(targetXform.ParentUid, targetUid, out var container)
-                && _container.Insert((entity, xform, null, null), container))
+                && _container.Insert((entity, xform, null, null), container, forceRemoval: forceRemoval))
             {
                 return;
             }
@@ -2092,7 +2093,8 @@ public abstract partial class SharedTransformSystem
     /// Attempts to place one entity next to another entity. If the target entity is in a container, this will attempt
     /// to insert that entity into the same container. Otherwise it will attach the entity to the same parent.
     /// </summary>
-    public void PlaceNextTo(Entity<TransformComponent?> entity, Entity<TransformComponent?> target)
+    /// <param name="forceRemoval">Whether to bypass normal removal checks (forcing the entity out of current container, if it's inside one)</param>
+    public void PlaceNextTo(Entity<TransformComponent?> entity, Entity<TransformComponent?> target, bool forceRemoval = false)
     {
         var xform = entity.Comp;
         if (!XformQuery.Resolve(entity, ref xform))
@@ -2117,8 +2119,8 @@ public abstract partial class SharedTransformSystem
             if (!container.Contains(target))
                 continue;
 
-            if (!_container.Insert((entity, xform, null, null), container))
-                PlaceNextTo((entity, xform), targetXform.ParentUid);
+            if (!_container.Insert((entity, xform, null, null), container, forceRemoval:forceRemoval))
+                PlaceNextTo((entity, xform), targetXform.ParentUid, forceRemoval: forceRemoval);
         }
     }
 

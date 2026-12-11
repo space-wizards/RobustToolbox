@@ -5,6 +5,7 @@ using JetBrains.Annotations;
 using Robust.Client.ComponentTrees;
 using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
+using Robust.Client.Timing;
 using Robust.Client.Utility;
 using Robust.Shared;
 using Robust.Shared.Configuration;
@@ -28,7 +29,7 @@ namespace Robust.Client.GameObjects
     {
         [Dependency] private IConfigurationManager _cfg = default!;
         [Dependency] private IEyeManager _eye = default!;
-        [Dependency] private IGameTiming _timing = default!;
+        [Dependency] private IClientGameTiming _timing = default!;
         [Dependency] private IResourceCacheInternal _resourceCache = default!;
         [Dependency] private IPrototypeManager _prototypes = default!;
 
@@ -183,7 +184,8 @@ namespace Robust.Client.GameObjects
                 DoUpdateIsInert(sprite);
             }
 
-            var realtime = _timing.RealTime.TotalSeconds;
+            frameTime *= _timing.AnimationSpeed;
+            var syncTime = _timing.AnimationTime.TotalSeconds;
             var spriteQuery = GetEntityQuery<SpriteComponent>();
             var syncQuery = GetEntityQuery<SyncSpriteComponent>();
             var metaQuery = GetEntityQuery<MetaDataComponent>();
@@ -215,7 +217,7 @@ namespace Robust.Client.GameObjects
 
                     if (sync)
                     {
-                        layer.AnimationTime = (float)(realtime % state.TotalDelay);
+                        layer.AnimationTime = (float)(syncTime % state.TotalDelay);
                         layer.AnimationTimeLeft = -layer.AnimationTime;
                         layer.AnimationFrame = 0;
                     }

@@ -1,13 +1,20 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading;
+using Robust.Shared.IoC;
+using Robust.Shared.Log;
 using Robust.Shared.Serialization.Manager.Attributes;
 using Robust.Shared.Serialization.Manager.Exceptions;
 using Robust.Shared.Serialization.Markdown;
+using Robust.Shared.Serialization.Markdown.Mapping;
+using Robust.Shared.Serialization.Markdown.Sequence;
+using Robust.Shared.Serialization.Markdown.Value;
 using Robust.Shared.Serialization.TypeSerializers.Interfaces;
 using Robust.Shared.Utility;
 
@@ -16,42 +23,167 @@ namespace Robust.Shared.Serialization.Manager;
 public sealed partial class SerializationManager
 {
     /// <summary>
-    ///     <see cref="CopyCreatorIndex"/>
-    ///     <see cref="CopierIndex"/>
+    ///     All interfaces that implement <see cref="BaseSerializerInterfaces.ITypeNodeInterface{TType,TNode}"/>.
+    ///     <see cref="ReaderIndex"/>
+    ///     <see cref="InheritanceHandlerIndex"/>
+    ///     <see cref="ValidatorIndex"/>
     /// </summary>
-    private static readonly ImmutableArray<Type> SerializerInterfaces = new[]
-    {
+    private static readonly ImmutableArray<Type> SerializerNodeInterfaces =
+    [
         typeof(ITypeReader<,>),
         typeof(ITypeInheritanceHandler<,>),
         typeof(ITypeValidator<,>),
+    ];
+
+    /// <summary>
+    ///     <see cref="SerializerNodeInterfaces"/>
+    /// </summary>
+    private const int ReaderIndex = 0;
+
+    /// <summary>
+    ///     <see cref="SerializerNodeInterfaces"/>
+    /// </summary>
+    private const int InheritanceHandlerIndex = 1;
+
+    /// <summary>
+    ///     <see cref="SerializerNodeInterfaces"/>
+    /// </summary>
+    private const int ValidatorIndex = 2;
+
+    /// <summary>
+    ///     How many different <see cref="BaseSerializerInterfaces.ITypeNodeInterface{TType,TNode}"/> there are.
+    ///     <see cref="SerializerNodeInterfaces"/>
+    /// </summary>
+    private const int TypeNodeInterfaces = 3;
+
+    /// <summary>
+    ///     All interfaces that implement <see cref="BaseSerializerInterfaces.ITypeInterface{TType}"/>.
+    ///     <see cref="CopyCreatorIndex"/>
+    ///     <see cref="CopierIndex"/>
+    ///     <see cref="WriterIndex"/>
+    /// </summary>
+    private static readonly ImmutableArray<Type> SerializerInterfaces =
+    [
         typeof(ITypeCopyCreator<>),
         typeof(ITypeCopier<>),
         typeof(ITypeWriter<>)
-    }.ToImmutableArray();
+    ];
 
     /// <summary>
     ///     <see cref="SerializerInterfaces"/>
     /// </summary>
-    private const int CopyCreatorIndex = 3;
+    private const int CopyCreatorIndex = 0;
 
     /// <summary>
     ///     <see cref="SerializerInterfaces"/>
     /// </summary>
-    private const int CopierIndex = 4;
+    private const int CopierIndex = 1;
+
+    /// <summary>
+    ///     <see cref="SerializerInterfaces"/>
+    /// </summary>
+    private const int WriterIndex = 2;
+
+    /// <summary>
+    ///     How many different <see cref="BaseSerializerInterfaces.ITypeInterface{TType}"/> there are.
+    ///     <see cref="SerializerInterfaces"/>
+    /// </summary>
+    private const int TypeInterfaces = 3;
+
+    /// <summary>
+    ///     All types that implement <see cref="BaseSerializerInterfaces.ITypeInterface{TType}"/>.
+    ///     <see cref="CopyCreatorIndex"/>
+    ///     <see cref="CopierIndex"/>
+    ///     <see cref="WriterIndex"/>
+    /// </summary>
+    private static readonly ImmutableArray<Type> Nodes =
+    [
+        typeof(MappingDataNode),
+        typeof(SequenceDataNode),
+        typeof(ValueDataNode)
+    ];
+
+    /// <summary>
+    ///     <see cref="Nodes"/>
+    /// </summary>
+    private const int MappingIndex = 0;
+
+    /// <summary>
+    ///     <see cref="Nodes"/>
+    /// </summary>
+    private const int SequenceIndex = 1;
+
+    /// <summary>
+    ///     <see cref="Nodes"/>
+    /// </summary>
+    private const int ValueIndex = 2;
+
+    /// <summary>
+    ///     How many different <see cref="DataNode"/> there are.
+    ///     <see cref="Nodes"/>
+    /// </summary>
+    private const int NodeTypes = 3;
 
     private SerializerProvider _regularSerializerProvider = default!;
 
+    private ISawmill _serializerSawmill = default!;
+
     private void InitializeTypeSerializers(IEnumerable<Type> typeSerializers)
     {
-        _regularSerializerProvider = new(typeSerializers);
+        DebugTools.AssertEqual(SerializerNodeInterfaces.IndexOf(typeof(ITypeReader<,>)), ReaderIndex);
+        DebugTools.AssertEqual(SerializerNodeInterfaces.IndexOf(typeof(ITypeInheritanceHandler<,>)), InheritanceHandlerIndex);
+        DebugTools.AssertEqual(SerializerNodeInterfaces.IndexOf(typeof(ITypeValidator<,>)), ValidatorIndex);
+
+        DebugTools.AssertEqual(
+            SerializerNodeInterfaces
+                .Count(t =>
+                    t.GetInterfaces()
+                        .Any(i =>
+                            i.IsGenericType &&
+                            i.GetGenericTypeDefinition() ==
+                            typeof(BaseSerializerInterfaces.ITypeNodeInterface<,>))),
+            TypeNodeInterfaces
+        );
+
+        DebugTools.AssertEqual(SerializerInterfaces.IndexOf(typeof(ITypeCopyCreator<>)), CopyCreatorIndex);
+        DebugTools.AssertEqual(SerializerInterfaces.IndexOf(typeof(ITypeCopier<>)), CopierIndex);
+        DebugTools.AssertEqual(SerializerInterfaces.IndexOf(typeof(ITypeWriter<>)), WriterIndex);
+
+        DebugTools.AssertEqual(
+            SerializerInterfaces
+                .Count(t =>
+                    t.GetInterfaces()
+                        .Any(i =>
+                            i.IsGenericType &&
+                            i.GetGenericTypeDefinition() ==
+                            typeof(BaseSerializerInterfaces.ITypeInterface<>))),
+            TypeInterfaces
+        );
+
+        DebugTools.AssertEqual(Nodes.IndexOf(typeof(MappingDataNode)), MappingIndex);
+        DebugTools.AssertEqual(Nodes.IndexOf(typeof(SequenceDataNode)), SequenceIndex);
+        DebugTools.AssertEqual(Nodes.IndexOf(typeof(ValueDataNode)), ValueIndex);
+
+        _regularSerializerProvider = new(this, typeSerializers);
     }
 
-    private static object CreateSerializer(Type type)
+    private object CreateSerializer(Type type)
     {
         DebugTools.Assert(!type.IsGenericTypeDefinition);
         DebugTools.Assert(!type.IsAbstract);
 
-        return Activator.CreateInstance(type)!;
+        var result = Activator.CreateInstance(type)!;
+        DependencyCollection.InjectDependencies(result);
+        if (result is BaseTypeSerializer ser)
+        {
+            ser.SerMan = this;
+            ser.Log = _serializerSawmill;
+        }
+
+        if (result is IPostInjectInit postInject)
+            postInject.PostInject();
+
+        return result;
     }
 
     [Obsolete]
@@ -91,45 +223,63 @@ public sealed partial class SerializationManager
 
     public sealed class SerializerProvider
     {
-        public SerializerProvider(IEnumerable<Type> typeSerializers)
-        {
-            foreach (var serializerInterface in SerializerInterfaces)
-            {
-                RegisterSerializerInterface(serializerInterface);
-            }
+        private readonly SerializationManager _ser;
 
+        public SerializerProvider(ISerializationManager ser, IEnumerable<Type> typeSerializers) : this(ser)
+        {
             foreach (var typeSerializer in typeSerializers)
             {
                 RegisterSerializer(typeSerializer);
             }
         }
 
-        public SerializerProvider()
+        public SerializerProvider(ISerializationManager ser)
         {
+            // cast it here so every user of this can just directly pass it from a [Dependency] without casting it themselves
+            _ser = (SerializationManager) ser;
+            foreach (var serializerInterface in SerializerNodeInterfaces)
+            {
+                RegisterSerializerInterface(serializerInterface);
+            }
+
             foreach (var serializerInterface in SerializerInterfaces)
             {
                 RegisterSerializerInterface(serializerInterface);
             }
         }
 
-        private Dictionary<Type, Dictionary<(Type ObjectType, Type NodeType), object>> _typeNodeSerializers = new();
-        private Dictionary<Type, Dictionary<Type, object>> _typeSerializers = new();
-
-        // TODO make this a 1d array containing the 6 interfaces
         /// <summary>
-        ///     Type serializers indexed by their type serializer and type
-        ///     that they serialize.
-        ///     <see cref="SerializationManager.SerializerInterfaces"/> for the first index.
+        ///     Type serializers indexed by their
+        ///     <see cref="BaseSerializerInterfaces.ITypeNodeInterface{TType,TNode}"/> interface,
+        ///     and type that they serialize.
+        ///     See <see cref="SerializationManager.SerializerNodeInterfaces"/> for the first index.
+        ///     See <see cref="_typeNodeSerializersArray"/> for type interfaces that do not have a node.
         /// </summary>
-        private (object? Regular, object? Generic)[]?[] _typeSerializersArray = new (object? Regular, object? Generic)[]?[] { };
+        private (object? Regular, object? Generic)[] _typeNodeSerializersArray = [];
 
-        private Dictionary<Type, Dictionary<(Type ObjectType, Type NodeType), Type>> _genericTypeNodeSerializers = new();
-        private Dictionary<Type, Dictionary<Type, Type>> _genericTypeSerializers = new();
+        private static readonly object NoSerializer = new();
 
-        private List<Type> _typeNodeInterfaces = new();
-        private List<Type> _typeInterfaces = new();
+        /// <summary>
+        ///     Type serializers indexed by their
+        ///     <see cref="BaseSerializerInterfaces.ITypeInterface{TType}"/> interface,
+        ///     type that they serialize, and <see cref="DataNode"/> type that they serialize.
+        ///     See <see cref="SerializationManager.SerializerNodeInterfaces"/> for the first index.
+        ///     See <see cref="_typeNodeSerializersArray"/> for type interfaces that have a node.
+        /// </summary>
+        private (object? Regular, object? Generic)[] _typeSerializersArray = [];
 
-        private readonly object _lock = new();
+        private readonly ConcurrentDictionary<Type, ConcurrentDictionary<(Type ObjectType, Type NodeType), object>> _typeNodeSerializers = new();
+        private readonly ConcurrentDictionary<Type, ConcurrentDictionary<Type, object>> _typeSerializers = new();
+
+        private readonly ConcurrentDictionary<Type, ConcurrentDictionary<(Type ObjectType, Type NodeType), Type>> _genericTypeNodeSerializers = new();
+        private readonly ConcurrentDictionary<Type, ConcurrentDictionary<Type, Type>> _genericTypeSerializers = new();
+
+        private readonly List<Type> _typeNodeInterfaces = new();
+        private readonly List<Type> _typeInterfaces = new();
+
+        private readonly Lock _lock = new();
+        private readonly Lock _serializerLock = new();
+        private readonly Lock _nodeSerializerLock = new();
 
         #region GetSerializerMethods
 
@@ -138,11 +288,51 @@ public sealed partial class SerializationManager
             where TNode : DataNode
         {
             serializer = default;
-            if (!TryGetTypeNodeSerializer(typeof(TInterface).GetGenericTypeDefinition(), typeof(TType), typeof(TNode), out var rawSerializer))
-                return false;
+            object? rawSerializer;
+            var index = TypeSerializerType<TInterface, TType, TNode>.Index;
+            if (index < _typeNodeSerializersArray.Length)
+            {
+                ref var serializers = ref _typeNodeSerializersArray[index];
+                var regular = serializers.Regular;
+                if (regular == NoSerializer)
+                    return false;
 
-            serializer = (TInterface)rawSerializer;
-            return true;
+                if (regular != null)
+                {
+                    serializer = (TInterface) regular;
+                    return true;
+                }
+
+                var generic = serializers.Generic;
+                if (generic != null)
+                {
+                    serializer = (TInterface) generic;
+                    return true;
+                }
+
+                if (TryGetTypeNodeSerializer(typeof(TInterface).GetGenericTypeDefinition(),
+                        typeof(TType),
+                        typeof(TNode),
+                        out rawSerializer))
+                {
+                    serializer = (TInterface) rawSerializer;
+                    return true;
+                }
+
+                serializers.Regular = NoSerializer;
+                return false;
+            }
+
+            if (TryGetTypeNodeSerializer(typeof(TInterface).GetGenericTypeDefinition(),
+                    typeof(TType),
+                    typeof(TNode),
+                    out rawSerializer))
+            {
+                serializer = (TInterface) rawSerializer;
+                return true;
+            }
+
+            return false;
         }
 
         internal bool TryGetTypeNodeSerializerArray<TInterface, TType, TNode>([NotNullWhen(true)] out TInterface? serializer)
@@ -159,30 +349,28 @@ public sealed partial class SerializationManager
 
         public bool TryGetTypeNodeSerializer(Type interfaceType, Type objectType, Type nodeType, [NotNullWhen(true)] out object? serializer)
         {
-            lock (_lock)
+            if (_typeNodeSerializers.TryGetValue(interfaceType, out var typeNodeSerializers) &&
+                typeNodeSerializers.TryGetValue((objectType, nodeType), out serializer))
+                return true;
+
+            if (_genericTypeNodeSerializers.TryGetValue(interfaceType, out var genericTypeNodeSerializers) &&
+                objectType.IsGenericType)
             {
-                if (_typeNodeSerializers.TryGetValue(interfaceType, out var typeNodeSerializers) &&
-                    typeNodeSerializers.TryGetValue((objectType, nodeType), out serializer))
-                    return true;
-
-                if (_genericTypeNodeSerializers.TryGetValue(interfaceType, out var genericTypeNodeSerializers) &&
-                    objectType.IsGenericType)
+                var typeDef = objectType.GetGenericTypeDefinition();
+                foreach (var (key, val) in genericTypeNodeSerializers)
                 {
-                    var typeDef = objectType.GetGenericTypeDefinition();
-                    foreach (var (key, val) in genericTypeNodeSerializers)
-                    {
-                        if (typeDef.HasSameMetadataDefinitionAs(key.ObjectType) && nodeType == key.NodeType)
-                        {
-                            var serializerType = val.MakeGenericType(objectType.GetGenericArguments());
-                            serializer = RegisterSerializer(serializerType)!;
-                            return true;
-                        }
-                    }
-                }
+                    if (!typeDef.HasSameMetadataDefinitionAs(key.ObjectType) || nodeType != key.NodeType)
+                        continue;
 
-                serializer = null;
-                return false;
+                    var serializerType = val.MakeGenericType(objectType.GetGenericArguments());
+                    serializer = RegisterSerializer(serializerType)!;
+                    RegisterIndexedNodeSerializer(interfaceType, objectType, key.NodeType, serializer, false);
+                    return true;
+                }
             }
+
+            serializer = null;
+            return false;
         }
 
         public TInterface GetTypeNodeSerializer<TInterface, TType, TNode>()
@@ -216,31 +404,32 @@ public sealed partial class SerializationManager
 
         public bool TryGetTypeSerializer(Type interfaceType, Type objectType, [NotNullWhen(true)] out object? serializer)
         {
-            lock (_lock)
+            if (_typeSerializers.TryGetValue(interfaceType, out var typeSerializers) &&
+                typeSerializers.TryGetValue(objectType, out serializer))
+                return true;
+
+            if (_genericTypeSerializers.TryGetValue(interfaceType, out var genericTypeSerializers) &&
+                objectType.IsGenericType)
             {
-                if (_typeSerializers.TryGetValue(interfaceType, out var typeSerializers) &&
-                    typeSerializers.TryGetValue(objectType, out serializer))
-                    return true;
-
-                if (_genericTypeSerializers.TryGetValue(interfaceType, out var genericTypeSerializers) &&
-                    objectType.IsGenericType)
+                var typeDef = objectType.GetGenericTypeDefinition();
+                foreach (var (key, val) in genericTypeSerializers)
                 {
-                    var typeDef = objectType.GetGenericTypeDefinition();
-                    foreach (var (key, val) in genericTypeSerializers)
-                    {
-                        if (typeDef.HasSameMetadataDefinitionAs(key))
-                        {
-                            var serializerType = val.MakeGenericType(objectType.GetGenericArguments());
-                            serializer = RegisterSerializer(serializerType)!;
-                            RegisterIndexedSerializer(objectType, SerializerInterfaces.IndexOf(interfaceType), serializer, false);
-                            return true;
-                        }
-                    }
-                }
+                    if (!typeDef.HasSameMetadataDefinitionAs(key))
+                        continue;
 
-                serializer = null;
-                return false;
+                    var serializerType = val.MakeGenericType(objectType.GetGenericArguments());
+                    serializer = RegisterSerializer(serializerType)!;
+                    RegisterIndexedSerializer(interfaceType,
+                        objectType,
+                        serializer,
+                        false);
+
+                    return true;
+                }
             }
+
+            serializer = null;
+            return false;
         }
 
         internal bool TryGetCopierOrCreator<TType>(out ITypeCopier<TType>? copier, out ITypeCopyCreator<TType>? copyCreator)
@@ -248,12 +437,11 @@ public sealed partial class SerializationManager
             copier = null;
             copyCreator = null;
 
-            var information = SerializedType<TType>.Information;
-            if (information.Id < _typeSerializersArray.Length &&
-                _typeSerializersArray[information.Id] is { } serializerArray)
+            var index = SerializedType<TType>.Information.Id * TypeInterfaces;
+            if (index + TypeInterfaces <= _typeSerializersArray.Length)
             {
-                var copiers = serializerArray[CopierIndex];
-                var copyCreators = serializerArray[CopyCreatorIndex];
+                var copiers = _typeSerializersArray[index + CopierIndex];
+                var copyCreators = _typeSerializersArray[index + CopyCreatorIndex];
                 copier = Unsafe.As<ITypeCopier<TType>?>(copiers.Regular);
                 copyCreator = Unsafe.As<ITypeCopyCreator<TType>?>(copyCreators.Regular);
 
@@ -301,95 +489,98 @@ public sealed partial class SerializationManager
 
         private object RegisterSerializer(Type type, object obj)
         {
-            lock (_lock)
+            foreach (var @interface in type.GetInterfaces())
             {
-                foreach (var @interface in type.GetInterfaces())
+                if (!@interface.IsGenericType) continue;
+
+                foreach (var interfaceType in _typeInterfaces)
                 {
-                    if (!@interface.IsGenericType) continue;
+                    if (!@interface.GetGenericTypeDefinition().HasSameMetadataDefinitionAs(interfaceType))
+                        continue;
 
-                    for (var i = 0; i < _typeInterfaces.Count; i++)
-                    {
-                        var typeInterface = _typeInterfaces[i];
-                        if (@interface.GetGenericTypeDefinition().HasSameMetadataDefinitionAs(typeInterface))
-                        {
-                            var arguments = @interface.GetGenericArguments();
-                            if (arguments.Length != 1)
-                                throw new InvalidGenericParameterCountException();
-                            _typeSerializers.GetOrNew(typeInterface).Add(arguments[0], obj);
-                            RegisterIndexedSerializer(arguments[0], SerializerInterfaces.IndexOf(typeInterface), obj, true);
-                        }
-                    }
+                    var arguments = @interface.GetGenericArguments();
+                    if (arguments.Length != 1)
+                        throw new InvalidGenericParameterCountException();
 
-                    foreach (var typeInterface in _typeNodeInterfaces)
-                    {
-                        if (@interface.GetGenericTypeDefinition().HasSameMetadataDefinitionAs(typeInterface))
-                        {
-                            var arguments = @interface.GetGenericArguments();
-                            if (arguments.Length != 2)
-                                throw new InvalidGenericParameterCountException();
-                            _typeNodeSerializers.GetOrNew(typeInterface).Add((arguments[0], arguments[1]), obj);
-                        }
-                    }
+                    _typeSerializers.GetOrNew(interfaceType).TryAdd(arguments[0], obj);
+                    RegisterIndexedSerializer(interfaceType,
+                        arguments[0],
+                        obj,
+                        true);
                 }
 
-                return obj;
+                foreach (var typeInterface in _typeNodeInterfaces)
+                {
+                    if (!@interface.GetGenericTypeDefinition().HasSameMetadataDefinitionAs(typeInterface))
+                        continue;
+
+                    var arguments = @interface.GetGenericArguments();
+                    if (arguments.Length != 2)
+                        throw new InvalidGenericParameterCountException();
+
+                    _typeNodeSerializers.GetOrAdd(typeInterface, _ => new())
+                        .TryAdd((arguments[0], arguments[1]), obj);
+                    RegisterIndexedNodeSerializer(
+                        typeInterface,
+                        arguments[0],
+                        arguments[1],
+                        obj,
+                        true
+                    );
+                }
             }
+
+            return obj;
         }
 
         public T? RegisterSerializer<T>() => (T?)RegisterSerializer(typeof(T));
 
         public object? RegisterSerializer(Type type)
         {
-            lock (_lock)
+            if (!type.IsGenericTypeDefinition)
+                return RegisterSerializer(type, _ser.CreateSerializer(type));
+
+            var typeArguments = type.GetGenericArguments();
+            foreach (var @interface in type.GetInterfaces())
             {
-                if (type.IsGenericTypeDefinition)
+                foreach (var typeInterface in _typeInterfaces)
                 {
-                    var typeArguments = type.GetGenericArguments();
-                    foreach (var @interface in type.GetInterfaces())
+                    if (!@interface.GetGenericTypeDefinition().HasSameMetadataDefinitionAs(typeInterface))
+                        continue;
+
+                    var arguments = @interface.GetGenericArguments();
+                    if (arguments.Length != 1)
+                        throw new InvalidGenericParameterCountException();
+                    var objArguments = arguments[0].GetGenericArguments();
+                    for (var i = 0; i < typeArguments.Length; i++)
                     {
-                        foreach (var typeInterface in _typeInterfaces)
-                        {
-                            if (@interface.GetGenericTypeDefinition().HasSameMetadataDefinitionAs(typeInterface))
-                            {
-                                var arguments = @interface.GetGenericArguments();
-                                if (arguments.Length != 1)
-                                    throw new InvalidGenericParameterCountException();
-                                var objArguments = arguments[0].GetGenericArguments();
-                                for (int i = 0; i < typeArguments.Length; i++)
-                                {
-                                    if (typeArguments[i] != objArguments[i])
-                                        throw new GenericParameterMismatchException();
-                                }
-
-                                _genericTypeSerializers.GetOrNew(typeInterface).Add(arguments[0], type);
-                            }
-                        }
-
-                        foreach (var typeInterface in _typeNodeInterfaces)
-                        {
-                            if (@interface.GetGenericTypeDefinition().HasSameMetadataDefinitionAs(typeInterface))
-                            {
-                                var arguments = @interface.GetGenericArguments();
-                                if (arguments.Length != 2)
-                                    throw new InvalidGenericParameterCountException();
-                                var objArguments = arguments[0].GetGenericArguments();
-                                for (int i = 0; i < typeArguments.Length; i++)
-                                {
-                                    if (typeArguments[i] != objArguments[i])
-                                        throw new GenericParameterMismatchException();
-                                }
-
-                                _genericTypeNodeSerializers.GetOrNew(typeInterface)
-                                    .Add((arguments[0], arguments[1]), type);
-                            }
-                        }
+                        if (typeArguments[i] != objArguments[i])
+                            throw new GenericParameterMismatchException();
                     }
 
-                    return null;
+                    _genericTypeSerializers.GetOrNew(typeInterface).TryAdd(arguments[0], type);
                 }
 
-                return RegisterSerializer(type, CreateSerializer(type));
+                foreach (var typeInterface in _typeNodeInterfaces)
+                {
+                    if (!@interface.GetGenericTypeDefinition().HasSameMetadataDefinitionAs(typeInterface))
+                        continue;
+
+                    var arguments = @interface.GetGenericArguments();
+                    if (arguments.Length != 2)
+                        throw new InvalidGenericParameterCountException();
+                    var objArguments = arguments[0].GetGenericArguments();
+                    for (var i = 0; i < typeArguments.Length; i++)
+                    {
+                        if (typeArguments[i] != objArguments[i])
+                            throw new GenericParameterMismatchException();
+                    }
+
+                    _genericTypeNodeSerializers.GetOrNew(typeInterface).TryAdd((arguments[0], arguments[1]), type);
+                }
             }
+
+            return null;
         }
 
         //todo paul serv3 is there a better way than comparing names here?
@@ -410,7 +601,7 @@ public sealed partial class SerializationManager
                     if (genericInterface.HasSameMetadataDefinitionAs(genericTypeNode))
                     {
                         var genericInterfaceParams = genericInterface.GetGenericArguments();
-                        for (int i = 0; i < genericParams.Length; i++)
+                        for (var i = 0; i < genericParams.Length; i++)
                         {
                             if (genericParams[i].Name != genericInterfaceParams[i].Name)
                                 throw new GenericParameterMismatchException();
@@ -421,7 +612,7 @@ public sealed partial class SerializationManager
                     else if (genericInterface.HasSameMetadataDefinitionAs(genericType))
                     {
                         var genericInterfaceParams = genericInterface.GetGenericArguments();
-                        for (int i = 0; i < genericParams.Length; i++)
+                        for (var i = 0; i < genericParams.Length; i++)
                         {
                             if (genericParams[i].Name != genericInterfaceParams[i].Name)
                                 throw new GenericParameterMismatchException();
@@ -433,28 +624,42 @@ public sealed partial class SerializationManager
             }
         }
 
-        private void RegisterIndexedSerializer(Type elementType, int interfaceIndex, object serializer, bool regular)
+        private void RegisterIndexedSerializer(Type interfaceType, Type elementType, object serializer, bool regular)
         {
-            var id = SerializedType.GetId(elementType);
-            if (id >= _typeSerializersArray.Length)
+            lock (_serializerLock)
             {
-                Array.Resize(ref _typeSerializersArray, (id + 1) * 2);
-            }
+                var start = SerializedType.GetId(elementType) * TypeInterfaces;
+                var id = start + SerializerInterfaces.IndexOf(interfaceType);
+                if (start + TypeInterfaces > _typeSerializersArray.Length)
+                    Array.Resize(ref _typeSerializersArray, Math.Max(start + TypeInterfaces, _typeSerializersArray.Length * 2));
 
-            var array = _typeSerializersArray[id];
-            if (array == null)
-            {
-                array = new (object? Regular, object? Generic)[SerializerInterfaces.Length];
-                _typeSerializersArray[id] = array;
+                ref var serializers = ref _typeSerializersArray[id];
+                if (regular)
+                    serializers.Regular = serializer;
+                else
+                    serializers.Generic = serializer;
             }
+        }
 
-            if (regular)
+        private void RegisterIndexedNodeSerializer(Type interfaceIndex, Type elementType, Type nodeType, object serializer, bool regular)
+        {
+            lock (_nodeSerializerLock)
             {
-                array[interfaceIndex].Regular = serializer;
-            }
-            else
-            {
-                array[interfaceIndex].Generic = serializer;
+                var id = TypeSerializerType.GetId(interfaceIndex, elementType, nodeType);
+                if (id >= _typeNodeSerializersArray.Length)
+                    Array.Resize(ref _typeNodeSerializersArray, Math.Max(id, _typeNodeSerializersArray.Length) * 2 + 1);
+
+                ref var tuple = ref _typeNodeSerializersArray[id];
+                if (regular)
+                {
+                    tuple.Regular = serializer;
+                }
+                else
+                {
+                    tuple.Generic = serializer;
+                    if (tuple.Regular == NoSerializer)
+                        tuple.Regular = null;
+                }
             }
         }
 
@@ -464,7 +669,7 @@ public sealed partial class SerializationManager
     private static class SerializedType
     {
         internal static int Id;
-        private static readonly object Lock = new();
+        private static readonly Lock Lock = new();
 
         internal static int GetId(Type type)
         {
@@ -478,7 +683,7 @@ public sealed partial class SerializationManager
         }
     }
 
-    internal static class SerializedType<T>
+    private static class SerializedType<T>
     {
         // ReSharper disable once StaticMemberInGenericType
         internal static readonly TypeInformation Information;
@@ -492,17 +697,51 @@ public sealed partial class SerializationManager
         }
     }
 
-    internal readonly struct TypeInformation
+    private readonly struct TypeInformation(int id, bool returnSource, bool serializationGenerated)
     {
-        internal readonly int Id;
-        internal readonly bool ReturnSource;
-        internal readonly bool SerializationGenerated;
+        internal readonly int Id = id;
+        internal readonly bool ReturnSource = returnSource;
+        internal readonly bool SerializationGenerated = serializationGenerated;
+    }
 
-        public TypeInformation(int id, bool returnSource, bool serializationGenerated)
+    private static class TypeSerializerType
+    {
+        internal static int GetId(Type typeInterface, Type type, Type typeNode)
         {
-            Id = id;
-            ReturnSource = returnSource;
-            SerializationGenerated = serializationGenerated;
+            var interfaceIndex = SerializerNodeInterfaces.IndexOf(typeInterface.GetGenericTypeDefinition());
+            if (interfaceIndex == -1)
+                throw new ArgumentException($"Invalid type interface: {typeInterface}");
+
+            var nodeIndex = Nodes.IndexOf(typeNode);
+            if (nodeIndex == -1)
+                throw new ArgumentException($"Invalid node type: {typeInterface}");
+
+            return SerializedType.GetId(type) * TypeNodeInterfaces * NodeTypes +
+                   interfaceIndex * NodeTypes +
+                   nodeIndex;
+        }
+    }
+
+    private static class TypeSerializerType<TInterface, TType, TNode> where TInterface :
+        BaseSerializerInterfaces.ITypeNodeInterface<TType, TNode>
+        where TNode : DataNode
+    {
+        // ReSharper disable once StaticMemberInGenericType
+        internal static readonly int Index;
+
+        static TypeSerializerType()
+        {
+            var interfaceIndex = SerializerNodeInterfaces.IndexOf(typeof(TInterface).GetGenericTypeDefinition());
+            if (interfaceIndex == -1)
+                throw new ArgumentException($"Invalid node type: {typeof(TInterface)}");
+
+            var nodeIndex = Nodes.IndexOf(typeof(TNode));
+            if (nodeIndex == -1)
+                throw new ArgumentException($"Invalid node type: {typeof(TNode)}");
+
+            Index = SerializedType<TType>.Information.Id * TypeNodeInterfaces * NodeTypes +
+                    interfaceIndex * NodeTypes +
+                    nodeIndex;
         }
     }
 }

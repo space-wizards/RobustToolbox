@@ -1,11 +1,11 @@
-﻿using System.Diagnostics;
-using System.Diagnostics.CodeAnalysis;
+﻿using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
+using Robust.Roslyn.Shared;
 using static Robust.Roslyn.Shared.DataDefinitionHelper;
 using static Robust.Serialization.Generator.CustomSerializerType;
 using static Robust.Serialization.Generator.Types;
@@ -37,6 +37,7 @@ public class Generator : IIncrementalGenerator
     private const string SequenceDataNodeName = "Robust.Shared.Serialization.Markdown.Sequence.SequenceDataNode";
     private const string ValueDataNodeName = "Robust.Shared.Serialization.Markdown.Value.ValueDataNode";
     private const string EntityUidName = "Robust.Shared.GameObjects.EntityUid";
+    private const string ComponentName = "Robust.Shared.GameObjects.Component";
 
     public void Initialize(IncrementalGeneratorInitializationContext initContext)
     {
@@ -117,7 +118,6 @@ public class Generator : IIncrementalGenerator
         bool isDataRecord,
         CancellationToken cancellationToken)
     {
-        var builder = new StringBuilder();
         var containingTypes = new Stack<INamedTypeSymbol>();
         containingTypes.Clear();
 
@@ -158,7 +158,7 @@ public class Generator : IIncrementalGenerator
         if (nonPartial || definition.InvalidFields)
             return null;
 
-        builder.AppendLine($$"""
+        var code = $$"""
             #nullable enable
             using System;
             using System.Collections.Generic;
@@ -194,9 +194,11 @@ public class Generator : IIncrementalGenerator
 
                 {{GetCopiers(definition)}}
 
-                {{GetReader(definition)}}
+                {{GetReaders(definition)}}
 
                 {{GetWriter(definition)}}
+
+                {{GetEquality(definition)}}
 
                 {{GetValidator(definition)}}
 
@@ -204,9 +206,9 @@ public class Generator : IIncrementalGenerator
             }
 
             {{containingTypesEnd}}
-            """);
+            """ + '\n';
 
-        return ($"{symbolName}.g.cs", builder.ToString());
+        return ($"{symbolName}.g.cs", code);
     }
 
     private static void GetDataFields(
@@ -418,7 +420,7 @@ public class Generator : IIncrementalGenerator
 
         var value = parameter.ExplicitDefaultValue;
         if (value == null)
-            return "null!";
+            return parameter.Type.IsValueType ? "default!" : "null!";
 
         var literal = parameter.Type.SpecialType switch
         {
@@ -611,6 +613,41 @@ public class Generator : IIncrementalGenerator
         return builder.ToString();
     }
 
+    private static string GetReadCompMethod(DataDefinition definition)
+    {
+        var inheritsComp = definition.Type.InheritsFrom(ComponentName);
+        if (!inheritsComp)
+        {
+            if (!definition.Type.ShittyTypeMatch(ComponentName)) return string.Empty;
+
+            return """
+                public virtual void ReadComp(
+                    ref Component target,
+                    MappingDataNode mappingDataNode,
+                    ISerializationManager serialization,
+                    SerializationHookContext hookCtx,
+                    ISerializationContext? context)
+                {
+                    Component.Read(ref target, mappingDataNode, serialization, hookCtx, context);
+                }
+                """;
+        }
+
+        return $$"""
+            public override void ReadComp(
+                ref Component target,
+                MappingDataNode mappingDataNode,
+                ISerializationManager serialization,
+                SerializationHookContext hookCtx,
+                ISerializationContext? context)
+            {
+                var cast = ({{definition.GenericTypeName}}) target;
+                {{definition.GenericTypeName}}.Read(ref cast, mappingDataNode, serialization, hookCtx, context);
+                target = (Component) cast;
+            }
+            """;
+    }
+
     private static string GetInstantiators(DataDefinition definition)
     {
         var builder = new StringBuilder();
@@ -651,7 +688,7 @@ public class Generator : IIncrementalGenerator
 
                 public static object StaticInstantiateObject()
                 {
-                    return (object) {{definition.GenericTypeName}}.StaticInstantiate();
+                    return (object) global::{{definition.Type.ToDisplayString()}}.StaticInstantiate();
                 }
                 """);
         }
@@ -758,6 +795,18 @@ public class Generator : IIncrementalGenerator
 
         GetCopierMethod(definition, definition.Type, "object", baseDefinition, builder, requiredFields);
         GetCopierMethod(definition, definition.Type, GetGenericTypeName(type), false, builder, requiredFields);
+        builder.AppendLine($$"""
+            public static void CopyObj(
+                {{definition.GenericTypeName}} source,
+                ref {{definition.GenericTypeName}} target,
+                ISerializationManager serialization,
+                SerializationHookContext hookCtx,
+                ISerializationContext? context)
+            {
+                source.Copy(ref target, serialization, hookCtx, context);
+            }
+            """);
+
         return builder.ToString();
     }
 
@@ -772,32 +821,8 @@ public class Generator : IIncrementalGenerator
         if (!definition.IsDataDefinition(type, out _))
             return;
 
-        var sameType = definition.Type.Equals(type, SymbolEqualityComparer.Default) &&
-                       targetType == definition.GenericTypeName &&
-                       targetType != "object";
-        var isSealedOrStruct = definition.Type.IsSealed || definition.Type.IsValueType;
         var isAbstract = definition.Type.IsAbstract;
-        var isInterface = definition.Type.TypeKind == TypeKind.Interface;
-        var modifier = (sameType, targetType == "object", isSealedOrStruct, isInterface) switch
-        {
-            (true, _, true, _) => string.Empty,
-            (true, _, false, _) => "virtual ",
-            (false, true, true, _) => string.Empty,
-            (false, true, false, _) => "virtual ",
-            (false, false, _, true) => string.Empty,
-            (false, false, _, false) => "override ",
-        };
-
-        if (!sameType && targetType == "object" && forceOverride)
-            modifier = "override ";
-
-        if (forceOverride && modifier is "" or "virtual ")
-        {
-            if (modifier is "")
-                modifier += "override ";
-            else if (modifier == "virtual ")
-                modifier = "override ";
-        }
+        var modifier = GetModifier(definition, type, targetType, forceOverride, out var sameType);
 
         builder.AppendLine($"""
             public {modifier}void Copy(
@@ -817,7 +842,7 @@ public class Generator : IIncrementalGenerator
                 }
                 """);
         }
-        else if (definition.Type.IsValueType || definition.IsRecord)
+        else if (!definition.Type.IsAbstract && (definition.Type.IsValueType || definition.IsRecord))
         {
             builder.AppendLine($$"""
                 {
@@ -840,6 +865,7 @@ public class Generator : IIncrementalGenerator
                       target = ({{definition.GenericTypeName}})definitionCast;
                   """
                 : string.Empty;
+
 
             var instantiate = isAbstract
                 ? $$"""
@@ -874,7 +900,43 @@ public class Generator : IIncrementalGenerator
         }
     }
 
-    private static string GetReader(DataDefinition definition)
+    private static object GetModifier(
+        DataDefinition definition,
+        ITypeSymbol type,
+        string targetType,
+        bool forceOverride,
+        out bool sameType)
+    {
+        sameType = definition.Type.Equals(type, SymbolEqualityComparer.Default) &&
+                       targetType == definition.GenericTypeName &&
+                       targetType != "object";
+        var isSealedOrStruct = definition.Type.IsSealed || definition.Type.IsValueType;
+        var isInterface = definition.Type.TypeKind == TypeKind.Interface;
+        var modifier = (sameType, targetType == "object", isSealedOrStruct, isInterface) switch
+        {
+            (true, _, true, _) => string.Empty,
+            (true, _, false, _) => "virtual ",
+            (false, true, true, _) => string.Empty,
+            (false, true, false, _) => "virtual ",
+            (false, false, _, true) => string.Empty,
+            (false, false, _, false) => "override ",
+        };
+
+        if (!sameType && targetType == "object" && forceOverride)
+            modifier = "override ";
+
+        if (forceOverride && modifier is "" or "virtual ")
+        {
+            if (modifier is "")
+                modifier += "override ";
+            else if (modifier == "virtual ")
+                modifier = "override ";
+        }
+
+        return modifier;
+    }
+
+    private static string GetReaders(DataDefinition definition)
     {
         string body;
         if (definition.Type.IsAbstract)
@@ -945,17 +1007,35 @@ public class Generator : IIncrementalGenerator
             {
                 {{body}}
             }
+
+            public static void ReadObj(
+                ref object target,
+                MappingDataNode mappingDataNode,
+                ISerializationManager serialization,
+                SerializationHookContext hookCtx,
+                ISerializationContext? context)
+            {
+                var obj = ({{definition.GenericTypeName}}) target;
+                {{definition.GenericTypeName}}.Read(ref obj, mappingDataNode, serialization, hookCtx, context);
+                target = obj;
+            }
+
+            {{GetReadCompMethod(definition)}}
             """;
     }
 
     private static string GetWriter(DataDefinition definition)
     {
         var builder = new StringBuilder();
+        var baseCount = GetBaseFieldCountExpression(definition);
+        var own = -1;
         for (var i = 0; i < definition.Fields.Count; i++)
         {
             var field = definition.Fields[i];
             if (!definition.Type.Equals(field.Symbol.ContainingType, SymbolEqualityComparer.Default))
                 continue;
+
+            own++;
 
             if (field.Attribute.ReadOnly)
                 continue;
@@ -993,7 +1073,7 @@ public class Generator : IIncrementalGenerator
             if (!field.Attribute.IsDataFieldAttribute || !field.Attribute.Required)
             {
                 builder.AppendLine($$"""
-                    if (alwaysWrite || !EqualityComparer<{{fieldType}}>.Default.Equals(obj.{{field.Symbol.Name}}, ({{fieldType}}) defaultValues["{{field.Attribute.Tag}}"]!))
+                    if (alwaysWrite || !EqualityComparer<{{fieldType}}>.Default.Equals(obj.{{field.Symbol.Name}}, ({{fieldType}}) defaultValues[{{baseCount}} + {{own}}].DefaultValue!))
                     {
                     """);
             }
@@ -1084,22 +1164,142 @@ public class Generator : IIncrementalGenerator
                 ISerializationManager serialization,
                 ISerializationContext? context,
                 bool alwaysWrite,
-                ImmutableDictionary<string, object?> defaultValues)
+                ImmutableArray<DataFieldDefinition> defaultValues)
             {
                 {{builder}}
             }
             """;
     }
 
-    private static string GetFieldDefinitions(DataDefinition definition)
+    private static string GetEquality(DataDefinition definition)
     {
         var builder = new StringBuilder();
-        var nullConditional = definition.Type.IsValueType ? string.Empty : "?";
-        var fieldTags = new List<string>(definition.Fields.Count);
+
+        if (definition.GetFirstDataDefinitionBaseType() is { } baseType)
+        {
+            builder.AppendLine($$"""
+                if (!{{baseType.ToDisplayString()}}.AreEqual(left, right, serialization, context))
+                    return false;
+                """);
+        }
+
         foreach (var field in definition.Fields)
         {
             if (!definition.Type.Equals(field.Symbol.ContainingType, SymbolEqualityComparer.Default))
                 continue;
+
+            if (field.Attribute.ReadOnly)
+                continue;
+
+            var fieldType = field.Type.ToDisplayString();
+            if (IsMultidimensionalArray(field.Type))
+                fieldType = fieldType.Replace("*", "");
+
+            if (field.Type.NullableAnnotation == NullableAnnotation.Annotated &&
+                !fieldType.EndsWith("?"))
+            {
+                fieldType += "?";
+            }
+
+            var equalityExpression = GetFieldEqualityExpression(field, fieldType);
+
+            builder.AppendLine($$"""
+                if (!{{equalityExpression}})
+                    return false;
+                """);
+        }
+
+        builder.AppendLine("return true;");
+
+        return $$"""
+            public static bool AreEqual(
+                {{definition.GenericTypeName}} left,
+                {{definition.GenericTypeName}} right,
+                ISerializationManager serialization,
+                ISerializationContext? context = null)
+            {
+                {{builder}}
+            }
+            """;
+    }
+
+    private static string GetFieldEqualityExpression(DataField field, string fieldType)
+    {
+        var fieldName = field.Symbol.Name;
+
+        if (TryGetFastHashSetEquality(field.Type, $"left.{fieldName}", $"right.{fieldName}", out var hashSetEquality))
+            return hashSetEquality;
+
+        if (CanFieldUseDirectEquality(field))
+            return $"EqualityComparer<{fieldType}>.Default.Equals(left.{fieldName}, right.{fieldName})";
+
+        return $"serialization.DataFieldEquals<{fieldType}>(left.{fieldName}, right.{fieldName}, context)";
+    }
+
+    private static bool CanFieldUseDirectEquality(DataField field)
+    {
+        return CanTypeBeCopiedByValue(field.Type);
+    }
+
+    private static bool TryGetFastHashSetEquality(
+        ITypeSymbol type,
+        string leftAccess,
+        string rightAccess,
+        [NotNullWhen(true)] out string? equality)
+    {
+        equality = null;
+
+        if (type.WithNullableAnnotation(NullableAnnotation.None) is not INamedTypeSymbol namedType ||
+            !IsGenericCollectionType(namedType, "HashSet", 1))
+        {
+            return false;
+        }
+
+        equality =
+            $"ReferenceEquals({leftAccess}, {rightAccess}) || ({leftAccess} != null && {rightAccess} != null && {leftAccess}.SetEquals({rightAccess}))";
+        return true;
+    }
+
+    private static string GetBaseFieldCountExpression(DataDefinition definition)
+    {
+        return definition.GetFirstDataDefinitionBaseType() is { } baseType
+            ? $"global::{baseType.ToDisplayString()}.GetDataFieldCount()"
+            : "0";
+    }
+
+    private static string GetFieldDefinitions(DataDefinition definition)
+    {
+        var builder = new StringBuilder();
+        var nullConditional = definition.Type.IsValueType ? string.Empty : "?";
+        var fields = new StringBuilder();
+        var duplicates = new StringBuilder();
+        var own = 0;
+        for (var i = 0; i < definition.Fields.Count; i++)
+        {
+            var field = definition.Fields[i];
+            for (var j = 0; j < definition.Fields.Count; j++)
+            {
+                if (i == j)
+                    continue;
+
+                var other = definition.Fields[j];
+                if (field.Attribute.Tag != other.Attribute.Tag)
+                    continue;
+
+                if (field.Symbol is not IPropertySymbol fieldProperty ||
+                    !Equals(fieldProperty.OverriddenProperty, other.Symbol))
+                {
+                    continue;
+                }
+
+                if (other.Symbol is not IPropertySymbol otherProperty ||
+                    !Equals(field.Symbol, otherProperty.OverriddenProperty))
+                {
+                    continue;
+                }
+
+                duplicates.Append($"\"{field.Attribute.Tag.Replace("\"", "\\\"")}\", ");
+            }
 
             var (fieldType, _) = GetCleanNameForGenericType(field.Type, out var isNullableValueType);
             var nullable = field.Type.NullableAnnotation == NullableAnnotation.Annotated ||
@@ -1108,41 +1308,75 @@ public class Generator : IIncrementalGenerator
             if (!isNullableValueType && fieldType.EndsWith("?"))
                 fieldType = fieldType.Substring(0, fieldType.Length - 1);
 
-            builder.AppendLine($$"""
-                if (fieldsParsed == null || !fieldsParsed.Contains("{{field.Attribute.Tag}}"))
-                {
-                    fields.Add(new DataFieldDefinition(
-                        "{{field.Attribute.Tag}}",
-                        {{field.Attribute.Priority}},
-                        {{field.Attribute.IsDataFieldAttribute.ToString().ToLowerInvariant()}},
-                        {{field.Attribute.Include.ToString().ToLowerInvariant()}},
-                        instance{{nullConditional}}.{{field.Symbol.Name}},
-                        (InheritanceBehavior) {{field.Attribute.InheritanceBehavior}},
-                        "{{field.Symbol.Name}}",
-                        typeof({{fieldType}}),
-                        {{nullable.ToString().ToLowerInvariant()}},
-                        "{{field.Attribute.CamelCasedName}}",
-                        {{(field.CustomSerializer == null ? "null" : $"typeof({field.CustomSerializer.Value.Serializer.ToDisplayString()})")}}
-                    ));
-                }
-                """);
+            var fieldDefinition = $"""
+                new DataFieldDefinition(
+                    "{field.Attribute.Tag}",
+                    {field.Attribute.Priority},
+                    {field.Attribute.IsDataFieldAttribute.ToString().ToLowerInvariant()},
+                    {field.Attribute.Include.ToString().ToLowerInvariant()},
+                    instance{nullConditional}.{field.Symbol.Name},
+                    (InheritanceBehavior) {field.Attribute.InheritanceBehavior},
+                    "{field.Symbol.Name}",
+                    typeof({fieldType}),
+                    {nullable.ToString().ToLowerInvariant()},
+                    "{field.Attribute.CamelCasedName}",
+                    {(field.CustomSerializer == null ? "null" : $"typeof({field.CustomSerializer.Value.Serializer.ToDisplayString()})")}
+                )
+                """;
 
-            fieldTags.Add($"\"{field.Attribute.Tag}\"");
+            if (!definition.Type.Equals(field.Symbol.ContainingType, SymbolEqualityComparer.Default))
+                continue;
+
+            builder.AppendLine($"builder.Add({fieldDefinition});");
+            fields.AppendLine($"{own} => {fieldDefinition},");
+            own++;
         }
-
-        if (definition.GetFirstDataDefinitionBaseType() is { } baseType)
-            builder.AppendLine(
-                $"{baseType.ToDisplayString()}.GetFieldDefinitions(instance, fields, [{string.Join(", ", fieldTags)}]);");
 
         var instance = definition.Type.IsAbstract
             ? string.Empty
-            : $"instance = {definition.GenericTypeName}.StaticInstantiate();";
+            : definition.Type.IsValueType
+                ? $"instance = global::{definition.Type.ToDisplayString()}.StaticInstantiate();"
+                : $"instance ??= global::{definition.Type.ToDisplayString()}.StaticInstantiate();";
+
+        var baseType = definition.GetFirstDataDefinitionBaseType() is { } baseSymbol
+            ? $"global::{baseSymbol.ToDisplayString()}"
+            : null;
+        var baseFields = baseType == null ? string.Empty : $"builder.AddRange({baseType}.GetFieldDefinitions(instance));";
+        var baseCount = GetBaseFieldCountExpression(definition);
+        var baseField = baseType == null
+            ? string.Empty
+            : $"if (field < {baseCount}) return {baseType}.GetFieldDefinition(instance, field);";
 
         return $$"""
-            public static void GetFieldDefinitions({{definition.GenericTypeName}}{{nullConditional}} instance, List<DataFieldDefinition> fields, string[]? fieldsParsed = null)
+            public static global::System.Collections.Immutable.ImmutableArray<DataFieldDefinition> GetFieldDefinitions({{definition.GenericTypeName}}{{nullConditional}} instance)
             {
                 {{instance}}
+
+                var builder = global::System.Collections.Immutable.ImmutableArray.CreateBuilder<DataFieldDefinition>(GetDataFieldCount());
+                {{baseFields}}
                 {{builder}}
+                return builder.MoveToImmutable();
+            }
+
+            public static int GetDataFieldCount()
+            {
+                return {{baseCount}} + {{own}};
+            }
+
+            public static DataFieldDefinition GetFieldDefinition({{definition.GenericTypeName}}{{nullConditional}} instance, int field)
+            {
+                {{baseField}}
+                return (field - {{baseCount}}) switch
+                {
+                    {{fields}}
+                    _ => throw new global::System.ArgumentOutOfRangeException(nameof(field)),
+                };
+            }
+
+            [Obsolete("Used only in serialization source generation internally")]
+            public static string[] GetDuplicates()
+            {
+                return {{(duplicates.Length == 0 ? "global::System.Array.Empty<string>()" : $"new[] {{{duplicates}}}")}};
             }
             """;
     }

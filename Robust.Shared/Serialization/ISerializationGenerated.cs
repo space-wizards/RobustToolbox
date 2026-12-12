@@ -1,9 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using Robust.Shared.GameObjects;
 using Robust.Shared.Serialization.Manager;
 using Robust.Shared.Serialization.Manager.Definition;
-using Robust.Shared.Serialization.Markdown;
 using Robust.Shared.Serialization.Markdown.Mapping;
 using Robust.Shared.Serialization.Markdown.Validation;
 
@@ -11,6 +11,7 @@ using Robust.Shared.Serialization.Markdown.Validation;
 
 namespace Robust.Shared.Serialization;
 
+[NotContentImplementable]
 public interface ISerializationGenerated<T> : ISerializationGenerated
 {
     /// <seealso cref="ISerializationManager.CreateCopy"/>
@@ -39,10 +40,47 @@ public interface ISerializationGenerated<T> : ISerializationGenerated
         SerializationHookContext hookCtx,
         ISerializationContext? context = null);
 
+    /// <seealso cref="ISerializationManager.CopyTo"/>
+    [Obsolete("Use ISerializationManager.CopyTo instead")]
+    static virtual void CopyObj(
+        T source,
+        ref T target,
+        ISerializationManager serialization,
+        SerializationHookContext hookCtx,
+        ISerializationContext? context)
+    {
+        throw new NotImplementedException();
+    }
+
     /// <seealso cref="ISerializationManager.Read"/>
     [Obsolete("Use ISerializationManager.Read instead")]
     static virtual void Read(
         ref T target,
+        MappingDataNode mappingDataNode,
+        ISerializationManager serialization,
+        SerializationHookContext hookCtx,
+        ISerializationContext? context)
+    {
+        throw new NotImplementedException();
+    }
+
+    /// <seealso cref="ISerializationManager.Read"/>
+    [Obsolete("Use ISerializationManager.Read instead")]
+    static virtual void ReadObj(
+        ref object target,
+        MappingDataNode mappingDataNode,
+        ISerializationManager serialization,
+        SerializationHookContext hookCtx,
+        ISerializationContext? context
+    )
+    {
+        throw new NotImplementedException();
+    }
+
+    /// <seealso cref="ISerializationManager.Read"/>
+    [Obsolete("Use ISerializationManager.Read instead")]
+    void ReadComp(
+        ref Component target,
         MappingDataNode mappingDataNode,
         ISerializationManager serialization,
         SerializationHookContext hookCtx,
@@ -59,7 +97,17 @@ public interface ISerializationGenerated<T> : ISerializationGenerated
         ISerializationManager serialization,
         ISerializationContext? context,
         bool alwaysWrite,
-        ImmutableDictionary<string, object?> defaultValues)
+        ImmutableArray<DataFieldDefinition> defaultValues)
+    {
+        throw new NotImplementedException();
+    }
+
+    [Obsolete("Used only in serialization source generation internally")]
+    static virtual bool AreEqual(
+        T left,
+        T right,
+        ISerializationManager serialization,
+        ISerializationContext? context = null)
     {
         throw new NotImplementedException();
     }
@@ -76,12 +124,25 @@ public interface ISerializationGenerated<T> : ISerializationGenerated
     }
 
     [Obsolete("Used only in serialization source generation internally")]
-    static virtual void GetFieldDefinitions(T? instance, List<DataFieldDefinition> fields, string[]? fieldsParsed = null)
+    static virtual ImmutableArray<DataFieldDefinition> GetFieldDefinitions(T? instance)
+    {
+        throw new NotImplementedException();
+    }
+
+    [Obsolete("Used only in serialization source generation internally")]
+    static virtual DataFieldDefinition GetFieldDefinition(T? instance, int field)
+    {
+        throw new NotImplementedException();
+    }
+
+    [Obsolete("Used only in serialization source generation internally")]
+    static virtual string[] GetDuplicates()
     {
         throw new NotImplementedException();
     }
 }
 
+[NotContentImplementable]
 public interface ISerializationGenerated
 {
     /// <seealso cref="ISerializationManager.CopyTo"/>

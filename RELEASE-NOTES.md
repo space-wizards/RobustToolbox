@@ -39,7 +39,7 @@ END TEMPLATE-->
 
 ### New features
 
-*None yet*
+* `CompletionHelper` for directories now adds a trailing separator.
 
 ### Bugfixes
 

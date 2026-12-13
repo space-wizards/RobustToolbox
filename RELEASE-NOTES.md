@@ -39,7 +39,7 @@ END TEMPLATE-->
 
 ### New features
 
-*None yet*
+* All of the map commands now have `CompletionHelpers`.
 
 ### Bugfixes
 

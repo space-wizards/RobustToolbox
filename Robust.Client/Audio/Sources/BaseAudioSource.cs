@@ -1,12 +1,11 @@
+using System;
+using System.Numerics;
 using OpenTK.Audio.OpenAL;
 using Robust.Client.Audio.Effects;
 using Robust.Shared.Audio.Effects;
 using Robust.Shared.Audio.Sources;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Maths;
-using System;
-using System.Numerics;
-using YamlDotNet.Core.Tokens;
 
 namespace Robust.Client.Audio.Sources;
 

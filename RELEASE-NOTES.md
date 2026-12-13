@@ -39,7 +39,7 @@ END TEMPLATE-->
 
 ### New features
 
-*None yet*
+* You can now drag tile placement without creating additional grids with placement.
 
 ### Bugfixes
 

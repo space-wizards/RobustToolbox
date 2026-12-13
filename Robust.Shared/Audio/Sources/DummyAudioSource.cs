@@ -62,7 +62,7 @@ internal partial class DummyAudioSource : IAudioSource
     public float Gain { get; set; }
 
     /// <inheritdoc />
-    public float ClientGainCoef { get; set; }
+    public float BaseGain { get; set; }
 
     /// <inheritdoc />
     [DataField]

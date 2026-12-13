@@ -1,11 +1,12 @@
-using System;
-using System.Numerics;
 using OpenTK.Audio.OpenAL;
 using Robust.Client.Audio.Effects;
 using Robust.Shared.Audio.Effects;
 using Robust.Shared.Audio.Sources;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Maths;
+using System;
+using System.Numerics;
+using YamlDotNet.Core.Tokens;
 
 namespace Robust.Client.Audio.Sources;
 
@@ -33,7 +34,7 @@ public abstract class BaseAudioSource : IAudioSource
     /// </summary>
     private float _gain;
 
-    private float _clientGainCoef = 1f;
+    private float _baseGain = 1f;
 
     private float _occlusion;
 
@@ -214,28 +215,17 @@ public abstract class BaseAudioSource : IAudioSource
                 Master.LogError($"Tried to set NaN gain, setting audio source to 0f: {Environment.StackTrace}");
                 value = 0f;
             }
-
-            _checkDisposed();
-            var priorOcclusion = 1f;
-            if (!IsEfxSupported)
-            {
-                AL.GetSource(SourceHandle, ALSourcef.Gain, out var priorGain);
-                // Default to 0 to avoid spiking audio, just means it will be muted for a frame in this case.
-                priorOcclusion = _gain == 0 ? 1f : priorGain / _gain;
-            }
-
             _gain = value;
-            AL.Source(SourceHandle, ALSourcef.Gain, _gain * priorOcclusion * ClientGainCoef);
-            Master.LogALError($"Gain is {_gain:0.00} and priorOcclusion is {priorOcclusion:0.00}. EFX supported: {IsEfxSupported}");
+            RefreshGain();
         }
     }
 
     /// <inheritdoc />
-    public float ClientGainCoef
+    public float BaseGain
     {
         get
         {
-            return _clientGainCoef;
+            return _baseGain;
         }
         set
         {
@@ -244,9 +234,8 @@ public abstract class BaseAudioSource : IAudioSource
                 Master.LogError($"Tried to set NaN client gain, setting audio source to 1f: {Environment.StackTrace}");
                 value = 1f;
             }
-            _checkDisposed();
-
-            _clientGainCoef = value;
+            _baseGain = value;
+            RefreshGain();
         }
     }
 
@@ -317,13 +306,10 @@ public abstract class BaseAudioSource : IAudioSource
             {
                 SetOcclusionEfx(gain, cutoff);
             }
-            else
-            {
-                gain *= gain * gain;
-                AL.Source(SourceHandle, ALSourcef.Gain, _gain * gain);
-            }
 
             _occlusion = value;
+            RefreshGain();
+
             Master._checkAlError();
         }
     }
@@ -440,5 +426,22 @@ public abstract class BaseAudioSource : IAudioSource
         {
             throw new ObjectDisposedException(nameof(BaseAudioSource));
         }
+    }
+
+    protected void RefreshGain()
+    {
+        _checkDisposed();
+        var occlusion = 1f;
+
+        if (!IsEfxSupported)
+        {
+            var cutoff = MathF.Exp(-_occlusion * 1);
+            occlusion = MathF.Pow(cutoff, 0.1f);
+            occlusion *= occlusion * occlusion;
+        }
+
+        var gain = _baseGain * _gain;
+        AL.Source(SourceHandle, ALSourcef.Gain, gain * occlusion);
+        Master.LogALError($"Gain is {_gain:0.00}, Bain is {_baseGain:0.00}, and occlusion is {occlusion:0.00}. EFX supported: {IsEfxSupported}");
     }
 }

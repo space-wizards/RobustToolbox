@@ -62,9 +62,9 @@ public interface IAudioSource : IDisposable
     float Gain { get; set; }
 
     /// <summary>
-    /// Additional client-only gain coefficient.
+    /// Client-only gain. When setting, it is multiplied by the <see cref="Gain"/>
     /// </summary>
-    float ClientGainCoef { get; set; }
+    float BaseGain { get; set; }
 
     float MaxDistance { get; set; }
 

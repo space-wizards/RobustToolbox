@@ -218,10 +218,10 @@ public sealed partial class AudioComponent : Component, IAudioSource
     /// </summary>
     [ViewVariables]
     [Access(Other = AccessPermissions.ReadWriteExecute)]
-    public float ClientGainCoef
+    public float BaseGain
     {
-        get => Source.ClientGainCoef;
-        set => Source.ClientGainCoef = value;
+        get => Source.BaseGain;
+        set => Source.BaseGain = value;
     }
 
     /// <summary>

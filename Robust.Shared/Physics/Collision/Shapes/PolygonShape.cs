@@ -201,6 +201,17 @@ namespace Robust.Shared.Physics.Collision.Shapes
             Radius = radius;
         }
 
+        /// <summary>
+        /// Copies the polygon as is.
+        /// </summary>
+        internal PolygonShape(PolygonShape other)
+        {
+            Vertices = other.Vertices.Length == 0 ? Array.Empty<Vector2>() : (Vector2[]) other.Vertices.Clone();
+            Normals = other.Normals.Length == 0 ? Array.Empty<Vector2>() : (Vector2[]) other.Normals.Clone();
+            Centroid = other.Centroid;
+            Radius = other.Radius;
+        }
+
         void ISerializationHooks.AfterDeserialization()
         {
             // TODO: Someday don't need this.

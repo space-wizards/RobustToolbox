@@ -35,7 +35,7 @@ END TEMPLATE-->
 
 ### Breaking changes
 
-*None yet*
+* PlacementManager is now PlacementSystem. All of its prior `NetMessages` are `EntityEventArgs` and it needs to be treated as a system dependency.
 
 ### New features
 
@@ -47,6 +47,7 @@ END TEMPLATE-->
 * Prototype validation now reports prototypes that fail to be read e.g. because a required data-field is missing. These errors were being silently discarded.
 * Fix a crash when opening multiple popout windows at once.
 * ClientGameStateManager will now drop predicted deletions if they occur while an entity is detached to nullspace due to PVS.
+* Fixed grids being created / split constantly when placing bulk tiles.
 
 ### Other
 

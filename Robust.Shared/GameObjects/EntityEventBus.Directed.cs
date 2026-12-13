@@ -523,13 +523,14 @@ namespace Robust.Shared.GameObjects
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private ArchetypeEventEntry[] GetArchetypeEntries(EventData data, int archetype)
         {
+            var index = _entMan.GetDispatchIndex(archetype);
             var archetypes = data.Archetypes;
-            return ((uint) archetype < (uint) archetypes.Length ? archetypes[archetype] : null)
-                   ?? BuildArchetypeEntries(data, archetype);
+            return ((uint) index < (uint) archetypes.Length ? archetypes[index] : null)
+                   ?? BuildArchetypeEntries(data, archetype, index);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private ArchetypeEventEntry[] BuildArchetypeEntries(EventData data, int archetype)
+        private ArchetypeEventEntry[] BuildArchetypeEntries(EventData data, int archetype, int index)
         {
             var list = new List<ArchetypeEventEntry>();
             foreach (var comp in _entMan.GetArchetype(archetype).Components)
@@ -548,13 +549,13 @@ namespace Robust.Shared.GameObjects
                 : list.OrderBy(e => e.Registration.Order).ToArray();
 
             var archetypes = data.Archetypes;
-            if (archetypes.Length <= archetype)
+            if (archetypes.Length <= index)
             {
-                Array.Resize(ref archetypes, Math.Max(archetype + 1, Math.Max(_entMan.ArchetypeCount, archetypes.Length * 2)));
+                Array.Resize(ref archetypes, Math.Max(index + 1, Math.Max(_entMan.DispatchArchetypeCount, archetypes.Length * 2)));
                 data.Archetypes = archetypes;
             }
 
-            archetypes[archetype] = entries;
+            archetypes[index] = entries;
             return entries;
         }
 

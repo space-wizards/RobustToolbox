@@ -47,6 +47,7 @@ END TEMPLATE-->
 * Prototype validation now reports prototypes that fail to be read e.g. because a required data-field is missing. These errors were being silently discarded.
 * Fix a crash when opening multiple popout windows at once.
 * ClientGameStateManager will now drop predicted deletions if they occur while an entity is detached to nullspace due to PVS.
+* Fix replay entities being map-init on the client, causing playback differences.
 
 ### Other
 

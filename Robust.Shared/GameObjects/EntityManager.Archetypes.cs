@@ -28,6 +28,27 @@ public abstract partial class EntityManager
 
     internal int ArchetypeCount { get; private set; }
 
+    /// <summary>
+    /// Number of archetypes that have a <see cref="Archetype.DispatchIndex"/>.
+    /// </summary>
+    internal int DispatchArchetypeCount { get; private set; }
+
+    /// <summary>
+    /// Gets the index of an archetype in event dispatch tables.
+    /// </summary>
+    /// Lazy-loaded . This is a memory saver until we kill the intermediate archetypes for entity spawns but that will
+    /// very likely break MANY things.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal int GetDispatchIndex(int archetype)
+    {
+        var arch = _archetypes[archetype];
+        var index = arch.DispatchIndex;
+        if (index < 0)
+            index = arch.DispatchIndex = DispatchArchetypeCount++;
+
+        return index;
+    }
+
     private readonly Dictionary<ulong[], int> _archetypeLookup = new(ArchetypeMaskComparer.Instance);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

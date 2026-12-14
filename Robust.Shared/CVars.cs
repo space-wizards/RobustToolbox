@@ -2143,6 +2143,7 @@ namespace Robust.Shared
 
         /// <summary>
         ///     The max amount of prototype ids that can be sent to the client when autocompleting prototype ids.
+        ///     This also affects VV entity path auto-complete.
         /// </summary>
         public static readonly CVarDef<int> ToolshedPrototypesAutocompleteLimit =
             CVarDef.Create("toolshed.prototype_autocomplete_limit", 256, CVar.SERVER | CVar.REPLICATED);

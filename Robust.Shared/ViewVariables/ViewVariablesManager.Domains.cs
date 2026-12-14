@@ -110,8 +110,11 @@ internal abstract partial class ViewVariablesManager
             return null;
         }
 
-        return _entMan.GetEntities()
-            .Select(uid => uid.ToString());
+        var ents = _entMan.GetEntities().Select(uid => uid.ToString());
+        if (segments.Length == 1)
+            ents = ents.Where(uid => uid.StartsWith(segments[0], StringComparison.InvariantCultureIgnoreCase));
+
+        return ents.Take(_config.GetCVar(CVars.ToolshedPrototypesAutocompleteLimit));
     }
 
 

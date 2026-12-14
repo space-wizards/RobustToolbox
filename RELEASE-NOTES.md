@@ -1,12 +1,11 @@
 # Release notes for RobustToolbox.
 
 <!--
-NOTE: automatically updated sometimes by version.py.
-Don't change the format without looking at the script!
+NOTE: automatically updated by release workflow, do not touch manually!
 -->
 
 <!--START TEMPLATE
-## Master
+## vvv.v.v-suffix
 
 ### Breaking changes
 
@@ -30,34 +29,6 @@ Don't change the format without looking at the script!
 
 
 END TEMPLATE-->
-
-## Master
-
-### Breaking changes
-
-*None yet*
-
-### New features
-
-*None yet*
-
-### Bugfixes
-
-* Fix replay writing returning the TCS before writing is finished.
-* Prototype validation now reports prototypes that fail to be read e.g. because a required data-field is missing. These errors were being silently discarded.
-* Fix a crash when opening multiple popout windows at once.
-* ClientGameStateManager will now drop predicted deletions if they occur while an entity is detached to nullspace due to PVS.
-* Fix replay entities being map-init on the client, causing playback differences.
-
-### Other
-
-* Test pairs now also fail on errors logged while starting up.
-
-### Internal
-
-* Entity prototypes now cache data needed for spawning, making it faster.
-* Bumped the string interning limit for prototypes significantly, reducing memory usage for prototypes.
-
 
 ## 298.0.0
 

@@ -1,9 +1,12 @@
-﻿name: Publish Client Build
+name: Publish Client Build
 
 on:
-  push:
-    tags:
-      - "v*"
+  workflow_call:
+    inputs:
+      version:
+        description: "Version tag to build and publish, e.g. v299.0.0"
+        required: true
+        type: string
 
 jobs:
   build:
@@ -12,13 +15,21 @@ jobs:
       - name: Parse version
         id: parse_version
         shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          $ver = [regex]::Match($env:GITHUB_REF, "refs/tags/v?(.+)").Groups[1].Value
-          echo ("::set-output name=version::{0}" -f $ver)
+          $source = $env:INPUT_VERSION
+          if (-not $source) {
+            $source = $env:GITHUB_REF
+          }
+          $ver = [regex]::Match($source, "^(?:refs/tags/)?v?(.+)$").Groups[1].Value
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$ver"
 
       - uses: actions/checkout@v4.2.2
         with:
           submodules: true
+          # specify ref in case it gets called from other workflow
+          ref: ${{ inputs.version && format('refs/tags/{0}', inputs.version) || github.ref }}
 
       - name: Setup .NET Core
         uses: actions/setup-dotnet@v4.1.0

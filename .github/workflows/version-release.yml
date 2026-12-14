@@ -1,0 +1,97 @@
+name: Version Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release. Format: x.y.z with an optional -suffix"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: read
+  actions: read
+
+concurrency:
+  group: version-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ inputs.version }}
+
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Get last publish SHA
+        id: last-publish
+        run: Tools/actions_get_last_publish_sha.py
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Update changelog
+        run: |
+          dotnet tool install --global SpaceWizards.ChangelogTool --version 1.0.10
+          ss14-changelog -- update-release-notes -s ${LAST_PUBLISH_SHA} -r RELEASE-NOTES.md --version ${VERSION_TAG}
+        env:
+          REPO: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LAST_PUBLISH_SHA: ${{ steps.last-publish.outputs.last_publish_sha }}
+          PULL_REQUEST_CHANGELOG_BLOCK_REGEX: ^\s{0,3}##\s+Release Notes\s*\r?\n(?<changes>.*?)(?=^##\s|^#\s|\z)
+          PULL_REQUEST_CHANGELOG_ENTRY_REGEX: ^\s*[-*]?\s*(?<type>[^:\r\n]+):[ \t]*(?:(?=[^\r\n])(?<message>.*?)(?=^\s*[-*]?\s*[^:\r\n]+\s*:|^\s*#{1,6}\s|\z)|\r?\n(?:[-*][ \t]+(?<message>[^\r\n]+)\r?\n?)+)
+          ACCEPTED_CHANGE_TYPES: New feature,Bugfix,Breaking Change,Other,Internal
+          VERSION_TAG: ${{ github.event.inputs.version }}
+
+      - name: Commit and push changelog changes
+        id: changelog
+        run: |
+          git config user.name "Space-Wizards-Bot"
+          git config user.email "bot@spacestation14.com"
+          if [ -n "$(git status --porcelain Resources/Changelog)" ]; then
+            git add Resources/Changelog
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "DRY-RUN: staged files:"
+              git diff --cached --name-only | sed 's/^/DRY-RUN:   /'
+              if git commit -m "Update changelog"; then
+                git push --dry-run "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${GITHUB_REF_NAME}" || true
+                # Roll back the throwaway commit. Required by following step dry-run mode.
+                git reset --soft HEAD~1
+              fi
+            else
+              git commit -m "Update changelog"
+              git -c http.https://github.com/.extraheader= \
+                push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+                "HEAD:${GITHUB_REF_NAME}"
+              echo "committed=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.CL_ACCESS_TOKEN }}
+
+      - name: Tag version commit
+        env:
+          GH_TOKEN: ${{ secrets.CL_ACCESS_TOKEN }}
+          VERSION_TAG: ${{ github.event.inputs.version }}
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "DRY-RUN: would create tag '${VERSION_TAG}' at ${HEAD_SHA} and push it."
+          else
+            git tag "${VERSION_TAG}"
+            git -c http.https://github.com/.extraheader= \
+              push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+              "refs/tags/${VERSION_TAG}"
+          fi
+
+  publish:
+    needs: release
+    uses: ./.github/workflows/publish-client.yml
+    with:
+      version: ${{ inputs.version }}
+    secrets: inherit

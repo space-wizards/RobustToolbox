@@ -54,6 +54,9 @@ internal sealed partial class PvsSystem
             // The channel can disconnect between our check and the network manager's check.
             if (msg.HasWritten && msg.ShouldSendReliably())
             {
+                // Previously we pretty much always sent states reliably (due to size) which means any lost
+                // fragments meant the client choked as we have already assumed the lastreceivedack works so we had to wait
+                // for that one fragment to arrive.
                 data.RequestedFull = false;
                 lock (PendingAcks)
                 {

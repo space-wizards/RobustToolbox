@@ -35,7 +35,8 @@ END TEMPLATE-->
 
 ### Breaking changes
 
-*None yet*
+* Removed `MsgState.ReliableThreshold`. Game states are no longer sent reliably due to size.
+* Lidgren now fragments unreliable messages larger than the MTU (`NetUnreliableSizeBehaviour.NormalFragmentation`) instead of sending them as one oversized datagram.
 
 ### New features
 
@@ -48,6 +49,7 @@ END TEMPLATE-->
 * Fix a crash when opening multiple popout windows at once.
 * ClientGameStateManager will now drop predicted deletions if they occur while an entity is detached to nullspace due to PVS.
 * Fix replay entities being map-init on the client, causing playback differences.
+* From the game state change the game should be significantly more resilient to packet loss.
 
 ### Other
 

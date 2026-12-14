@@ -37,6 +37,8 @@ public abstract class BaseAudioSource : IAudioSource
 
     private float _occlusion;
 
+    private float _gainOcclusion = 1f;
+
     private bool IsEfxSupported => Master.IsEfxSupported;
 
     internal BaseAudioSource(AudioManager master, int sourceHandle)
@@ -305,8 +307,13 @@ public abstract class BaseAudioSource : IAudioSource
             {
                 SetOcclusionEfx(gain, cutoff);
             }
+            else
+            {
+                _gainOcclusion *= gain * gain;
+            }
 
             _occlusion = value;
+
             RefreshGain();
 
             Master._checkAlError();
@@ -430,17 +437,9 @@ public abstract class BaseAudioSource : IAudioSource
     protected void RefreshGain()
     {
         _checkDisposed();
-        var occlusion = 1f;
-
-        if (!IsEfxSupported)
-        {
-            var cutoff = MathF.Exp(-_occlusion * 1);
-            occlusion = MathF.Pow(cutoff, 0.1f);
-            occlusion *= occlusion * occlusion;
-        }
 
         var gain = _baseGain * _gain;
-        AL.Source(SourceHandle, ALSourcef.Gain, gain * occlusion);
-        Master.LogALError($"Gain is {_gain:0.00}, Bain is {_baseGain:0.00}, and occlusion is {occlusion:0.00}. EFX supported: {IsEfxSupported}");
+        AL.Source(SourceHandle, ALSourcef.Gain, gain * _gainOcclusion);
+        Master.LogALError($"Gain is {_gain:0.00}, Bain is {_baseGain:0.00}, and occlusion is {_occlusion:0.00}. EFX supported: {IsEfxSupported}");
     }
 }

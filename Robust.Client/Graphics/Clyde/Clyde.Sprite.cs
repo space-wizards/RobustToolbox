@@ -175,6 +175,10 @@ internal partial class Clyde
 
             rot += batch.TreeRot;
 
+            // Vertex shader rounds each quad corner to the nearest screen pixel, scaled sprites usually are not a whole number of pixels wide,
+            // so its edges round at different times and the sprite will "shimmer" by 1px as it moves.
+            // We snap the sprite center to a screen pixel so the edges round consistently across frames.
+            
             if (data.Sprite.Scale != Vector2.One)
             {
                 pos += GetPixelSnapOffset(

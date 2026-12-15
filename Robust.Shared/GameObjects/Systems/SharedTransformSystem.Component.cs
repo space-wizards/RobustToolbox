@@ -1524,6 +1524,42 @@ public abstract partial class SharedTransformSystem
         return pos;
     }
 
+    /// <summary>
+    ///     Returns the matrix that transforms from the component's frame into the frame of some entity higher up in
+    ///     its transform hierarchy.
+    /// </summary>
+    [Pure]
+    public Matrix3x2 GetRelativeMatrix(TransformComponent component, EntityUid relative)
+    {
+        var matrix = component.LocalMatrix;
+        var xform = component;
+        while (xform.ParentUid != relative)
+        {
+            if (xform.ParentUid.IsValid() && XformQuery.TryComp(xform.ParentUid, out xform))
+            {
+                matrix = Matrix3x2.Multiply(matrix, xform.LocalMatrix);
+                continue;
+            }
+
+            Log.Warning($"Target entity ({ToPrettyString(relative)}) not in transform hierarchy while calling {nameof(GetRelativeMatrix)}.");
+            return Matrix3x2.Multiply(GetWorldMatrix(component), GetInvWorldMatrix(relative));
+        }
+
+        return matrix;
+    }
+
+    /// <summary>
+    ///     Gets the world matrix of a component when the world matrix of some entity higher up in its transform
+    ///     hierarchy is already known, e.g. when iterating many entities on the same grid.
+    ///     Only walks up to <paramref name="relative"/> instead of the whole hierarchy.
+    /// </summary>
+    [Pure]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Matrix3x2 GetWorldMatrix(TransformComponent component, EntityUid relative, in Matrix3x2 relativeWorldMatrix)
+    {
+        return Matrix3x2.Multiply(GetRelativeMatrix(component, relative), relativeWorldMatrix);
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void SetWorldPosition(EntityUid uid, Vector2 worldPos)
     {

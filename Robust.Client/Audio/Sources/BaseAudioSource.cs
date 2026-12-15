@@ -192,11 +192,20 @@ public abstract class BaseAudioSource : IAudioSource
     {
         get
         {
-            var gain = Gain;
+            var gain = _gain;
             var volume = SharedAudioSystem.GainToVolume(gain);
             return volume;
         }
-        set => Gain = SharedAudioSystem.VolumeToGain(value);
+        set
+        {
+            if (float.IsNaN(value))
+            {
+                Master.LogError($"Tried to set NaN gain, setting audio source to 0f: {Environment.StackTrace}");
+                value = 0f;
+            }
+            _gain = SharedAudioSystem.VolumeToGain(value);
+            RefreshGain();
+        }
     }
 
     /// <inheritdoc />
@@ -208,16 +217,6 @@ public abstract class BaseAudioSource : IAudioSource
             AL.GetSource(SourceHandle, ALSourcef.Gain, out var gain);
             Master._checkAlError();
             return gain;
-        }
-        set
-        {
-            if (float.IsNaN(value))
-            {
-                Master.LogError($"Tried to set NaN gain, setting audio source to 0f: {Environment.StackTrace}");
-                value = 0f;
-            }
-            _gain = value;
-            RefreshGain();
         }
     }
 

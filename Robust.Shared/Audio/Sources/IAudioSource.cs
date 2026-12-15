@@ -59,10 +59,10 @@ public interface IAudioSource : IDisposable
     /// <summary>
     /// Direct gain for audio.
     /// </summary>
-    float Gain { get; set; }
+    float Gain { get; }
 
     /// <summary>
-    /// Client-only gain. When setting, it is multiplied by the <see cref="Gain"/>
+    /// Client-only gain. When setting, it is multiplied by the <see cref="Volume"/>
     /// </summary>
     float BaseGain { get; set; }
 

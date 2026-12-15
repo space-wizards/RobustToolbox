@@ -59,6 +59,7 @@ END TEMPLATE-->
 * Entity prototypes now cache data needed for spawning, making it faster.
 * Bumped the string interning limit for prototypes significantly, reducing memory usage for prototypes.
 * Optimize occluder transforms in rendering.
+* Updated Lidgren to 49df30772596602127f7d806809e3170042d85e4
 
 
 ## 298.0.0

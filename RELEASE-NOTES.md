@@ -57,6 +57,7 @@ END TEMPLATE-->
 
 * Entity prototypes now cache data needed for spawning, making it faster.
 * Bumped the string interning limit for prototypes significantly, reducing memory usage for prototypes.
+* Optimize occluder transforms in rendering.
 
 
 ## 298.0.0

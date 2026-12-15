@@ -60,7 +60,7 @@ internal ref struct DistanceProxy
         {
             case ShapeType.Circle:
                 var circle = Unsafe.As<PhysShapeCircle>(shape);
-                Buffer._00 = circle.Position;
+                Buffer[0] = circle.Position;
                 Vertices = Buffer.AsSpan[..1];
                 Radius = circle.Radius;
                 break;
@@ -91,8 +91,8 @@ internal ref struct DistanceProxy
                 var chain = Unsafe.As<ChainShape>(shape);
                 Debug.Assert(0 <= index && index < chain.Vertices.Length);
 
-                Buffer._00 = chain.Vertices[index];
-                Buffer._01 = index + 1 < chain.Vertices.Length ? chain.Vertices[index + 1] : chain.Vertices[0];
+                Buffer[0] = chain.Vertices[index];
+                Buffer[1] = index + 1 < chain.Vertices.Length ? chain.Vertices[index + 1] : chain.Vertices[0];
                 Vertices = Buffer.AsSpan[..2];
 
                 Radius = chain.Radius;
@@ -100,8 +100,8 @@ internal ref struct DistanceProxy
             case ShapeType.Edge:
                 var edge = Unsafe.As<EdgeShape>(shape);
 
-                Buffer._00 = edge.Vertex1;
-                Buffer._01 = edge.Vertex2;
+                Buffer[0] = edge.Vertex1;
+                Buffer[1] = edge.Vertex2;
                 Vertices = Buffer.AsSpan[..2];
 
                 Radius = edge.Radius;
@@ -267,7 +267,7 @@ internal struct Simplex
         // If the cache is empty or invalid ...
         if (Count == 0)
         {
-            ref SimplexVertex v = ref V._00;
+            ref SimplexVertex v = ref V[0];
             v.IndexA = 0;
             v.IndexB = 0;
             Vector2 wALocal = proxyA.Vertices[0];
@@ -300,12 +300,12 @@ internal struct Simplex
         switch (Count)
         {
             case 1:
-                return -V._00.W;
+                return -V[0].W;
 
             case 2:
             {
-                Vector2 e12 = V._01.W - V._00.W;
-                float sgn = Vector2Helpers.Cross(e12, -V._00.W);
+                Vector2 e12 = V[1].W - V[0].W;
+                float sgn = Vector2Helpers.Cross(e12, -V[0].W);
                 if (sgn > 0.0f)
                 {
                     // Origin is left of e12.
@@ -343,10 +343,10 @@ internal struct Simplex
                 return Vector2.Zero;
 
             case 1:
-                return V._00.W;
+                return V[0].W;
 
             case 2:
-                return V._00.W * V._00.A + V._01.W * V._01.A;
+                return V[0].W * V[0].A + V[1].W * V[1].A;
 
             case 3:
                 return Vector2.Zero;
@@ -366,10 +366,10 @@ internal struct Simplex
                 return Vector2.Zero;
 
             case 1:
-                return s.V._00.W;
+                return s.V[0].W;
 
             case 2:
-                return Weight2(s.V._00.A, s.V._00.W, s.V._01.A, s.V._01.W);
+                return Weight2(s.V[0].A, s.V[0].W, s.V[1].A, s.V[1].W);
 
             case 3:
                 return Vector2.Zero;
@@ -389,17 +389,17 @@ internal struct Simplex
                 break;
 
             case 1:
-                a = s.V._00.WA;
-                b = s.V._00.WB;
+                a = s.V[0].WA;
+                b = s.V[0].WB;
                 break;
 
             case 2:
-                a = Weight2(s.V._00.A, s.V._00.WA, s.V._01.A, s.V._01.WA);
-                b = Weight2(s.V._00.A, s.V._00.WB, s.V._01.A, s.V._01.WB);
+                a = Weight2(s.V[0].A, s.V[0].WA, s.V[1].A, s.V[1].WA);
+                b = Weight2(s.V[0].A, s.V[0].WB, s.V[1].A, s.V[1].WB);
                 break;
 
             case 3:
-                a = Weight3(s.V._00.A, s.V._00.WA, s.V._01.A, s.V._01.WA, s.V._02.A, s.V._02.WA);
+                a = Weight3(s.V[0].A, s.V[0].WA, s.V[1].A, s.V[1].WA, s.V[2].A, s.V[2].WA);
                 // TODO_ERIN why are these not equal?
                 //*b = b2Weight3(s->v1.a, s->v1.wB, s->v2.a, s->v2.wB, s->v3.a, s->v3.wB);
                 b = a;
@@ -436,8 +436,8 @@ internal struct Simplex
     // a2 = d12_2 / d12
     public static void SolveSimplex2(ref Simplex s)
     {
-	    var w1 = s.V._00.W;
-	    var w2 = s.V._01.W;
+	    var w1 = s.V[0].W;
+	    var w2 = s.V[1].W;
 	    var e12 = Vector2.Subtract(w2, w1);
 
 	    // w1 region
@@ -445,7 +445,7 @@ internal struct Simplex
 	    if (d12_2 <= 0.0f)
 	    {
 		    // a2 <= 0, so we clamp it to 0
-		    s.V._00.A = 1.0f;
+		    s.V[0].A = 1.0f;
 		    s.Count = 1;
 		    return;
 	    }
@@ -455,24 +455,24 @@ internal struct Simplex
 	    if (d12_1 <= 0.0f)
 	    {
 		    // a1 <= 0, so we clamp it to 0
-		    s.V._01.A = 1.0f;
+		    s.V[1].A = 1.0f;
 		    s.Count = 1;
-		    s.V._00 = s.V._01;
+		    s.V[0] = s.V[1];
 		    return;
 	    }
 
 	    // Must be in e12 region.
 	    float inv_d12 = 1.0f / ( d12_1 + d12_2 );
-	    s.V._00.A = d12_1 * inv_d12;
-	    s.V._01.A = d12_2 * inv_d12;
+	    s.V[0].A = d12_1 * inv_d12;
+	    s.V[1].A = d12_2 * inv_d12;
 	    s.Count = 2;
     }
 
     public static void SolveSimplex3(ref Simplex s)
     {
-	    var w1 = s.V._00.W;
-        var w2 = s.V._01.W;
-        var w3 = s.V._02.W;
+	    var w1 = s.V[0].W;
+        var w2 = s.V[1].W;
+        var w3 = s.V[2].W;
 
 	    // Edge12
 	    // [1      1     ][a1] = [1]
@@ -514,7 +514,7 @@ internal struct Simplex
 	    // w1 region
 	    if (d12_2 <= 0.0f && d13_2 <= 0.0f)
 	    {
-		    s.V._00.A = 1.0f;
+		    s.V[0].A = 1.0f;
 		    s.Count = 1;
 		    return;
 	    }
@@ -523,8 +523,8 @@ internal struct Simplex
 	    if (d12_1 > 0.0f && d12_2 > 0.0f && d123_3 <= 0.0f)
 	    {
 		    float inv_d12 = 1.0f / ( d12_1 + d12_2 );
-		    s.V._00.A = d12_1 * inv_d12;
-		    s.V._01.A = d12_2 * inv_d12;
+		    s.V[0].A = d12_1 * inv_d12;
+		    s.V[1].A = d12_2 * inv_d12;
 		    s.Count = 2;
 		    return;
 	    }
@@ -533,28 +533,28 @@ internal struct Simplex
 	    if (d13_1 > 0.0f && d13_2 > 0.0f && d123_2 <= 0.0f)
 	    {
 		    float inv_d13 = 1.0f / ( d13_1 + d13_2 );
-		    s.V._00.A = d13_1 * inv_d13;
-		    s.V._02.A = d13_2 * inv_d13;
+		    s.V[0].A = d13_1 * inv_d13;
+		    s.V[2].A = d13_2 * inv_d13;
 		    s.Count = 2;
-		    s.V._01 = s.V._02;
+		    s.V[1] = s.V[2];
 		    return;
 	    }
 
 	    // w2 region
 	    if (d12_1 <= 0.0f && d23_2 <= 0.0f)
 	    {
-		    s.V._01.A = 1.0f;
+		    s.V[1].A = 1.0f;
 		    s.Count = 1;
-		    s.V._00 = s.V._01;
+		    s.V[0] = s.V[1];
 		    return;
 	    }
 
 	    // w3 region
 	    if (d13_1 <= 0.0f && d23_1 <= 0.0f)
 	    {
-		    s.V._02.A = 1.0f;
+		    s.V[2].A = 1.0f;
 		    s.Count = 1;
-		    s.V._00 = s.V._02;
+		    s.V[0] = s.V[2];
 		    return;
 	    }
 
@@ -562,18 +562,18 @@ internal struct Simplex
 	    if (d23_1 > 0.0f && d23_2 > 0.0f && d123_1 <= 0.0f)
 	    {
 		    float inv_d23 = 1.0f / ( d23_1 + d23_2 );
-		    s.V._01.A = d23_1 * inv_d23;
-		    s.V._02.A = d23_2 * inv_d23;
+		    s.V[1].A = d23_1 * inv_d23;
+		    s.V[2].A = d23_2 * inv_d23;
 		    s.Count = 2;
-		    s.V._00 = s.V._02;
+		    s.V[0] = s.V[2];
 		    return;
 	    }
 
 	    // Must be in triangle123
 	    float inv_d123 = 1.0f / (d123_1 + d123_2 + d123_3);
-	    s.V._00.A = d123_1 * inv_d123;
-	    s.V._01.A = d123_2 * inv_d123;
-	    s.V._02.A = d123_3 * inv_d123;
+	    s.V[0].A = d123_1 * inv_d123;
+	    s.V[1].A = d123_2 * inv_d123;
+	    s.V[2].A = d123_3 * inv_d123;
 	    s.Count = 3;
     }
 
@@ -588,17 +588,17 @@ internal struct Simplex
                 break;
 
             case 1:
-                pA = V._00.WA;
-                pB = V._00.WB;
+                pA = V[0].WA;
+                pB = V[0].WB;
                 break;
 
             case 2:
-                pA = V._00.WA * V._00.A + V._01.WA * V._01.A;
-                pB = V._00.WB * V._00.A + V._01.WB * V._01.A;
+                pA = V[0].WA * V[0].A + V[1].WA * V[1].A;
+                pB = V[0].WB * V[0].A + V[1].WB * V[1].A;
                 break;
 
             case 3:
-                pA = V._00.WA * V._00.A + V._01.WA * V._01.A + V._02.WA * V._02.A;
+                pA = V[0].WA * V[0].A + V[1].WA * V[1].A + V[2].WA * V[2].A;
                 pB = pA;
                 break;
 
@@ -618,10 +618,10 @@ internal struct Simplex
                 return 0.0f;
 
             case 2:
-                return (V._00.W - V._01.W).Length();
+                return (V[0].W - V[1].W).Length();
 
             case 3:
-                return Vector2Helpers.Cross(V._01.W - V._00.W, V._02.W - V._00.W);
+                return Vector2Helpers.Cross(V[1].W - V[0].W, V[2].W - V[0].W);
 
             default:
                 Debug.Assert(false);
@@ -655,8 +655,8 @@ internal struct Simplex
 
     internal void Solve2()
     {
-        Vector2 w1 = V._00.W;
-        Vector2 w2 = V._01.W;
+        Vector2 w1 = V[0].W;
+        Vector2 w2 = V[1].W;
         Vector2 e12 = w2 - w1;
 
         // w1 region
@@ -664,9 +664,9 @@ internal struct Simplex
         if (d12_2 <= 0.0f)
         {
             // a2 <= 0, so we clamp it to 0
-            SimplexVertex v0 = V._00;
+            SimplexVertex v0 = V[0];
             v0.A = 1.0f;
-            V._00 = v0;
+            V[0] = v0;
             Count = 1;
             return;
         }
@@ -676,22 +676,22 @@ internal struct Simplex
         if (d12_1 <= 0.0f)
         {
             // a1 <= 0, so we clamp it to 0
-            SimplexVertex v1 = V._01;
+            SimplexVertex v1 = V[1];
             v1.A = 1.0f;
-            V._01 = v1;
+            V[1] = v1;
             Count = 1;
-            V._00 = V._01;
+            V[0] = V[1];
             return;
         }
 
         // Must be in e12 region.
         float inv_d12 = 1.0f / (d12_1 + d12_2);
-        SimplexVertex v0_2 = V._00;
-        SimplexVertex v1_2 = V._01;
+        SimplexVertex v0_2 = V[0];
+        SimplexVertex v1_2 = V[1];
         v0_2.A = d12_1 * inv_d12;
         v1_2.A = d12_2 * inv_d12;
-        V._00 = v0_2;
-        V._01 = v1_2;
+        V[0] = v0_2;
+        V[1] = v1_2;
         Count = 2;
     }
 
@@ -702,9 +702,9 @@ internal struct Simplex
     // - inside the triangle
     internal void Solve3()
     {
-        Vector2 w1 = V._00.W;
-        Vector2 w2 = V._01.W;
-        Vector2 w3 = V._02.W;
+        Vector2 w1 = V[0].W;
+        Vector2 w2 = V[1].W;
+        Vector2 w3 = V[2].W;
 
         // Edge12
         // [1      1     ][a1] = [1]
@@ -746,9 +746,9 @@ internal struct Simplex
         // w1 region
         if (d12_2 <= 0.0f && d13_2 <= 0.0f)
         {
-            SimplexVertex v0_1 = V._00;
+            SimplexVertex v0_1 = V[0];
             v0_1.A = 1.0f;
-            V._00 = v0_1;
+            V[0] = v0_1;
             Count = 1;
             return;
         }
@@ -757,12 +757,12 @@ internal struct Simplex
         if (d12_1 > 0.0f && d12_2 > 0.0f && d123_3 <= 0.0f)
         {
             float inv_d12 = 1.0f / (d12_1 + d12_2);
-            SimplexVertex v0_2 = V._00;
-            SimplexVertex v1_2 = V._01;
+            SimplexVertex v0_2 = V[0];
+            SimplexVertex v1_2 = V[1];
             v0_2.A = d12_1 * inv_d12;
             v1_2.A = d12_2 * inv_d12;
-            V._00 = v0_2;
-            V._01 = v1_2;
+            V[0] = v0_2;
+            V[1] = v1_2;
             Count = 2;
             return;
         }
@@ -771,36 +771,36 @@ internal struct Simplex
         if (d13_1 > 0.0f && d13_2 > 0.0f && d123_2 <= 0.0f)
         {
             float inv_d13 = 1.0f / (d13_1 + d13_2);
-            SimplexVertex v0_3 = V._00;
-            SimplexVertex v2_3 = V._02;
+            SimplexVertex v0_3 = V[0];
+            SimplexVertex v2_3 = V[2];
             v0_3.A = d13_1 * inv_d13;
             v2_3.A = d13_2 * inv_d13;
-            V._00 = v0_3;
-            V._02 = v2_3;
+            V[0] = v0_3;
+            V[2] = v2_3;
             Count = 2;
-            V._01 = V._02;
+            V[1] = V[2];
             return;
         }
 
         // w2 region
         if (d12_1 <= 0.0f && d23_2 <= 0.0f)
         {
-            SimplexVertex v1_4 = V._01;
+            SimplexVertex v1_4 = V[1];
             v1_4.A = 1.0f;
-            V._01 = v1_4;
+            V[1] = v1_4;
             Count = 1;
-            V._00 = V._01;
+            V[0] = V[1];
             return;
         }
 
         // w3 region
         if (d13_1 <= 0.0f && d23_1 <= 0.0f)
         {
-            SimplexVertex v2_5 = V._02;
+            SimplexVertex v2_5 = V[2];
             v2_5.A = 1.0f;
-            V._02 = v2_5;
+            V[2] = v2_5;
             Count = 1;
-            V._00 = V._02;
+            V[0] = V[2];
             return;
         }
 
@@ -808,28 +808,28 @@ internal struct Simplex
         if (d23_1 > 0.0f && d23_2 > 0.0f && d123_1 <= 0.0f)
         {
             float inv_d23 = 1.0f / (d23_1 + d23_2);
-            SimplexVertex v1_6 = V._01;
-            SimplexVertex v2_6 = V._02;
+            SimplexVertex v1_6 = V[1];
+            SimplexVertex v2_6 = V[2];
             v1_6.A = d23_1 * inv_d23;
             v2_6.A = d23_2 * inv_d23;
-            V._01 = v1_6;
-            V._02 = v2_6;
+            V[1] = v1_6;
+            V[2] = v2_6;
             Count = 2;
-            V._00 = V._02;
+            V[0] = V[2];
             return;
         }
 
         // Must be in triangle123
         float inv_d123 = 1.0f / (d123_1 + d123_2 + d123_3);
-        SimplexVertex v0_7 = V._00;
-        SimplexVertex v1_7 = V._01;
-        SimplexVertex v2_7 = V._02;
+        SimplexVertex v0_7 = V[0];
+        SimplexVertex v1_7 = V[1];
+        SimplexVertex v2_7 = V[2];
         v0_7.A = d123_1 * inv_d123;
         v1_7.A = d123_2 * inv_d123;
         v2_7.A = d123_3 * inv_d123;
-        V._00 = v0_7;
-        V._01 = v1_7;
-        V._02 = v2_7;
+        V[0] = v0_7;
+        V[1] = v1_7;
+        V[2] = v2_7;
         Count = 3;
     }
 }

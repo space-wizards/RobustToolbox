@@ -4,10 +4,13 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
+using CommunityToolkit.HighPerformance;
 using JetBrains.Annotations;
 using Robust.Shared.GameStates;
 using Robust.Shared.IoC;
 using Robust.Shared.Log;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Physics.Components;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Reflection;
 using Robust.Shared.Serialization.Manager;
@@ -84,6 +87,8 @@ namespace Robust.Shared.GameObjects
 
         private IEnumerable<ComponentRegistration> AllRegistrations => _types.Values;
 
+        private readonly Type[] _forcedOrder = [typeof(MetaDataComponent), typeof(TransformComponent), typeof(PhysicsComponent)];
+
         private ComponentRegistration Register(Type type,
             CompIdx idx,
             Dictionary<string, ComponentRegistration> names,
@@ -130,9 +135,10 @@ namespace Robust.Shared.GameObjects
                 throw new InvalidOperationException($"{lowerCaseName} is already registered, previous: {prevName}");
 
             var unsaved = type.HasCustomAttribute<UnsavedComponentAttribute>();
+            var dense = type.HasCustomAttribute<DenseComponentAttribute>();
             var networked = type.HasCustomAttribute<NetworkedComponentAttribute>();
 
-            var registration = new ComponentRegistration(name, type, idx, unsaved)
+            var registration = new ComponentRegistration(name, type, idx, unsaved, dense)
             {
                 Networked = networked,
             };
@@ -458,7 +464,13 @@ namespace Robust.Shared.GameObjects
 
         public void DoAutoRegistrations()
         {
-            var types = _reflectionManager.FindTypesWithAttribute<RegisterComponentAttribute>().ToArray();
+            var types = _reflectionManager
+                .FindTypesWithAttribute<RegisterComponentAttribute>()
+                // These are already ordered in the CompIdx static constructor, but just for consistency
+                .OrderBy(t => _forcedOrder.IndexOf(t) is var index and >= 0 ? index : _forcedOrder.Length)
+                .ThenBy(t => t.Name, StringComparer.InvariantCultureIgnoreCase)
+                .ToArray();
+
             RegisterTypesInternal(types, false);
         }
 

@@ -72,6 +72,7 @@ internal sealed partial class ReplayPlaybackManager : IReplayPlaybackManager
                 return;
 
             _playing = value;
+            _timing.AnimationsPaused = !_playing;
 
             if (_playing)
             {
@@ -118,6 +119,7 @@ internal sealed partial class ReplayPlaybackManager : IReplayPlaybackManager
             throw new Exception($"Invalid runlevel: {_client.RunLevel}.");
 
         Replay = replay;
+        _timing.AnimationsPaused = !_playing;
         _controller.TickUpdateOverride += TickUpdateOverride;
 
         if (Replay.CurrentIndex < 0)
@@ -133,6 +135,7 @@ internal sealed partial class ReplayPlaybackManager : IReplayPlaybackManager
 
         var replay = Replay;
         _playing = false;
+        _timing.AnimationsPaused = false;
         Replay.CurrentIndex = -1;
         Replay = null;
         _controller.TickUpdateOverride -= TickUpdateOverride;

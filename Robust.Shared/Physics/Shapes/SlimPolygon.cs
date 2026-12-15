@@ -39,15 +39,15 @@ internal partial record struct SlimPolygon : IPhysShape
     {
         Radius = 0f;
 
-        _vertices._00 = box.BottomLeft;
-        _vertices._01 = box.BottomRight;
-        _vertices._02 = box.TopRight;
-        _vertices._03 = box.TopLeft;
+        _vertices[0] = box.BottomLeft;
+        _vertices[1] = box.BottomRight;
+        _vertices[2] = box.TopRight;
+        _vertices[3] = box.TopLeft;
 
-        _normals._00 = new Vector2(0.0f, -1.0f);
-        _normals._01 = new Vector2(1.0f, 0.0f);
-        _normals._02 = new Vector2(0.0f, 1.0f);
-        _normals._03 = new Vector2(-1.0f, 0.0f);
+        _normals[0] = new Vector2(0.0f, -1.0f);
+        _normals[1] = new Vector2(1.0f, 0.0f);
+        _normals[2] = new Vector2(0.0f, 1.0f);
+        _normals[3] = new Vector2(-1.0f, 0.0f);
         Centroid = box.Center;
     }
 
@@ -66,14 +66,14 @@ internal partial record struct SlimPolygon : IPhysShape
         }
         else
         {
-            _vertices._00 = new Vector2(x[0], y[0]);
-            _vertices._01 = new Vector2(x[1], y[1]);
-            _vertices._02 = new Vector2(x[2], y[2]);
-            _vertices._03 = new Vector2(x[3], y[3]);
+            _vertices[0] = new Vector2(x[0], y[0]);
+            _vertices[1] = new Vector2(x[1], y[1]);
+            _vertices[2] = new Vector2(x[2], y[2]);
+            _vertices[3] = new Vector2(x[3], y[3]);
         }
 
         Radius = 0f;
-        Centroid = (_vertices._00 + _vertices._02) / 2;
+        Centroid = (_vertices[0] + _vertices[2]) / 2;
 
         // TODO SIMD
         // Probably use a special case for SlimPolygon
@@ -98,14 +98,14 @@ internal partial record struct SlimPolygon : IPhysShape
         }
         else
         {
-            _vertices._00 = new Vector2(x[0], y[0]);
-            _vertices._01 = new Vector2(x[1], y[1]);
-            _vertices._02 = new Vector2(x[2], y[2]);
-            _vertices._03 = new Vector2(x[3], y[3]);
+            _vertices[0] = new Vector2(x[0], y[0]);
+            _vertices[1] = new Vector2(x[1], y[1]);
+            _vertices[2] = new Vector2(x[2], y[2]);
+            _vertices[3] = new Vector2(x[3], y[3]);
         }
 
         Radius = 0f;
-        Centroid = (_vertices._00 + _vertices._02) / 2;
+        Centroid = (_vertices[0] + _vertices[2]) / 2;
 
         // TODO SIMD
         // Probably use a special case for SlimPolygon

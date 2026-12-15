@@ -14,7 +14,7 @@ Don't change the format without looking at the script!
 
 ### New features
 
-* Made `WordWrap` public.
+*None yet*
 
 ### Bugfixes
 
@@ -35,6 +35,29 @@ END TEMPLATE-->
 
 ### Breaking changes
 
+*None yet*
+
+### New features
+
+*None yet*
+
+### Bugfixes
+
+*None yet*
+
+### Other
+
+*None yet*
+
+### Internal
+
+*None yet*
+
+
+## 299.0.0
+
+### Breaking changes
+
 * PlacementManager is now PlacementSystem. All of its prior `NetMessages` are `EntityEventArgs` and it needs to be treated as a system dependency.
 * Removed `MsgState.ReliableThreshold`. Game states are no longer sent reliably due to size.
 * Lidgren now fragments unreliable messages larger than the MTU (`NetUnreliableSizeBehaviour.NormalFragmentation`) instead of sending them as one oversized datagram.
@@ -42,6 +65,7 @@ END TEMPLATE-->
 
 ### New features
 
+* Made `WordWrap` public.
 * You can now drag tile placement without creating additional grids with placement.
 * ReplayControlWidget now has a game.time_scale slider.
 * `IFileDialogManager.SaveFile` has a new optional `appendExtension` parameter. When true, the selected filter's extension is appended if the chosen name has none of the filters' extensions, unless that would select a file that already exists.

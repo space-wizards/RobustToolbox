@@ -202,6 +202,17 @@ namespace Robust.Client.Graphics.Clyde
             return new DummyTexture((image.Width, image.Height));
         }
 
+        public PrimitiveBuffer CreatePrimitiveBuffer(ReadOnlySpan<ushort> indices, ReadOnlySpan<DrawVertexUV2DColor> vertices)
+        {
+            PrimitiveBuffer.ValidateGeometry(indices, vertices);
+            return new DummyPrimitiveBuffer(indices.Length);
+        }
+
+        private sealed class DummyPrimitiveBuffer(int indexCount) : PrimitiveBuffer(indexCount)
+        {
+            private protected override void Release() { }
+        }
+
         public OwnedTexture CreateBlankTexture<T>(
             Vector2i size,
             string? name = null,

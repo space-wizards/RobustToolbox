@@ -212,6 +212,7 @@ namespace Robust.Client.Graphics.Clyde
             FlushShaderInstanceDispose();
             FlushRenderTargetDispose();
             FlushTextureDispose();
+            FlushPrimitiveBufferDispose();
             FlushViewportDispose();
         }
 

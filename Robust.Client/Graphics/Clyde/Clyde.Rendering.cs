@@ -305,7 +305,7 @@ namespace Robust.Client.Graphics.Clyde
         {
             var loadedTexture = _loadedTextures[command.TextureId];
 
-            BindVertexArray(BatchVAO.Handle);
+            BindVertexArray(command.VertexArray);
             CheckGlError();
 
             var (program, loaded) = ActivateShaderInstance(command.ShaderInstance);
@@ -968,19 +968,7 @@ namespace Robust.Client.Graphics.Clyde
 
             BatchVertexIndex += vertices.Length;
 
-            ref var command = ref AllocRenderCommand(RenderCommandType.DrawBatch);
-
-            command.DrawBatch.Indexed = true;
-            command.DrawBatch.StartIndex = BatchIndexIndex;
-            command.DrawBatch.PrimitiveType = MapDrawToBatchPrimitiveType(primitiveTopology);
-            command.DrawBatch.TextureId = textureId;
-            command.DrawBatch.ShaderInstance = _queuedShader;
-
-            command.DrawBatch.Count = indices.Length;
-            command.DrawBatch.ModelMatrix = _currentMatrixModel;
-
-            _debugStats.LastBatches += 1;
-            _debugStats.LastClydeDrawCalls += 1;
+            QueuePrimitives(primitiveTopology, textureId, BatchVAO.Handle, true, BatchIndexIndex, indices.Length);
             BatchIndexIndex += indices.Length;
         }
 
@@ -994,20 +982,27 @@ namespace Robust.Client.Graphics.Clyde
 
             vertices.CopyTo(BatchVertexData.AsSpan(BatchVertexIndex));
 
-            ref var command = ref AllocRenderCommand(RenderCommandType.DrawBatch);
+            QueuePrimitives(primitiveTopology, textureId, BatchVAO.Handle, false, BatchVertexIndex, vertices.Length);
+            BatchVertexIndex += vertices.Length;
+        }
 
-            command.DrawBatch.Indexed = false;
-            command.DrawBatch.StartIndex = BatchVertexIndex;
-            command.DrawBatch.PrimitiveType = MapDrawToBatchPrimitiveType(primitiveTopology);
+        private void QueuePrimitives(DrawPrimitiveTopology topology, ClydeHandle textureId, uint vertexArray,
+            bool indexed, int start, int count)
+        {
+            var primitiveType = MapDrawToBatchPrimitiveType(topology);
+            ref var command = ref AllocRenderCommand(RenderCommandType.DrawBatch);
+            command.DrawBatch.VertexArray = vertexArray;
+            command.DrawBatch.Indexed = indexed;
+            command.DrawBatch.StartIndex = start;
+            command.DrawBatch.PrimitiveType = primitiveType;
             command.DrawBatch.TextureId = textureId;
             command.DrawBatch.ShaderInstance = _queuedShader;
-
-            command.DrawBatch.Count = vertices.Length;
+            command.DrawBatch.ScreenUvRect = _queuedScreenUvRect;
+            command.DrawBatch.Count = count;
             command.DrawBatch.ModelMatrix = _currentMatrixModel;
 
             _debugStats.LastBatches += 1;
             _debugStats.LastClydeDrawCalls += 1;
-            BatchVertexIndex += vertices.Length;
         }
 
         private static BatchPrimitiveType MapDrawToBatchPrimitiveType(DrawPrimitiveTopology topology)
@@ -1172,6 +1167,7 @@ namespace Robust.Client.Graphics.Clyde
 
             ref var command = ref AllocRenderCommand(RenderCommandType.DrawBatch);
 
+            command.DrawBatch.VertexArray = BatchVAO.Handle;
             command.DrawBatch.Indexed = indexed;
             command.DrawBatch.StartIndex = metaData.StartIndex;
             command.DrawBatch.PrimitiveType = metaData.PrimitiveType;
@@ -1367,6 +1363,7 @@ namespace Robust.Client.Graphics.Clyde
         {
             public ClydeHandle TextureId;
             public ClydeHandle ShaderInstance;
+            public uint VertexArray;
 
             public int StartIndex;
             public int Count;

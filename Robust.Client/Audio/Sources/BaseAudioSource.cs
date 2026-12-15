@@ -29,14 +29,20 @@ public abstract class BaseAudioSource : IAudioSource
     internal readonly AudioManager Master;
 
     /// <summary>
-    /// Prior gain that was set.
+    /// Additional gain for the client and the server.
     /// </summary>
-    private float _gain;
+    private float _gain = 1f;
 
+    /// <summary>
+    /// The base gain that only the client can change.
+    /// </summary>
     private float _baseGain = 1f;
 
     private float _occlusion;
 
+    /// <summary>
+    /// The occlusion used to calculate the final gain.
+    /// </summary>
     private float _gainOcclusion = 1f;
 
     private bool IsEfxSupported => Master.IsEfxSupported;
@@ -45,7 +51,6 @@ public abstract class BaseAudioSource : IAudioSource
     {
         Master = master;
         SourceHandle = sourceHandle;
-        AL.GetSource(SourceHandle, ALSourcef.Gain, out _gain);
     }
 
     /// <inheritdoc />

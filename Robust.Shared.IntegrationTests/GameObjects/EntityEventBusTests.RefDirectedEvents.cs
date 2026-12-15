@@ -34,6 +34,34 @@ namespace Robust.UnitTesting.Shared.GameObjects
             Assert.That(testEvent.TestNumber, Is.EqualTo(10));
         }
 
+        /// <summary>
+        /// Boxed struct events raised through the object overloads should have handlers receive the boxed value NOT the object reference.
+        /// </summary>
+        [Test]
+        public void SubscribeCompRefDirectedEventBoxed()
+        {
+            var simulation = RobustServerSimulation
+                .NewSimulation()
+                .RegisterComponents(factory => factory.RegisterClass<DummyComponent>())
+                .RegisterEntitySystems(factory => factory.LoadExtraSystemType<SubscribeCompRefDirectedEventSystem>())
+                .InitializeInstance();
+
+            var entMan = simulation.Resolve<IEntityManager>();
+            var mapSys = entMan.System<SharedMapSystem>();
+            mapSys.CreateMap(out var map);
+            var entity = entMan.Spawn(null, new MapCoordinates(0, 0, map));
+            entMan.AddComponent<DummyComponent>(entity);
+            var eventBus = entMan.EventBus;
+
+            object boxed = new TestStructEvent {TestNumber = 5};
+            eventBus.RaiseLocalEvent(entity, boxed, true);
+            Assert.That(((TestStructEvent) boxed).TestNumber, Is.EqualTo(10));
+
+            object refBoxed = new TestStructEvent {TestNumber = 5};
+            eventBus.RaiseLocalEvent(entity, ref refBoxed, true);
+            Assert.That(((TestStructEvent) refBoxed).TestNumber, Is.EqualTo(10));
+        }
+
         [Reflect(false)]
         private sealed class SubscribeCompRefDirectedEventSystem : EntitySystem
         {

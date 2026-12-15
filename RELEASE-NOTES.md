@@ -48,6 +48,7 @@ END TEMPLATE-->
 * Fix a crash when opening multiple popout windows at once.
 * ClientGameStateManager will now drop predicted deletions if they occur while an entity is detached to nullspace due to PVS.
 * Fix boxed struct events raised through the directed `RaiseLocalEvent(EntityUid, object)` causing memory corruption.
+* Fix replay entities being map-init on the client, causing playback differences.
 
 ### Other
 
@@ -56,7 +57,7 @@ END TEMPLATE-->
 ### Internal
 
 * Entity prototypes now cache data needed for spawning, making it faster.
-* Intermediate archetypes no longer receive event table slots, saving memory.
+* Bumped the string interning limit for prototypes significantly, reducing memory usage for prototypes.
 
 
 ## 298.0.0

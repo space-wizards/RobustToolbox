@@ -35,17 +35,24 @@ END TEMPLATE-->
 
 ### Breaking changes
 
-*None yet*
+* Removed `MsgState.ReliableThreshold`. Game states are no longer sent reliably due to size.
+* Lidgren now fragments unreliable messages larger than the MTU (`NetUnreliableSizeBehaviour.NormalFragmentation`) instead of sending them as one oversized datagram.
+* Comp registration order is now consistent, ordered alphabetically. MetaData, Transform, and Physics are always registered first, in that order. This makes it so starting components is always done in the same order consistently across client, server, and instances of the game. This affects the order in which an entity's components are started, and the order in which components receive events, if no explicit ordering is specified for them in an entity system. To fix any bugs from this, either specify the order in which components should receive events, using before: and after: in RaiseLocalEvent, or make the code that runs when those events are raised not order-dependant.
 
 ### New features
 
 * ReplayControlWidget now has a game.time_scale slider.
+* Add `GetWorldMatrix` and `GetRelativeMatrix` methods to get matrices where you have an ancestor's existing matrix or to get one relative to them.
 
 ### Bugfixes
 
 * Fix replay writing returning the TCS before writing is finished.
 * Prototype validation now reports prototypes that fail to be read e.g. because a required data-field is missing. These errors were being silently discarded.
 * Fix a crash when opening multiple popout windows at once.
+* ClientGameStateManager will now drop predicted deletions if they occur while an entity is detached to nullspace due to PVS.
+* Fix boxed struct events raised through the directed `RaiseLocalEvent(EntityUid, object)` causing memory corruption.
+* Fix replay entities being map-init on the client, causing playback differences.
+* From the game state change the game should be significantly more resilient to packet loss.
 
 ### Other
 
@@ -53,7 +60,10 @@ END TEMPLATE-->
 
 ### Internal
 
-*None yet*
+* Entity prototypes now cache data needed for spawning, making it faster.
+* Bumped the string interning limit for prototypes significantly, reducing memory usage for prototypes.
+* Optimize occluder transforms in rendering.
+* Updated Lidgren to 49df30772596602127f7d806809e3170042d85e4
 
 
 ## 298.0.0

@@ -26,6 +26,8 @@ internal sealed class Archetype
     public readonly Dictionary<int, int> AddEdges = new();
     public readonly Dictionary<int, int> RemoveEdges = new();
 
+    public int DispatchIndex = -1;
+
     public Archetype(ulong[] mask)
     {
         Mask = mask;

@@ -1010,7 +1010,7 @@ namespace Robust.Shared.GameObjects
             var entity = AllocEntity(prototype, out metadata);
             try
             {
-                EntityPrototype.LoadEntity((entity, metadata), ComponentFactory, this, _serManager, context);
+                EntityPrototype.LoadEntity((entity, metadata), ComponentFactory, this, (SerializationManager) _serManager, context);
                 return entity;
             }
             catch (Exception e)

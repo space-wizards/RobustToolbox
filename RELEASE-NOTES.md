@@ -36,19 +36,6 @@ END TEMPLATE-->
 ### Breaking changes
 
 * PlacementManager is now PlacementSystem. All of its prior `NetMessages` are `EntityEventArgs` and it needs to be treated as a system dependency.
-
-### New features
-
-* You can now drag tile placement without creating additional grids with placement.
-* Removed `MsgState.ReliableThreshold`. Game states are no longer sent reliably due to size.
-* Lidgren now fragments unreliable messages larger than the MTU (`NetUnreliableSizeBehaviour.NormalFragmentation`) instead of sending them as one oversized datagram.
-* Comp registration order is now consistent, ordered alphabetically. MetaData, Transform, and Physics are always registered first, in that order. This makes it so starting components is always done in the same order consistently across client, server, and instances of the game. This affects the order in which an entity's components are started, and the order in which components receive events, if no explicit ordering is specified for them in an entity system. To fix any bugs from this, either specify the order in which components should receive events, using before: and after: in RaiseLocalEvent, or make the code that runs when those events are raised not order-dependant.
-
-### New features
-
-### Breaking changes
-
-* PlacementManager is now PlacementSystem. All of its prior `NetMessages` are `EntityEventArgs` and it needs to be treated as a system dependency.
 * Removed `MsgState.ReliableThreshold`. Game states are no longer sent reliably due to size.
 * Lidgren now fragments unreliable messages larger than the MTU (`NetUnreliableSizeBehaviour.NormalFragmentation`) instead of sending them as one oversized datagram.
 * Comp registration order is now consistent, ordered alphabetically. MetaData, Transform, and Physics are always registered first, in that order. This makes it so starting components is always done in the same order consistently across client, server, and instances of the game. This affects the order in which an entity's components are started, and the order in which components receive events, if no explicit ordering is specified for them in an entity system. To fix any bugs from this, either specify the order in which components should receive events, using before: and after: in RaiseLocalEvent, or make the code that runs when those events are raised not order-dependant.

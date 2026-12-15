@@ -1,13 +1,17 @@
 using System;
 using System.Collections.Generic;
 using Robust.Client.Animations;
+using Robust.Client.Timing;
 using Robust.Shared.GameObjects;
+using Robust.Shared.IoC;
 using Robust.Shared.Utility;
 
 namespace Robust.Client.GameObjects
 {
     public sealed partial class AnimationPlayerSystem : EntitySystem
     {
+        [Dependency] private IClientGameTiming _timing = default!;
+
         private readonly List<Entity<AnimationPlayerComponent>> _activeAnimations = new();
 
         private EntityQuery<AnimationPlayerComponent> _playerQuery;
@@ -22,6 +26,8 @@ namespace Robust.Client.GameObjects
 
         public override void FrameUpdate(float frameTime)
         {
+            frameTime *= _timing.AnimationSpeed;
+
             // TODO: Active or something idk.
             for (var i = 0; i < _activeAnimations.Count; i++)
             {

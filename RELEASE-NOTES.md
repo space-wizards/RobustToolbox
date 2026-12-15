@@ -42,6 +42,7 @@ END TEMPLATE-->
 ### New features
 
 * ReplayControlWidget now has a game.time_scale slider.
+* `IFileDialogManager.SaveFile` has a new optional `appendExtension` parameter. When true, the selected filter's extension is appended if the chosen name has none of the filters' extensions, unless that would select a file that already exists.
 * Add `GetWorldMatrix` and `GetRelativeMatrix` methods to get matrices where you have an ancestor's existing matrix or to get one relative to them.
 
 ### Bugfixes

@@ -107,6 +107,9 @@ namespace Robust.Client.Graphics.Clyde
                 // Wait for it to let go of the window's GL context, which gets destroyed along with the window.
                 data.BlitThread?.Join();
 
+                // Free the window's render texture now, instead of whenever the GC gets to its finalizer.
+                data.RenderTexture?.Dispose();
+
                 _windowData.Remove(reg.Id);
             }
 

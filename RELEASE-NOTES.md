@@ -41,6 +41,7 @@ END TEMPLATE-->
 
 ### New features
 
+* ReplayControlWidget now has a game.time_scale slider.
 * Add `GetWorldMatrix` and `GetRelativeMatrix` methods to get matrices where you have an ancestor's existing matrix or to get one relative to them.
 
 ### Bugfixes

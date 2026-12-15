@@ -81,6 +81,6 @@ public interface IFileDialogManager
 /// </summary>
 internal interface IFileDialogManagerImplementation
 {
-    Task<(string?, int)> OpenFile(FileDialogFilters? filters);
-    Task<(string?, int)> SaveFile(FileDialogFilters? filters);
+    Task<(string? Path, int FilterIndex)> OpenFile(FileDialogFilters? filters);
+    Task<(string? Path, int FilterIndex)> SaveFile(FileDialogFilters? filters);
 }

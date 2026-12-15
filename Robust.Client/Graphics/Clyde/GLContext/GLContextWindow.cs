@@ -104,6 +104,8 @@ namespace Robust.Client.Graphics.Clyde
                 data.BlitDoneEvent?.Set();
                 // Set events so blit thread properly wakes up and notices it needs to shut down.
                 data.BlitStartEvent?.Set();
+                // Wait for it to let go of the window's GL context, which gets destroyed along with the window.
+                data.BlitThread?.Join();
 
                 _windowData.Remove(reg.Id);
             }
@@ -328,8 +330,12 @@ namespace Robust.Client.Graphics.Clyde
                 }
             }
 
-            private static void BlitThreadCleanup(WindowData reg)
+            private void BlitThreadCleanup(WindowData reg)
             {
+                // Let go of the window's GL context so the window thread can destroy it.
+                // WGL won't delete a context that is current on another thread.
+                Clyde._windowing!.GLMakeContextCurrent(null);
+
                 reg.BlitDoneEvent!.Dispose();
                 reg.BlitStartEvent!.Dispose();
             }

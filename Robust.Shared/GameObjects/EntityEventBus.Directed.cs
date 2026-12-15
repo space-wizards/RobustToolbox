@@ -221,7 +221,7 @@ namespace Robust.Shared.GameObjects
         public void RaiseLocalEvent(EntityUid uid, object args, bool broadcast = false)
         {
             var type = args.GetType();
-            ref var unitRef = ref Unsafe.As<object, Unit>(ref args);
+            ref var unitRef = ref ExtractUnitRef(ref args, type);
 
             RaiseLocalEventCore(uid, ref unitRef, _eventData.GetValueOrDefault(type), broadcast);
         }
@@ -237,7 +237,7 @@ namespace Robust.Shared.GameObjects
         public void RaiseLocalEvent(EntityUid uid, ref object args, bool broadcast = false)
         {
             var type = args.GetType();
-            ref var unitRef = ref Unsafe.As<object, Unit>(ref args);
+            ref var unitRef = ref ExtractUnitRef(ref args, type);
 
             RaiseLocalEventCore(uid, ref unitRef, _eventData.GetValueOrDefault(type), broadcast);
         }

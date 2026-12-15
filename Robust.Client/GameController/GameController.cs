@@ -12,7 +12,6 @@ using Robust.Client.GameStates;
 using Robust.Client.Graphics;
 using Robust.Client.Input;
 using Robust.Client.Network.Transfer;
-using Robust.Client.Placement;
 using Robust.Client.Replays.Loading;
 using Robust.Client.Replays.Playback;
 using Robust.Client.ResourceManagement;
@@ -68,7 +67,6 @@ namespace Robust.Client
         [Dependency] private IClientConsoleHost _console = default!;
         [Dependency] private ITimerManager _timerManager = default!;
         [Dependency] private IClientEntityManager _entityManager = default!;
-        [Dependency] private IPlacementManager _placementManager = default!;
         [Dependency] private IClientGameStateManager _gameStateManager = default!;
         [Dependency] private IOverlayManagerInternal _overlayManager = default!;
         [Dependency] private ILogManager _logManager = default!;
@@ -147,7 +145,7 @@ namespace Robust.Client
         {
             DebugTools.AssertNotNull(_resourceManifest);
 
-            _loadscr.Initialize(41);
+            _loadscr.Initialize(40);
 
             _loadscr.BeginLoadingSection("Init graphics", dontRender: true);
             _clyde.InitializePostWindowing();
@@ -237,7 +235,6 @@ namespace Robust.Client
             _loadscr.LoadingStep(_eyeManager.Initialize, _eyeManager);
             _loadscr.LoadingStep(_entityManager.Initialize, _entityManager);
             _loadscr.LoadingStep(_gameStateManager.Initialize, _gameStateManager);
-            _loadscr.LoadingStep(_placementManager.Initialize, _placementManager);
             _loadscr.LoadingStep(_viewVariablesManager.Initialize, _viewVariablesManager);
             _loadscr.LoadingStep(_scriptClient.Initialize, _scriptClient);
             _loadscr.LoadingStep(_client.Initialize, _client);
@@ -669,11 +666,6 @@ namespace Robust.Client
 
             if (_client.RunLevel >= ClientRunLevel.Connected)
             {
-                using (_prof.Group("Placement"))
-                {
-                    _placementManager.FrameUpdate(frameEventArgs);
-                }
-
                 using (_prof.Group("Entity"))
                 {
                     _entityManager.FrameUpdate(frameEventArgs.DeltaSeconds);

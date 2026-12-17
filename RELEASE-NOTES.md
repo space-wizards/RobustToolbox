@@ -47,7 +47,7 @@ END TEMPLATE-->
 
 ### Other
 
-*None yet*
+* Raised the default `net.pvs_unacked_enter_budget` from 250 to 500. This should cover up to 330ms ping with the same pop-in rate as before unreliable states.
 
 ### Internal
 

@@ -29,11 +29,6 @@ namespace Robust.Server.GameStates;
 internal sealed partial class PvsSystem : EntitySystem
 {
     [Dependency] private IConfigurationManager _configManager = default!;
-
-    /// <summary>
-    /// <see cref="CVars.NetPvsUnackedEnterBudget"/>.
-    /// </summary>
-    private int _unackedEnterBudget;
     [Dependency] private IServerEntityNetworkManager _netEntMan = default!;
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private IParallelManager _parallelManager = default!;
@@ -64,6 +59,11 @@ internal sealed partial class PvsSystem : EntitySystem
     /// Is view culling enabled, or will we send the whole map?
     /// </summary>
     public bool CullingEnabled { get; private set; }
+
+    /// <summary>
+    /// <see cref="CVars.NetPvsUnackedEnterBudget"/>.
+    /// </summary>
+    private int _unackedEnterBudget;
 
     /// <summary>
     /// Size of the side of the view bounds square. Related to <see cref="CVars.NetMaxUpdateRange"/>

@@ -39,11 +39,12 @@ END TEMPLATE-->
 
 ### New features
 
-*None yet*
+* Input commands are now sent unreliably with every command the server hasn't acknowledged repeated each tick, instead of once over a reliable channel. A lost packet now costs one tick instead of a resend round trip which stops your own character rubber-banding on lossy connections. Set `net.input_redundant` to false to go back to reliable inputs.
+* Predictive events can opt into the same treatment with `[RedundantPredictiveEvent]`; they are sent with the input commands and repeated until acknowledged. Meant for events raised every tick like, inputs.
 
 ### Bugfixes
 
-*None yet*
+* The server now only acknowledges a client message sequence once every earlier one has been processed.
 
 ### Other
 

@@ -45,6 +45,7 @@ END TEMPLATE-->
 ### Bugfixes
 
 * The server now only acknowledges a client message sequence once every earlier one has been processed.
+* Cache soundfonts to avoid re-parsing packaged ones and stalling the game thread.
 
 ### Other
 

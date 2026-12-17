@@ -41,6 +41,7 @@ END TEMPLATE-->
 
 * Input commands are now sent unreliably with every command the server hasn't acknowledged repeated each tick, instead of once over a reliable channel. A lost packet now costs one tick instead of a resend round trip which stops your own character rubber-banding on lossy connections. Set `net.input_redundant` to false to go back to reliable inputs.
 * Predictive events can opt into the same treatment with `[RedundantPredictiveEvent]`; they are sent with the input commands and repeated until acknowledged. Meant for events raised every tick like, inputs.
+* Added `net.pvs_unacked_enter_budget` (default 250): the most entering entities a client can queue while waiting for an ack in high load / ping situations.
 
 ### Bugfixes
 
@@ -53,7 +54,7 @@ END TEMPLATE-->
 
 ### Internal
 
-*None yet*
+* Reduce PVS lock-contention over `RobustSerializer` stats.
 
 
 ## 299.0.0

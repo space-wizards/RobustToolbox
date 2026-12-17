@@ -439,6 +439,10 @@ namespace Robust.Client.Graphics.Clyde
             {
             }
 
+            private protected override void SetDepthImpl(DepthParameters value)
+            {
+            }
+
             public override void Dispose()
             {
             }

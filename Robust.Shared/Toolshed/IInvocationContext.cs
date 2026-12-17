@@ -24,6 +24,13 @@ public interface IInvocationContext
     /// </remarks>
     public bool CheckInvokable(CommandSpec command, out IConError? error)
     {
+        // A null session means "server console". A player context that lost its session must never get that.
+        if (User != null && Session == null)
+        {
+            error = new DetachedSessionError();
+            return false;
+        }
+
         return Toolshed.CheckInvokable(command, Session, out error);
     }
 

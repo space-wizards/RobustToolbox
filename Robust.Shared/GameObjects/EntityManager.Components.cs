@@ -173,13 +173,13 @@ namespace Robust.Shared.GameObjects
 
             // Initialize() can modify the collection of components. Copy them.
             FixedArray32<IComponent?> compsFixed = default;
-            var comps = CopyComponents(uid, compsFixed.AsSpan, out var rented);
+            var comps = CopyComponents(uid, compsFixed.AsSpan, out var types, out var rented);
             try
             {
-                foreach (var comp in comps)
+                for (var i = 0; i < comps.Length; i++)
                 {
-                    if (comp is {LifeStage: ComponentLifeStage.Added})
-                        LifeInitialize(uid, comp, _componentFactory.GetIndex(comp.GetType()));
+                    if (comps[i] is {LifeStage: ComponentLifeStage.Added} comp)
+                        LifeInitialize(uid, comp, types[i]);
                 }
             }
             finally
@@ -209,14 +209,14 @@ namespace Robust.Shared.GameObjects
             // Startup() can modify _components
             // This code can only handle additions to the list. Is there a better way? Probably not.
             FixedArray32<IComponent?> compsFixed = default;
-            var comps = CopyComponents(uid, compsFixed.AsSpan, out var rented);
+            var comps = CopyComponents(uid, compsFixed.AsSpan, out var types, out var rented);
 
             try
             {
-                foreach (var comp in comps)
+                for (var i = 0; i < comps.Length; i++)
                 {
-                    if (comp is { LifeStage: ComponentLifeStage.Initialized })
-                        LifeStartup(uid, comp, _componentFactory.GetIndex(comp.GetType()));
+                    if (comps[i] is { LifeStage: ComponentLifeStage.Initialized } comp)
+                        LifeStartup(uid, comp, types[i]);
                 }
             }
             finally
@@ -368,6 +368,22 @@ namespace Robust.Shared.GameObjects
             AddComponentInternal(uid, component, overwrite, false, metadata);
         }
 
+        /// <summary>
+        /// Adds a new component when its registration is already known. The component's owner must already be set.
+        /// </summary>
+        internal void AddComponentFromPlan(
+            EntityUid uid,
+            IComponent component,
+            ComponentRegistration reg,
+            MetaDataComponent metadata,
+            int archetype = NoArchetype)
+        {
+#pragma warning disable CS0618 // Type or member is obsolete
+            DebugTools.Assert(component.Owner == uid);
+#pragma warning restore CS0618 // Type or member is obsolete
+            AddComponentInternal(uid, component, reg, false, false, metadata, archetype);
+        }
+
         private void AddComponentInternal<T>(
             EntityUid uid,
             T component,
@@ -394,7 +410,14 @@ namespace Robust.Shared.GameObjects
             AddComponentInternal(uid, component, reg, overwrite, skipInit, metadata);
         }
 
-        private void AddComponentInternal<T>(EntityUid uid, T component, ComponentRegistration reg, bool overwrite, bool skipInit, MetaDataComponent metadata) where T : IComponent
+        private void AddComponentInternal<T>(
+            EntityUid uid,
+            T component,
+            ComponentRegistration reg,
+            bool overwrite,
+            bool skipInit,
+            MetaDataComponent metadata,
+            int archetype = NoArchetype) where T : IComponent
         {
             ThreadCheck();
 
@@ -463,8 +486,18 @@ namespace Robust.Shared.GameObjects
             component.Networked = reg.Networked;
 
             var eventArgs = new AddedComponentEventArgs(new ComponentEventArgs(component, uid), reg);
+
+            // Set a known archetype before anything else can add components.
+            if (archetype != NoArchetype)
+            {
+                DebugTools.Assert(GetArchetype(GetArchetypeIndex(uid)).AddEdges.TryGetValue(reg.Idx.Value, out var next) && next == archetype);
+                _entArchetypes[uid.Id] = archetype;
+            }
+
             ComponentAdded?.Invoke(eventArgs);
-            EventBusInternal.OnComponentAdded(eventArgs);
+
+            if (archetype == NoArchetype)
+                EventBusInternal.OnComponentAdded(eventArgs);
 
             LifeAddToEntity(uid, component, reg.Idx);
 
@@ -608,14 +641,15 @@ namespace Robust.Shared.GameObjects
 
             // Reverse CompIdx order.
             FixedArray32<IComponent?> compsFixed = default;
-            var comps = CopyComponents(uid, compsFixed.AsSpan, out var rented);
+            var comps = CopyComponents(uid, compsFixed.AsSpan, out var types, out var rented);
             try
             {
                 for (var i = comps.Length - 1; i >= 0; i--)
                 {
-                    var comp = comps[i]!;
-                    var idx = _componentFactory.GetIndex(comp.GetType());
-                    RemoveComponentImmediate(uid, comp, idx, false, meta);
+                    if (comps[i] is not { } comp)
+                        continue;
+
+                    RemoveComponentImmediate(uid, comp, types[i], false, meta);
                 }
             }
             finally
@@ -632,16 +666,17 @@ namespace Robust.Shared.GameObjects
 
             // Reverse CompIdx order.
             FixedArray32<IComponent?> compsFixed = default;
-            var comps = CopyComponents(uid, compsFixed.AsSpan, out var rented);
+            var comps = CopyComponents(uid, compsFixed.AsSpan, out var types, out var rented);
             try
             {
                 for (var i = comps.Length - 1; i >= 0; i--)
                 {
-                    var comp = comps[i]!;
+                    if (comps[i] is not { } comp)
+                        continue;
+
                     try
                     {
-                        var idx = _componentFactory.GetIndex(comp.GetType());
-                        RemoveComponentImmediate(uid, comp, idx, true, meta);
+                        RemoveComponentImmediate(uid, comp, types[i], true, meta);
                     }
                     catch (Exception)
                     {
@@ -1371,28 +1406,34 @@ namespace Robust.Shared.GameObjects
         }
 
         /// <summary>
-        /// Copies the entity's components in <see cref="CompIdx"/> order.
+        /// Copies the entity's components in <see cref="CompIdx"/> order. Each slot lines up with the same slot in
+        /// <paramref name="types"/>, and is null if the entity doesn't have that component.
         /// Always pass <paramref name="rented"/> to <see cref="ReturnComponents"/> afterwards.
         /// </summary>
-        private Span<IComponent?> CopyComponents(EntityUid uid, Span<IComponent?> buffer, out IComponent?[]? rented)
+        private Span<IComponent?> CopyComponents(
+            EntityUid uid,
+            Span<IComponent?> buffer,
+            out CompIdx[] types,
+            out IComponent?[]? rented)
         {
             rented = null;
             var archetype = GetArchetypeIndex(uid);
             if (archetype == NoArchetype)
+            {
+                types = Array.Empty<CompIdx>();
                 return buffer[..0];
+            }
 
-            var types = _archetypes[archetype].Components;
+            types = _archetypes[archetype].Components;
             if (types.Length > buffer.Length)
                 buffer = rented = ArrayPool<IComponent?>.Shared.Rent(types.Length);
 
-            var count = 0;
-            foreach (var idx in types)
+            for (var i = 0; i < types.Length; i++)
             {
-                if (_entTraitArray[idx.Value].TryGetValue(uid, out var comp))
-                    buffer[count++] = comp;
+                buffer[i] = _entTraitArray[types[i].Value].TryGetValue(uid, out var comp) ? comp : null;
             }
 
-            return buffer[..count];
+            return buffer[..types.Length];
         }
 
         private static void ReturnComponents(IComponent?[]? rented)

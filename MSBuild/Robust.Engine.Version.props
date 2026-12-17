@@ -1,4 +1,4 @@
 <Project>
     <!-- This file automatically reset by Tools/version.py -->
-    <PropertyGroup><Version>297.0.0</Version></PropertyGroup>
+    <PropertyGroup><Version>298.0.0</Version></PropertyGroup>
 </Project>

@@ -57,7 +57,7 @@ public sealed partial class PlacementSystem : SharedPlacementSystem
     {
         var session = args.SenderSession;
 
-        if (!CanRequest(session, PlacementRequestType.PlaceTiles))
+        if (!CanRequest(session, PlacementRequestType.PlaceTiles, msg.Coordinates.Count))
             return;
 
         // Don't have an entity, don't get to place.

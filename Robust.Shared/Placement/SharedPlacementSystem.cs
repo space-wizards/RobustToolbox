@@ -20,7 +20,7 @@ public enum PlacementRequestType : byte
 }
 
 [ByRefEvent]
-public record struct PlacementRequestAttemptEvent(ICommonSession Session, PlacementRequestType Type)
+public record struct PlacementRequestAttemptEvent(ICommonSession Session, PlacementRequestType Type, int SpawnCount = 1)
 {
     public bool Cancelled;
 }
@@ -43,9 +43,9 @@ public abstract partial class SharedPlacementSystem : EntitySystem
         return new Tile(tileDef.TileId, rotationMirroring: rotationMirroring);
     }
 
-    protected bool CanRequest(ICommonSession session, PlacementRequestType type)
+    protected bool CanRequest(ICommonSession session, PlacementRequestType type, int spawnCount = 1)
     {
-        var ev = new PlacementRequestAttemptEvent(session, type);
+        var ev = new PlacementRequestAttemptEvent(session, type, spawnCount);
         RaiseLocalEvent(ref ev);
         return !ev.Cancelled;
     }
@@ -75,7 +75,7 @@ public abstract partial class SharedPlacementSystem : EntitySystem
     {
         var session = args.SenderSession;
 
-        if (!CanRequest(session, PlacementRequestType.PlaceEntities))
+        if (!CanRequest(session, PlacementRequestType.PlaceEntities, msg.Coordinates.Count))
             return;
 
         // Don't have an entity, don't get to place.

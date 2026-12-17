@@ -51,7 +51,7 @@ END TEMPLATE-->
 
 ### Internal
 
-*None yet*
+* Reduce PVS lock-contention over `RobustSerializer` stats.
 
 
 ## 299.0.0

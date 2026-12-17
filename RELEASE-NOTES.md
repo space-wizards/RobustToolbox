@@ -14,7 +14,7 @@ Don't change the format without looking at the script!
 
 ### New features
 
-* Made `WordWrap` public.
+*None yet*
 
 ### Bugfixes
 
@@ -43,10 +43,64 @@ END TEMPLATE-->
 
 ### Bugfixes
 
+*None yet*
+
+### Other
+
+*None yet*
+
+### Internal
+
+*None yet*
+
+
+## 299.1.0
+
+### New features
+
+* Input commands are now sent unreliably with every command the server hasn't acknowledged repeated each tick, instead of once over a reliable channel. A lost packet now costs one tick instead of a resend round trip which stops your own character rubber-banding on lossy connections. Set `net.input_redundant` to false to go back to reliable inputs.
+* Predictive events can opt into the same treatment with `[RedundantPredictiveEvent]`; they are sent with the input commands and repeated until acknowledged. Meant for events raised every tick like, inputs.
+* Added `net.pvs_unacked_enter_budget` (default 250): the most entering entities a client can queue while waiting for an ack in high load / ping situations.
+
+### Bugfixes
+
+* The server now only acknowledges a client message sequence once every earlier one has been processed.
+* Cache soundfonts to avoid re-parsing packaged ones and stalling the game thread.
+
+### Internal
+
+* Reduce PVS lock-contention over `RobustSerializer` stats.
+
+
+## 299.0.0
+
+### Breaking changes
+
+* PlacementManager is now PlacementSystem. All of its prior `NetMessages` are `EntityEventArgs` and it needs to be treated as a system dependency.
+* Removed `MsgState.ReliableThreshold`. Game states are no longer sent reliably due to size.
+* Lidgren now fragments unreliable messages larger than the MTU (`NetUnreliableSizeBehaviour.NormalFragmentation`) instead of sending them as one oversized datagram.
+* Comp registration order is now consistent, ordered alphabetically. MetaData, Transform, and Physics are always registered first, in that order. This makes it so starting components is always done in the same order consistently across client, server, and instances of the game. This affects the order in which an entity's components are started, and the order in which components receive events, if no explicit ordering is specified for them in an entity system. To fix any bugs from this, either specify the order in which components should receive events, using before: and after: in RaiseLocalEvent, or make the code that runs when those events are raised not order-dependant.
+
+### New features
+
+* Made `WordWrap` public.
+* You can now drag tile placement without creating additional grids with placement.
+* ReplayControlWidget now has a game.time_scale slider.
+* `IFileDialogManager.SaveFile` has a new optional `appendExtension` parameter. When true, the selected filter's extension is appended if the chosen name has none of the filters' extensions, unless that would select a file that already exists.
+* Add `GetWorldMatrix` and `GetRelativeMatrix` methods to get matrices where you have an ancestor's existing matrix or to get one relative to them.
+
+### Bugfixes
+
 * Fix replay writing returning the TCS before writing is finished.
+* `CurTime` no longer moves back and forth within a tick while a replay is paused.
+* `Sprite` and `AnimationPlayer` animations now follow `game.time_scale` and stop while the game or a replay is paused. Use`IClientGameTiming.AnimationSpeed` and `IClientGameTiming.AnimationTime` instead of `RealTime` for visuals in the game world.
 * Prototype validation now reports prototypes that fail to be read e.g. because a required data-field is missing. These errors were being silently discarded.
 * Fix a crash when opening multiple popout windows at once.
 * ClientGameStateManager will now drop predicted deletions if they occur while an entity is detached to nullspace due to PVS.
+* Fixed grids being created / split constantly when placing bulk tiles.
+* Fix boxed struct events raised through the directed `RaiseLocalEvent(EntityUid, object)` causing memory corruption.
+* Fix replay entities being map-init on the client, causing playback differences.
+* From the game state change the game should be significantly more resilient to packet loss.
 
 ### Other
 
@@ -55,6 +109,9 @@ END TEMPLATE-->
 ### Internal
 
 * Entity prototypes now cache data needed for spawning, making it faster.
+* Bumped the string interning limit for prototypes significantly, reducing memory usage for prototypes.
+* Optimize occluder transforms in rendering.
+* Updated Lidgren to 49df30772596602127f7d806809e3170042d85e4
 
 
 ## 298.0.0

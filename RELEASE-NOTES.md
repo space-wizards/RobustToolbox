@@ -43,7 +43,7 @@ END TEMPLATE-->
 
 ### Bugfixes
 
-*None yet*
+* Fix RichTextEntry causing exceptions in some instances.
 
 ### Other
 

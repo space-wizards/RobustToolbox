@@ -39,7 +39,7 @@ END TEMPLATE-->
 
 ### New features
 
-*None yet*
+* Added `net.pvs_unacked_enter_budget` (default 250): the most entering entities a client can queue while waiting for an ack in high load / ping situations.
 
 ### Bugfixes
 

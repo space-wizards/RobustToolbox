@@ -18,10 +18,30 @@ public sealed partial class ResPathSerializer : ITypeSerializer<ResPath, ValueDa
 {
     [Dependency] private IResourceManager _resMan = default!;
 
+    public static string? GetFormatError(string path)
+    {
+        if (!ResPath.IsValidPath(path))
+            return $"Path contains backslashes, use '/' instead. ({path})";
+
+        if (path.Contains("//"))
+            return $"Path contains an empty segment ('//'). ({path})";
+
+        foreach (var segment in path.Split(ResPath.Separator))
+        {
+            if (segment is "." or "..")
+                return $"Path contains a '{segment}' segment. ({path})";
+        }
+
+        return null;
+    }
+
     public ValidationNode Validate(ISerializationManager serializationManager, ValueDataNode node,
         IDependencyCollection dependencies, ISerializationContext? context = null)
     {
-        var path = ResPath.FromRelativeSystemPath(node.Value);
+        if (GetFormatError(node.Value) is { } error)
+            return new ErrorNode(node, error);
+
+        var path = new ResPath(node.Value);
 
         if (path.Extension.Equals("rsi"))
         {

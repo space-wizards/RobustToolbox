@@ -10,9 +10,6 @@ internal partial class Clyde
 
     public PrimitiveBuffer CreatePrimitiveBuffer(ReadOnlySpan<ushort> indices, ReadOnlySpan<DrawVertexUV2DColor> vertices)
     {
-        if (!IsMainThread())
-            throw new InvalidOperationException("Primitive buffers must be created on the main thread.");
-
         PrimitiveBuffer.ValidateGeometry(indices, vertices);
 
         var vao = GenVertexArray();
@@ -51,13 +48,12 @@ internal partial class Clyde
     private sealed class ClydePrimitiveBuffer(Clyde owner, uint vao, GLBuffer vertices, GLBuffer indices, int indexCount)
         : PrimitiveBuffer(indexCount)
     {
-        public readonly Clyde Owner = owner;
         public readonly uint Vao = vao;
 
         private protected override void Release()
         {
             // A queued draw may still reference this VAO until the end of the frame.
-            Owner._primitiveBufferDisposeQueue.Enqueue((Vao, vertices, indices));
+            owner._primitiveBufferDisposeQueue.Enqueue((Vao, vertices, indices));
         }
     }
 }

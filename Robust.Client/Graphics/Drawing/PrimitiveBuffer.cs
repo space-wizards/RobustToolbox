@@ -1,5 +1,4 @@
 using System;
-using System.Threading;
 
 namespace Robust.Client.Graphics;
 
@@ -13,7 +12,7 @@ public abstract class PrimitiveBuffer : IDisposable
 {
     public int IndexCount { get; }
 
-    private int _disposed;
+    private bool _disposed;
 
     internal PrimitiveBuffer(int indexCount)
     {
@@ -32,7 +31,7 @@ public abstract class PrimitiveBuffer : IDisposable
 
     internal void ValidateRange(int startIndex, int indexCount)
     {
-        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentOutOfRangeException.ThrowIfNegative(startIndex);
         ArgumentOutOfRangeException.ThrowIfNegative(indexCount);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(startIndex, IndexCount);
@@ -52,8 +51,11 @@ public abstract class PrimitiveBuffer : IDisposable
 
     private void DisposeCore()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) == 0)
-            Release();
+        if (_disposed)
+            return;
+
+        _disposed = true;
+        Release();
     }
 
     private protected abstract void Release();

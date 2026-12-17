@@ -63,7 +63,7 @@ namespace Robust.Client.Graphics
         event Action<WindowContentScaleEventArgs> OnWindowScaleChanged;
 
         /// <summary>
-        ///     Uploads indexed geometry on the main thread for repeated draws. Dispose the buffer when done.
+        ///     Uploads indexed geometry for repeated draws. Dispose the buffer when done.
         ///     Provide at least one index and between 1 and 65535 vertices. Each index must refer to a vertex.
         ///     Primitive restart is not supported.
         /// </summary>

@@ -997,7 +997,6 @@ namespace Robust.Client.Graphics.Clyde
             command.DrawBatch.PrimitiveType = primitiveType;
             command.DrawBatch.TextureId = textureId;
             command.DrawBatch.ShaderInstance = _queuedShader;
-            command.DrawBatch.ScreenUvRect = _queuedScreenUvRect;
             command.DrawBatch.Count = count;
             command.DrawBatch.ModelMatrix = _currentMatrixModel;
 

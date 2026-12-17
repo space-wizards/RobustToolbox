@@ -39,6 +39,7 @@ END TEMPLATE-->
 
 ### New features
 
+* Added `IClyde.CreatePrimitiveBuffer` and a `DrawPrimitives` overload for drawing a range of indices from a buffer.
 * Add `GetWorldMatrix` and `GetRelativeMatrix` methods to get matrices where you have an ancestor's existing matrix or to get one relative to them.
 
 ### Bugfixes

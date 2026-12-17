@@ -529,8 +529,8 @@ namespace Robust.Client.Graphics.Clyde
                 if (texture is not ClydeTexture clydeTexture)
                     throw new ArgumentException("Texture must be a basic texture.", nameof(texture));
 
-                if (buffer is not ClydePrimitiveBuffer geometry || geometry.Owner != _clyde)
-                    throw new ArgumentException("Buffer belongs to a different renderer.", nameof(buffer));
+                if (buffer is not ClydePrimitiveBuffer geometry)
+                    throw new ArgumentException("Buffer must be created by Clyde.", nameof(buffer));
 
                 buffer.ValidateRange(startIndex, indexCount);
                 if (indexCount == 0)

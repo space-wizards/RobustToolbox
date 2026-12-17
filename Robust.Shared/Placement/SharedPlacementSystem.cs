@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Robust.Shared.Analyzers;
 using Robust.Shared.GameObjects;
@@ -23,6 +24,12 @@ public enum PlacementRequestType : byte
 public record struct PlacementRequestAttemptEvent(ICommonSession Session, PlacementRequestType Type, int SpawnCount = 1)
 {
     public bool Cancelled;
+
+    /// <summary>
+    /// The number of entities or tiles that may be placed. When null, all of <see cref="SpawnCount"/> is allowed.
+    /// Subscribers may set this to partially allow a request, e.g., for placement rate limiting.
+    /// </summary>
+    public int? AllowedCount;
 }
 
 public abstract partial class SharedPlacementSystem : EntitySystem
@@ -43,11 +50,16 @@ public abstract partial class SharedPlacementSystem : EntitySystem
         return new Tile(tileDef.TileId, rotationMirroring: rotationMirroring);
     }
 
-    protected bool CanRequest(ICommonSession session, PlacementRequestType type, int spawnCount = 1)
+    /// <returns>The number of allowed spawns. Zero if the request was canceled or fully disallowed.</returns>
+    protected int CanRequest(ICommonSession session, PlacementRequestType type, int spawnCount = 1)
     {
         var ev = new PlacementRequestAttemptEvent(session, type, spawnCount);
         RaiseLocalEvent(ref ev);
-        return !ev.Cancelled;
+
+        if (ev.Cancelled)
+            return 0;
+
+        return Math.Clamp(ev.AllowedCount ?? spawnCount, 0, spawnCount);
     }
 
     protected List<EntityCoordinates> GetValidCoordinates(ICommonSession session, string what, List<NetCoordinates> netCoordinates)
@@ -75,7 +87,9 @@ public abstract partial class SharedPlacementSystem : EntitySystem
     {
         var session = args.SenderSession;
 
-        if (!CanRequest(session, PlacementRequestType.PlaceEntities, msg.Coordinates.Count))
+        var allowed = CanRequest(session, PlacementRequestType.PlaceEntities, msg.Coordinates.Count);
+
+        if (allowed <= 0)
             return;
 
         // Don't have an entity, don't get to place.
@@ -93,6 +107,9 @@ public abstract partial class SharedPlacementSystem : EntitySystem
 
         if (coordinates.Count == 0)
             return;
+
+        if (coordinates.Count > allowed)
+            coordinates.RemoveRange(allowed, coordinates.Count - allowed);
 
         // Replace existing entities if relevant.
         if (msg.Replacement && prototype.TryGetComponent<PlacementReplacementComponent>(out var replacement, Factory))

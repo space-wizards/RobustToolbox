@@ -185,7 +185,8 @@ namespace Robust.Client.GameObjects
             DebugTools.AssertNotNull(session);
 
             var sequence = _stateMan.SystemMessageDispatched(msg);
-            EntityNetManager?.SendSystemNetworkMessage(msg, sequence);
+            if (!RedundantEvent<T>.Enabled || !_stateMan.TrySendPredictiveEventUnreliable(msg, sequence))
+                EntityNetManager?.SendSystemNetworkMessage(msg, sequence);
 
             if (!_stateMan.IsPredictionEnabled && _client.RunLevel != ClientRunLevel.SinglePlayerGame)
                 return;
@@ -195,6 +196,11 @@ namespace Robust.Client.GameObjects
             var eventArgs = new EntitySessionEventArgs(session!);
             EventBus.RaiseEvent(EventSource.Local, msg);
             EventBus.RaiseEvent(EventSource.Local, new EntitySessionMessage<T>(eventArgs, msg));
+        }
+
+        private static class RedundantEvent<T>
+        {
+            public static readonly bool Enabled = typeof(T).IsDefined(typeof(RedundantPredictiveEventAttribute), false);
         }
 
         /// <inheritdoc />
@@ -229,6 +235,7 @@ namespace Robust.Client.GameObjects
         public void SetupNetworking()
         {
             _networkManager.RegisterNetMessage<MsgEntity>(HandleEntityNetworkMessage);
+            _networkManager.RegisterNetMessage<MsgInputCmds>();
         }
 
         public override void TickUpdate(float frameTime, bool noPredictions, Histogram? histogram)

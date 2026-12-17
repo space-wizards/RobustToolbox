@@ -354,6 +354,13 @@ namespace Robust.Shared
             CVarDef.Create("net.log_late_msg", true);
 
         /// <summary>
+        /// Send input commands unreliably, repeating every unacknowledged one each tick, instead of once over a
+        /// reliable channel. Can consume more bandwidth but more resilient to packet loss.
+        /// </summary>
+        public static readonly CVarDef<bool> NetInputRedundant =
+            CVarDef.Create("net.input_redundant", true, CVar.ARCHIVE | CVar.CLIENTONLY);
+
+        /// <summary>
         /// Ticks per second on the server.
         /// This influences both how frequently game code processes, and how frequently updates are sent to clients.
         /// </summary>

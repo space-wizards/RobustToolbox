@@ -4,7 +4,7 @@ namespace Robust.Client.Placement.Modes
 {
     public sealed class PlaceNearby : PlacementMode
     {
-        public PlaceNearby(PlacementManager pMan) : base(pMan) { }
+        public PlaceNearby(PlacementSystem pMan) : base(pMan) { }
 
         public override bool RangeRequired => true;
 

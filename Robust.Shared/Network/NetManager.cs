@@ -837,6 +837,10 @@ namespace Robust.Shared.Network
             netConfig.MaximumFragmentReassemblyBytesPerConnection = _config.GetCVar(CVars.NetMaxFragmentReassemblyBytesPerConnection);
             netConfig.FragmentGroupTimeout = _config.GetCVar(CVars.NetFragmentGroupTimeout);
 
+            // Game states are sent unreliably and are often larger than the MTU.
+            // Let Lidgren fragment them instead of hoping the ISP does it well.
+            netConfig.UnreliableSizeBehaviour = NetUnreliableSizeBehaviour.NormalFragmentation;
+
             return netConfig;
         }
 

@@ -324,6 +324,18 @@ namespace Robust.Shared
             CVarDef.Create("net.pvs_enter_budget", 200, CVar.ARCHIVE | CVar.REPLICATED | CVar.CLIENT);
 
         /// <summary>
+        /// Most entering entities a client can have unacknowledged at once. Game states are unreliable, so an entering
+        /// entity is resent in every state until the client acks one containing it. Without a limit, a burst of entities
+        /// (e.g. a shuttle docking) makes every state carry roughly ping / tick length times the normal amount of entering
+        /// entities. This means high-ping clients load a burst in more slowly instead.
+        /// </summary>
+        /// <remarks>
+        /// Values below <see cref="NetPVSEntityEnterBudget"/> also lower that budget.
+        /// </remarks>
+        public static readonly CVarDef<int> NetPvsUnackedEnterBudget =
+            CVarDef.Create("net.pvs_unacked_enter_budget", 250, CVar.ARCHIVE | CVar.SERVERONLY);
+
+        /// <summary>
         /// The amount of pvs-exiting entities that a client will process in a single tick.
         /// </summary>
         public static readonly CVarDef<int> NetPVSEntityExitBudget =
@@ -2039,6 +2051,12 @@ namespace Robust.Shared
         /// If false, this will only jump to a point in time when the scrubbing ends.
         /// </summary>
         public static readonly CVarDef<bool> ReplayDynamicalScrubbing = CVarDef.Create("replay.dynamical_scrubbing", true);
+
+        /// <summary>
+        /// Playback speeds that the replay menu can select as a comma-separated list. Gets treated as 1 / scale.
+        /// </summary>
+        public static readonly CVarDef<string> ReplayPlaybackSpeeds =
+            CVarDef.Create("replay.playback_speeds", "0.25,0.5,1,2,4", CVar.CLIENTONLY | CVar.ARCHIVE);
 
         /// <summary>
         /// When recording replays, should we attempt to make a valid content bundle that can be directly executed by

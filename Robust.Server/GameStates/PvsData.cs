@@ -101,6 +101,11 @@ internal sealed class PvsSession(ICommonSession session, ResizableMemoryRegion<P
     public PvsBudget Budget;
 
     /// <summary>
+    /// <see cref="PvsBudget.EnteringSent"/> from the last state sent to this player.
+    /// </summary>
+    public int LastEnteringSent;
+
+    /// <summary>
     /// The tick of the last acknowledged game state.
     /// </summary>
     public GameTick LastReceivedAck;
@@ -258,4 +263,20 @@ internal struct PvsBudget
     public int DirtyCount;
     public int EnterCount;
     public int NewCount;
+
+    /// <summary>
+    /// Most entering entities the client can have unacknowledged at once. Entering entities are resent in every state
+    /// until the client acks one containing them, so without this a burst of them grows states with the client's ping.
+    /// </summary>
+    public int UnackedEnterLimit;
+
+    /// <summary>
+    /// Entering entities sent in the previous state. Those that are still unacknowledged get resent this tick.
+    /// </summary>
+    public int UnackedEnterCarried;
+
+    /// <summary>
+    /// Entering entities sent so far this tick, including resends.
+    /// </summary>
+    public int EnteringSent;
 }

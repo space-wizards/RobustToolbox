@@ -100,6 +100,8 @@ namespace Robust.Client.UserInterface.Controls
 
         private float? _pendingSplitFraction;
 
+        private bool _skipStretchCompensation;
+
         public void SetSplitFractionOnNextArrange(float fraction)
         {
             _pendingSplitFraction = fraction;
@@ -264,7 +266,7 @@ namespace Robust.Client.UserInterface.Controls
         /// <param name="firstMinSize">min size of the first child, will calculate if null</param>
         /// <param name="secondMinSize">min size of the second child, will calculate if null</param>
         /// <returns></returns>
-        private void ClampSplitCenter(Vector2? desiredSize = null, float? firstMinSize = null, float? secondMinSize = null)
+        private void ClampSplitCenter(Vector2? desiredSize = null, float? firstMinSize = null, float? secondMinSize = null, bool compensateStretch = true)
         {
             // min / max x and y extents in relative virtual pixels of where the split can go regardless
             // of anything else.
@@ -272,7 +274,7 @@ namespace Robust.Client.UserInterface.Controls
             var controlSize = desiredSize ?? Size;
             var splitMax = (Vertical ? controlSize.Y : controlSize.X) - _splitWidth - SplitEdgeSeparation;
             var desiredSplit = _splitStart;
-            if (desiredSize != null && StretchDirection == SplitStretchDirection.TopLeft)
+            if (compensateStretch && desiredSize != null && StretchDirection == SplitStretchDirection.TopLeft)
                 desiredSplit += Vertical ? desiredSize.Value.Y - Size.Y : desiredSize.Value.X - Size.X;
             _splitStart = MathHelper.Clamp(desiredSplit, SplitEdgeSeparation, splitMax);
 
@@ -310,12 +312,8 @@ namespace Robust.Client.UserInterface.Controls
             var secondDesiredSize = Vertical ? second.DesiredSize.Y : second.DesiredSize.X;
 
             var size = Vertical ? finalSize.Y : finalSize.X;
-            if (_pendingSplitFraction is { } pendingSplitFraction && size > 0)
-            {
-                _splitStart = pendingSplitFraction * size - _splitWidth / 2;
-                _pendingSplitFraction = null;
-                OnSplitResized?.Invoke();
-            }
+
+            TryApplyPendingSplitFraction(size);
 
             var ratio = first.SizeFlagsStretchRatio / (first.SizeFlagsStretchRatio + second.SizeFlagsStretchRatio);
 
@@ -323,7 +321,7 @@ namespace Robust.Client.UserInterface.Controls
             {
                 case SplitState.Manual:
                     // min sizes of children may have changed, ensure the offset still respects the defined limits
-                    ClampSplitCenter(finalSize, firstDesiredSize, secondDesiredSize);
+                    ClampSplitCenter(finalSize, firstDesiredSize, secondDesiredSize, !_skipStretchCompensation);
                     break;
                 case SplitState.Auto:
                 {
@@ -354,6 +352,8 @@ namespace Robust.Client.UserInterface.Controls
                 }
             }
 
+            _skipStretchCompensation = false;
+
             // location & size of the draggable area may be larger than the split area.
             var dragCenter = _splitStart + _splitWidth / 2;
             var dragWidth = DraggableWidth;
@@ -376,6 +376,17 @@ namespace Robust.Client.UserInterface.Controls
             return finalSize;
         }
 
+        private void TryApplyPendingSplitFraction(float size)
+        {
+            if (_pendingSplitFraction is not { } pendingSplitFraction || size <= 0 || !float.IsFinite(size))
+                return;
+
+            _splitStart = pendingSplitFraction * size - _splitWidth / 2;
+            _pendingSplitFraction = null;
+            _skipStretchCompensation = true;
+            OnSplitResized?.Invoke();
+        }
+
         protected override Vector2 MeasureOverride(Vector2 availableSize)
         {
             if (ChildCount < 3)
@@ -385,6 +396,9 @@ namespace Robust.Client.UserInterface.Controls
 
             var first = GetChild(0);
             var second = GetChild(1);
+
+            // Apply the pending split before measuring so the children are measured with the split they'll get.
+            TryApplyPendingSplitFraction(Vertical ? availableSize.Y : availableSize.X);
 
             if (State == SplitState.Manual)
             {

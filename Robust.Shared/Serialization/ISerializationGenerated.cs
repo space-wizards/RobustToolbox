@@ -11,7 +11,7 @@ using Robust.Shared.Serialization.Markdown.Validation;
 
 namespace Robust.Shared.Serialization;
 
-[NotContentImplementable]
+[NotContentImplementable(false)]
 public interface ISerializationGenerated<T> : ISerializationGenerated
 {
     /// <seealso cref="ISerializationManager.CreateCopy"/>
@@ -105,7 +105,7 @@ public interface ISerializationGenerated<T> : ISerializationGenerated
     }
 }
 
-[NotContentImplementable]
+[NotContentImplementable(false)]
 public interface ISerializationGenerated
 {
     /// <seealso cref="ISerializationManager.CopyTo"/>

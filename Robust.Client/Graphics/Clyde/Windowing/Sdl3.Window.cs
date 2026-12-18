@@ -148,6 +148,10 @@ internal partial class Clyde
 
         private void WinThreadWinDestroy(CmdWinDestroy cmd)
         {
+            // SDL does not destroy a window's GL context along with the window.
+            if (cmd.GlContext != 0)
+                SDL.SDL_GL_DestroyContext(cmd.GlContext);
+
             SDL.SDL_DestroyWindow(cmd.Window);
 #if MACOS
             SendEvent(new EventWindowDestroyed());
@@ -379,6 +383,7 @@ internal partial class Clyde
             SendCmd(new CmdWinDestroy
             {
                 Window = reg.Sdl3Window,
+                GlContext = reg.GlContext,
                 HadOwner = window.Owner != null
             });
         }

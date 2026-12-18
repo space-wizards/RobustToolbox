@@ -44,6 +44,7 @@ END TEMPLATE-->
 ### Bugfixes
 
 * Mouse clicks in web views now carry the Shift, Ctrl and Alt keys, so pages see `shiftKey`, `ctrlKey` and `altKey` on them.
+* Closing a secondary window no longer leaks its OpenGL context, and frees its render texture right away instead of waiting for the GC.
 
 ### Other
 

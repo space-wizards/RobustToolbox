@@ -15,7 +15,7 @@ namespace Robust.Shared.IoC;
 /// </remarks>
 [EditorBrowsable(EditorBrowsableState.Never)]
 [RequiresExplicitImplementation]
-[NotContentImplementable]
+[NotContentImplementable(false)]
 public interface IHasDependencies
 {
     /// <summary>

@@ -11,9 +11,14 @@ namespace Robust.Shared.Analyzers;
 ///     so implementing them yourself would not be API-stable.
 /// </para>
 /// <para>
-///     Currently, nothing enforces this, but your codebase may spontaneously cease building in any minor version if
-///     you inherit from or implement anything marked with this attribute.
+///     Content assemblies are rejected by the sandbox if they implement or inherit from an interface marked with this
+///     attribute with <c>enforce</c> set to true. When <c>enforce</c> is
+///     false, the attribute is only a hint and content implementations are allowed. The restriction
+///     does not apply when the interface is implemented solely by a base class.
 /// </para>
 /// </remarks>
 [AttributeUsage(AttributeTargets.Interface)]
-public sealed class NotContentImplementableAttribute : Attribute;
+public sealed class NotContentImplementableAttribute(bool enforce = true) : Attribute
+{
+    public bool Enforce { get; } = enforce;
+}

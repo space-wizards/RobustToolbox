@@ -15,7 +15,7 @@ namespace Robust.Shared.ContentPack
         /// <summary>
         ///     Holds info about a directory that is mounted in the VFS.
         /// </summary>
-        sealed class DirLoader : IContentRoot
+        sealed class DirLoader : IContentRoot, IContentRootDiskPathProvider
         {
             private readonly DirectoryInfo _directory;
             private readonly ISawmill _sawmill;
@@ -61,6 +61,19 @@ namespace Robust.Shared.ContentPack
             internal string GetPath(ResPath relPath)
             {
                 return PathHelpers.SafeGetResourcePath(_directory.FullName, relPath);
+            }
+
+            /// <inheritdoc />
+            public bool TryGetDiskFilePath(ResPath relPath, [NotNullWhen(true)] out string? diskPath)
+            {
+                diskPath = GetPath(relPath);
+                return File.Exists(diskPath);
+            }
+
+            /// <inheritdoc />
+            public IEnumerable<string> GetDiskDirectories()
+            {
+                yield return GetPath(ResPath.Root);
             }
 
             /// <inheritdoc />

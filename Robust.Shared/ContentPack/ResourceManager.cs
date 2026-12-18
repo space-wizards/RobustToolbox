@@ -351,13 +351,10 @@ namespace Robust.Shared.ContentPack
             // loop over each root trying to get the file
             foreach (var (prefix, root) in _contentRoots)
             {
-                if (root is not DirLoader dirLoader || !path.TryRelativeTo(prefix, out var tempPath))
-                {
+                if (root is not IContentRootDiskPathProvider provider || !path.TryRelativeTo(prefix, out var tempPath))
                     continue;
-                }
 
-                diskPath = dirLoader.GetPath(tempPath.Value);
-                if (File.Exists(diskPath))
+                if (provider.TryGetDiskFilePath(tempPath.Value, out diskPath))
                     return true;
             }
 
@@ -380,10 +377,13 @@ namespace Robust.Shared.ContentPack
         {
             foreach (var (_, root) in _contentRoots)
             {
-                if (root is not DirLoader loader)
+                if (root is not IContentRootDiskPathProvider provider)
                     continue;
 
-                yield return loader.GetPath(ResPath.Root);
+                foreach (var directory in provider.GetDiskDirectories())
+                {
+                    yield return directory;
+                }
             }
         }
 

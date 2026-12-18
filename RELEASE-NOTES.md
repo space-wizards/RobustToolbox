@@ -43,11 +43,12 @@ END TEMPLATE-->
 
 ### Bugfixes
 
+* Mouse clicks in web views now carry the Shift, Ctrl and Alt keys, so pages see `shiftKey`, `ctrlKey` and `altKey` on them.
 * Closing a secondary window no longer leaks its OpenGL context, and frees its render texture right away instead of waiting for the GC.
 
 ### Other
 
-*None yet*
+* Raised the default `net.pvs_unacked_enter_budget` from 250 to 500. This should cover up to 330ms ping with the same pop-in rate as before unreliable states.
 
 ### Internal
 

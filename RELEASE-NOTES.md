@@ -44,6 +44,7 @@ END TEMPLATE-->
 ### Bugfixes
 
 * Mouse clicks in web views now carry the Shift, Ctrl and Alt keys, so pages see `shiftKey`, `ctrlKey` and `altKey` on them.
+* Fix SplitContainer not measuring properly.
 
 ### Other
 

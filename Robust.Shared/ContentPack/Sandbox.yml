@@ -30,6 +30,15 @@ AllowedAssemblyPrefixes:
 - OpenDream
 - Content
 
+# Namespaces that Content can define within their assemblies, all of these are prefixes except the global.
+AllowedDefinedNamespaces:
+# The global namespace. Compiler and some Content repositories use it (though often erroneously).
+- ""
+- OpenDream
+- Content
+# Robusst.XAML puts content into this namespace:
+- CompiledRobustXaml
+
 # Members that content may NOT reference, even though their type is otherwise whitelisted
 BlockedMembers:
   Robust.Shared.IoC:

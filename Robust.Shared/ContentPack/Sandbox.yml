@@ -30,6 +30,35 @@ AllowedAssemblyPrefixes:
 - OpenDream
 - Content
 
+# Members that content may NOT reference, even though their type is otherwise whitelisted
+BlockedMembers:
+  Robust.Shared.IoC:
+    IoCManager:
+      Methods:
+      # Lets content create or swap the thread's container for one holding substitute services,
+      # which InjectDependencies/Resolve would then hand to engine code.
+      - "Robust.Shared.IoC.IDependencyCollection InitThread()"
+      - "void InitThread(Robust.Shared.IoC.IDependencyCollection, bool)"
+    IDependencyCollection:
+      Methods:
+      # Child containers let content shadow engine services with substitutes, then resolve
+      # engine types (e.g. DynamicTypeFactory) against them.
+      - "Robust.Shared.IoC.IDependencyCollection FromParent(Robust.Shared.IoC.IDependencyCollection)"
+      - "Robust.Shared.IoC.IDependencyCollection CreateFrom(Robust.Shared.IoC.IDependencyCollection)"
+      # The Type-taking overloads invoke the constructor (non-public included) of ANY type,
+      # with no sandbox gate and no assignability check. Content only needs the generic overloads.
+      - "void Register(System.Type, Robust.Shared.IoC.DependencyFactoryDelegate`1<object>, bool)"
+      - "void Register(System.Type, System.Type, Robust.Shared.IoC.DependencyFactoryDelegate`1<object>, bool)"
+      - "void RegisterInstance(System.Type, object, bool)"
+      - "void RegisterBaseGenericLazy(System.Type, Robust.Shared.IoC.DependencyFactoryBaseGenericLazyDelegate`1<object>)"
+  Robust.Shared.Reflection:
+    ReflectionManager:
+      Methods:
+      # Content subclasses would implement [NotContentImplementable] IReflectionManager via the base class,
+      # which the NotContentImplementable check deliberately exempts. The constructor stays protected
+      # because unsandboxed test assemblies (e.g. SS14's Content.Tests) subclass it.
+      - "void .ctor()"
+
 # The type whitelist does NOT care about which assembly types come from.
 # This is because types switch assembly all the time.
 # Just look up stuff like StreamReader on https://apisof.net.

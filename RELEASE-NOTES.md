@@ -43,7 +43,7 @@ END TEMPLATE-->
 
 ### Bugfixes
 
-*None yet*
+* Fixed reconnecting without restarting the game leaving the client replaying stale inputs from the old connection.
 
 ### Other
 

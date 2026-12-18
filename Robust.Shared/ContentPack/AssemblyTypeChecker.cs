@@ -189,7 +189,11 @@ namespace Robust.Shared.ContentPack
                 return true;
             }
 
+            CheckNotContentImplementable(reader, resolver, errors);
+
             var badRefs = new ConcurrentBag<EntityHandle>();
+
+            CheckBlockedMembers(loadedConfig, members, errors, badRefs);
 
             // We still do explicit type reference scanning, even though the actual whitelists work with raw members.
             // This is so that we can simplify handling of generic type specifications during member checking:

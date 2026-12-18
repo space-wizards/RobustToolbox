@@ -31,8 +31,6 @@ namespace Robust.Shared.ContentPack
         // Used to be in Sandbox.yml, moved out of there to facilitate faster loading.
         private const string SystemAssemblyName = "System.Runtime";
 
-        private readonly IResourceManager _res;
-
         /// <summary>
         ///     Completely disables type checking, allowing everything.
         /// </summary>
@@ -49,9 +47,8 @@ namespace Robust.Shared.ContentPack
         private readonly ISawmill _sawmill;
         private readonly Task<SandboxConfig> _config;
 
-        public AssemblyTypeChecker(IResourceManager res, ISawmill sawmill)
+        public AssemblyTypeChecker(ISawmill sawmill)
         {
-            _res = res;
             _sawmill = sawmill;
             // Config is huge and YAML is slow so config loading is delayed.
             // This means we can parallelize config loading with IL verification
@@ -59,7 +56,7 @@ namespace Robust.Shared.ContentPack
             _config = Task.Run(() => LoadConfig(sawmill));
         }
 
-        internal Resolver CreateResolver()
+        internal Resolver CreateResolver(IReadOnlyDictionary<string, byte[]>? modules = null)
         {
             var dotnetDir = Path.GetDirectoryName(typeof(int).Assembly.Location)!;
             var ourPath = typeof(AssemblyTypeChecker).Assembly.Location;
@@ -86,7 +83,7 @@ namespace Robust.Shared.ContentPack
             return new Resolver(
                 this,
                 loadDirs.ToArray(),
-                new[] {new ResPath("/Assemblies/")}
+                modules
             );
         }
 
@@ -220,6 +217,10 @@ namespace Robust.Shared.ContentPack
             CheckNoTypeAbuse(reader, errors);
 
             _sawmill.Debug($"Type abuse... {fullStopwatch.ElapsedMilliseconds}ms");
+
+            CheckDefinedNamespaces(loadedConfig, reader, errors);
+
+            _sawmill.Debug($"Defined namespaces... {fullStopwatch.ElapsedMilliseconds}ms");
 
             CheckMemberReferences(loadedConfig, members, errors, badRefs, reader, resolver);
 
@@ -388,6 +389,49 @@ namespace Robust.Shared.ContentPack
                         var err = $"Explicit layout type {type} may not have fields.";
                         errors.Add(new SandboxError(err));
                     }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Find types that are defined in a namespace that is not whitelisted.
+        /// </summary>
+        /// <remarks>
+        /// The ""/string.empty namespace will match exactly to the global namespace and none others.
+        /// </remarks>
+        private static void CheckDefinedNamespaces(
+            SandboxConfig sandboxConfig,
+            MetadataReader reader,
+            ConcurrentBag<SandboxError> errors)
+        {
+            foreach (var typeDefHandle in reader.TypeDefinitions)
+            {
+                var typeDef = reader.GetTypeDefinition(typeDefHandle);
+
+                if (typeDef.IsNested)
+                    continue;
+
+                var ns = reader.GetString(typeDef.Namespace);
+
+                var allowed = false;
+                foreach (var allowedNamespace in sandboxConfig.AllowedDefinedNamespaces)
+                {
+                    // "" is the global namespace, not a prefix
+                    var matches = allowedNamespace.Length == 0
+                        ? ns.Length == 0
+                        : ns.StartsWith(allowedNamespace, StringComparison.Ordinal);
+
+                    if (matches)
+                    {
+                        allowed = true;
+                        break;
+                    }
+                }
+
+                if (!allowed)
+                {
+                    var type = GetTypeFromDefinition(reader, typeDefHandle);
+                    errors.Add(new SandboxError($"Defining types outside of content namespaces is not allowed: {type}"));
                 }
             }
         }
@@ -954,17 +998,20 @@ namespace Robust.Shared.ContentPack
             private readonly ConcurrentDictionary<string, PEReader?> _dictionary = new();
             private readonly AssemblyTypeChecker _parent;
             private readonly string[] _diskLoadPaths;
-            private readonly ResPath[] _resLoadPaths;
+            private readonly IReadOnlyDictionary<string, byte[]>? _modules;
 
-            public Resolver(AssemblyTypeChecker parent, string[] diskLoadPaths, ResPath[] resLoadPaths)
+            public Resolver(AssemblyTypeChecker parent, string[] diskLoadPaths, IReadOnlyDictionary<string, byte[]>? modules)
             {
                 _parent = parent;
                 _diskLoadPaths = diskLoadPaths;
-                _resLoadPaths = resLoadPaths;
+                _modules = modules;
             }
 
             private PEReader? ResolveCore(string simpleName)
             {
+                if (_modules is not null && _modules.TryGetValue(simpleName, out var module))
+                    return ModLoader.MakePEReader(new MemoryStream(module, writable: false));
+
                 var dllName = $"{simpleName}.dll";
                 var extraStream = _parent.ExtraRobustLoader?.Invoke(dllName);
                 if (extraStream != null)
@@ -980,18 +1027,6 @@ namespace Robust.Shared.ContentPack
                         continue;
 
                     return ModLoader.MakePEReader(fileStream);
-                }
-
-                foreach (var resLoadPath in _resLoadPaths)
-                {
-                    try
-                    {
-                        var path = resLoadPath / dllName;
-                        return ModLoader.MakePEReader(_parent._res.ContentFileRead(path));
-                    }
-                    catch (FileNotFoundException)
-                    {
-                    }
                 }
 
                 return null;

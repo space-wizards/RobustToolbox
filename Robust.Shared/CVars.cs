@@ -333,7 +333,7 @@ namespace Robust.Shared
         /// Values below <see cref="NetPVSEntityEnterBudget"/> also lower that budget.
         /// </remarks>
         public static readonly CVarDef<int> NetPvsUnackedEnterBudget =
-            CVarDef.Create("net.pvs_unacked_enter_budget", 250, CVar.ARCHIVE | CVar.SERVERONLY);
+            CVarDef.Create("net.pvs_unacked_enter_budget", 500, CVar.ARCHIVE | CVar.SERVERONLY);
 
         /// <summary>
         /// The amount of pvs-exiting entities that a client will process in a single tick.

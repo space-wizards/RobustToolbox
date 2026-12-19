@@ -267,7 +267,7 @@ public sealed partial class AudioSystem : SharedAudioSystem
         component.Source.Global = component.Global;
 
         // Don't play until first frame so occlusion etc. are correct.
-        component.Gain = 0f;
+        component.Volume = 0f;
 
         // If the offset < buffer than just play it from the start.
         if (offset < AudioDespawnBuffer)
@@ -385,7 +385,7 @@ public sealed partial class AudioSystem : SharedAudioSystem
         {
             if (xform.MapID != MapId.Nullspace && listener.MapId != xform.MapID)
             {
-                component.Gain = 0f;
+                component.Volume = 0f;
                 return;
             }
 
@@ -398,7 +398,7 @@ public sealed partial class AudioSystem : SharedAudioSystem
         // Not relevant to us.
         if (listener.MapId != xform.MapID)
         {
-            component.Gain = 0f;
+            component.Volume = 0f;
             return;
         }
 
@@ -424,7 +424,7 @@ public sealed partial class AudioSystem : SharedAudioSystem
         if (GetAudioDistance(distance) > component.MaxDistance)
         {
             // Still keeps the source playing, just with no volume.
-            component.Gain = 0f;
+            component.Volume = 0f;
             return;
         }
 

@@ -210,7 +210,17 @@ public sealed partial class AudioComponent : Component, IAudioSource
     public float Gain
     {
         get => Source.Gain;
-        set => Source.Gain = value;
+    }
+
+    /// <summary>
+    /// Client-only. allows the client to additionally change the gain of the sound.
+    /// </summary>
+    [ViewVariables]
+    [Access(Other = AccessPermissions.ReadWriteExecute)]
+    public float BaseGain
+    {
+        get => Source.BaseGain;
+        set => Source.BaseGain = value;
     }
 
     /// <summary>

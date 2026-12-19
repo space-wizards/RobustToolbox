@@ -1,8 +1,10 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using Avalonia.Metadata;
 using JetBrains.Annotations;
 using Robust.Client.Graphics;
@@ -25,7 +27,7 @@ namespace Robust.Client.UserInterface
     /// </summary>
     [PublicAPI]
     [Virtual]
-    public partial class Control : IDisposable
+    public partial class Control : NotifyOnPropertyChangedBase, IDisposable
     {
         private readonly List<Control> _orderedChildren = new();
 
@@ -39,6 +41,14 @@ namespace Robust.Client.UserInterface
 
         private bool _canKeyboardFocus;
 
+        private object? _dataContext;
+        private bool _hasLocalDataContext;
+        /// <summary>
+        /// Marker, that this control have DataContext assigned locally.
+        /// If false - binding should try use Parent to resolve DataContext properly.
+        /// </summary>
+        internal bool HasDataContext { get; private set; }
+
         public event Action<Control>? OnVisibilityChanged;
 
         /// <summary>
@@ -50,6 +60,33 @@ namespace Robust.Client.UserInterface
 
         // ReSharper disable once ValueParameterNotUsed
         public AccessLevel? Access { set { } }
+
+        /// <summary>
+        /// The data model used for binding.
+        /// Setting this property to null is also a local value; use <see cref="ClearDataContext"/>
+        /// to resume inheritance.
+        /// </summary>
+        public object? DataContext
+        {
+            get => _dataContext;
+            set
+            {
+                _hasLocalDataContext = true;
+                SetEffectiveDataContext(value, true);
+            }
+        }
+
+        /// <summary>
+        /// Removes the local data context and resumes inheritance from the parent.
+        /// </summary>
+        public void ClearDataContext()
+        {
+            if (!_hasLocalDataContext)
+                return;
+
+            _hasLocalDataContext = false;
+            SetEffectiveDataContext(Parent?.DataContext, Parent?.HasDataContext ?? false);
+        }
 
         /// <summary>
         ///     If true, this control will always be rendered, even if other UI rendering is disabled.
@@ -718,6 +755,7 @@ namespace Robust.Client.UserInterface
             child.Parent = this;
             _orderedChildren.Add(child);
 
+            child.ParentDataContextChanged();
             child.Parented(this);
             if (Root != null)
             {
@@ -786,6 +824,7 @@ namespace Robust.Client.UserInterface
 
             child.Parent = null;
 
+            child.ParentDataContextChanged();
             child.Deparented();
             if (IsInsideTree)
             {
@@ -1028,6 +1067,32 @@ namespace Robust.Client.UserInterface
             return $"{Name} ({GetType().Name})";
         }
 
+        internal event Action<Control>? OnInheritedDataContextChanged;
+
+        private void ParentDataContextChanged()
+        {
+            OnInheritedDataContextChanged?.Invoke(this);
+            if (!_hasLocalDataContext)
+                SetEffectiveDataContext(Parent?.DataContext, Parent?.HasDataContext ?? false);
+        }
+
+        private void SetEffectiveDataContext(object? value, bool hasContext)
+        {
+            if (ReferenceEquals(_dataContext, value) && HasDataContext == hasContext)
+                return;
+
+            _dataContext = value;
+            HasDataContext = hasContext;
+            OnPropertyChanged(nameof(DataContext));
+
+            // copy for safety in case some mutations will happen during event handlers
+            foreach (var child in _orderedChildren.ToArray())
+            {
+                if (child.Parent == this)
+                    child.ParentDataContextChanged();
+            }
+        }
+
         /// <summary>
         ///     Mode that will be tested when testing controls to invoke mouse button events on.
         /// </summary>
@@ -1138,6 +1203,44 @@ namespace Robust.Client.UserInterface
                     _enumerator.Dispose();
                 }
             }
+        }
+
+    }
+
+    /// <summary>
+    /// Base class for controls that implement INotifyPropertyChanged.
+    /// This is used for data binding in the UI.
+    /// </summary>
+    [Virtual]
+    public class NotifyOnPropertyChangedBase : INotifyPropertyChanged
+    {
+        /// <summary>
+        /// Raised when a property on this control, that needs dynamic tracking using bindings, changes.
+        /// </summary>
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        /// <summary>
+        /// Raises <see cref="PropertyChanged"/> event for property with name <paramref name="propertyName"/>.
+        /// If <paramref name="propertyName"/> is not specified, the caller member name will be used.
+        /// </summary>
+        protected void OnPropertyChanged([CallerMemberName] string? propertyName = null)
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        }
+
+        /// <summary>
+        /// Sets provided field value and raises <see cref="PropertyChanged"/> event.
+        /// If value is already equal to provided one - does not raise event and returns false.
+        /// Returns true otherwise.
+        /// </summary>
+        protected bool SetField<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
+        {
+            if (EqualityComparer<T>.Default.Equals(field, value))
+                return false;
+
+            field = value;
+            OnPropertyChanged(propertyName);
+            return true;
         }
     }
 

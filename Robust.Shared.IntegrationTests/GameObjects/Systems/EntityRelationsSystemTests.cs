@@ -1,0 +1,592 @@
+﻿using NUnit.Framework;
+using Robust.Shared.GameObjects;
+using Robust.Shared.GameStates;
+using Robust.Shared.Reflection;
+using Robust.Shared.Serialization.Manager.Attributes;
+using Robust.UnitTesting;
+using Robust.UnitTesting.Server;
+
+namespace Robust.Shared.IntegrationTests.GameObjects.Systems;
+
+[TestFixture, Parallelizable, TestOf(typeof(EntityRelationsSystem))]
+internal sealed partial class EntityRelationsSystemTests : RobustIntegrationTest
+{
+    private const string RelationProto = "relationEnt";
+
+    private const string Prototypes = $@"
+- type: entity
+  name: relationEnt
+  id: {RelationProto}
+  components:
+  - type: EntityRelationsTest";
+
+    /// <summary>
+    /// Sets relations between two entities and checks if the setup is correct.
+    /// </summary>
+    [Test]
+    public void Relation_SetRelation_Test()
+    {
+        Setup(out var entMan, out var sys, out var ownerEnt, out var testComp, out var targetEnt);
+
+        SetRelations(ownerEnt, testComp, targetEnt, sys);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(entMan.HasComponent<EntityRelationsComponent>(ownerEnt));
+            Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt));
+        }
+
+        var relationsComp = entMan.GetComponent<EntityRelationsComponent>(ownerEnt);
+        var targetRelationsComp = entMan.GetComponent<EntityRelationsComponent>(targetEnt);
+
+        using (Assert.EnterMultipleScope())
+        {
+            AssertTestCompTarget(testComp, targetEnt);
+
+            Assert.That(relationsComp.Relations, Has.Count.EqualTo(EntityRelationsTestComponent.FieldCount));
+            Assert.That(targetRelationsComp.Relations, Has.Count.EqualTo(EntityRelationsTestComponent.FieldCount));
+        }
+    }
+
+    /// <summary>
+    /// Sets relations between a single target and multiple owners and checks if the setup is correct.
+    /// </summary>
+    [Test]
+    public void Relation_SetRelationsMany_Test()
+    {
+        SetupMany(
+            out var entMan,
+            out var sys,
+            out var ownerEnt1,
+            out var testComp1,
+            out var ownerEnt2,
+            out var testComp2,
+            out var targetEnt);
+
+        SetRelations(ownerEnt1, testComp1, targetEnt, sys);
+        SetRelations(ownerEnt2, testComp2, targetEnt, sys);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(entMan.HasComponent<EntityRelationsComponent>(ownerEnt1));
+            Assert.That(entMan.HasComponent<EntityRelationsComponent>(ownerEnt2));
+            Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt));
+        }
+
+        var relationsComp1 = entMan.GetComponent<EntityRelationsComponent>(ownerEnt1);
+        var relationsComp2 = entMan.GetComponent<EntityRelationsComponent>(ownerEnt2);
+        var targetRelationsComp = entMan.GetComponent<EntityRelationsComponent>(targetEnt);
+
+        using (Assert.EnterMultipleScope())
+        {
+            AssertTestCompTarget(testComp1, targetEnt);
+            AssertTestCompTarget(testComp2, targetEnt);
+
+            Assert.That(relationsComp1.Relations, Has.Count.EqualTo(EntityRelationsTestComponent.FieldCount));
+            Assert.That(relationsComp2.Relations, Has.Count.EqualTo(EntityRelationsTestComponent.FieldCount));
+            Assert.That(targetRelationsComp.Relations, Has.Count.EqualTo(EntityRelationsTestComponent.FieldCount * 2));
+        }
+    }
+
+    /// <summary>
+    /// Set relations between two entities and deletes the target entity.
+    /// The test plan is:
+    /// <list type="number">
+    /// <item>An entity is assigned to a field in the component</item>
+    /// <item>EntityRelationsComponent was added to all entities</item>
+    /// <item>The related entity is deleted</item>
+    /// <item>Component field is now empty, EntityRelationsComponent was removed from the owner</item>
+    /// </list>
+    /// </summary>
+    [Test]
+    public void Relation_DeleteTarget_Test()
+    {
+        Setup(out var entMan, out var sys, out var ownerEnt, out var testComp, out var targetEnt);
+
+        SetRelations(ownerEnt, testComp, targetEnt, sys);
+
+        entMan.DeleteEntity(targetEnt);
+
+        AssertTestCompEmpty(testComp);
+    }
+
+    /// <summary>
+    /// Set relations between 2 owner and 1 target entities and deletes the target entity.
+    /// The test plan is:
+    /// <list type="number">
+    /// <item>An entity is assigned to a field in 2 test components</item>
+    /// <item>EntityRelationsComponent was added to all entities</item>
+    /// <item>The target entity is deleted</item>
+    /// <item>Component fields are now empty, EntityRelationsComponent was removed from both owners</item>
+    /// </list>
+    /// </summary>
+    [Test]
+    public void Relation_DeleteTargetMany_Test()
+    {
+        SetupMany(
+            out var entMan,
+            out var sys,
+            out var ownerEnt1,
+            out var testComp1,
+            out var ownerEnt2,
+            out var testComp2,
+            out var targetEnt);
+
+        SetRelations(ownerEnt1, testComp1, targetEnt, sys);
+        SetRelations(ownerEnt2, testComp2, targetEnt, sys);
+
+        entMan.DeleteEntity(targetEnt);
+
+        using (Assert.EnterMultipleScope())
+        {
+            AssertTestCompEmpty(testComp1);
+            AssertTestCompEmpty(testComp2);
+        }
+    }
+
+    /// <summary>
+    /// Set relations between two entities and deletes the owner entity.
+    /// The test plan is:
+    /// <list type="number">
+    /// <item>A target entity is assigned to a field in the owner component</item>
+    /// <item>EntityRelationsComponent was added to both entities</item>
+    /// <item>The owner entity is deleted</item>
+    /// <item>EntityRelationsComponent was removed from the target</item>
+    /// </list>
+    /// </summary>
+    [Test]
+    public void Relation_DeleteOwner_Test()
+    {
+        Setup(out var entMan, out var sys, out var ownerEnt, out var testComp, out var targetEnt);
+
+        SetRelations(ownerEnt, testComp, targetEnt, sys);
+
+        entMan.DeleteEntity(ownerEnt);
+
+        AssertTestCompEmpty(testComp);
+    }
+
+    /// <summary>
+    /// Set relations between 2 owner and 1 target entities and deletes the owner entities one-by-one.
+    /// The test plan is:
+    /// <list type="number">
+    /// <item>A target entity is assigned to a field in the owner component</item>
+    /// <item>EntityRelationsComponent was added to all entities</item>
+    /// <item>The first owner entity is deleted</item>
+    /// <item>The target has half the references, second owner is unchanged</item>
+    /// <item>The second owner entity is deleted</item>
+    /// <item>EntityRelationsComponent was removed from the target</item>
+    /// </list>
+    /// </summary>
+    [Test]
+    public void Relation_DeleteOwnersMany_Test()
+    {
+        SetupMany(
+            out var entMan,
+            out var sys,
+            out var ownerEnt1,
+            out var testComp1,
+            out var ownerEnt2,
+            out var testComp2,
+            out var targetEnt);
+
+        SetRelations(ownerEnt1, testComp1, targetEnt, sys);
+        SetRelations(ownerEnt2, testComp2, targetEnt, sys);
+
+        entMan.DeleteEntity(ownerEnt1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt));
+            Assert.That(entMan.HasComponent<EntityRelationsComponent>(ownerEnt2));
+        }
+
+        var relationsComp2 = entMan.GetComponent<EntityRelationsComponent>(ownerEnt2);
+        var targetRelationsComp = entMan.GetComponent<EntityRelationsComponent>(targetEnt);
+
+        using (Assert.EnterMultipleScope())
+        {
+            AssertTestCompTarget(testComp2, targetEnt);
+
+            Assert.That(relationsComp2.Relations, Has.Count.EqualTo(EntityRelationsTestComponent.FieldCount));
+            Assert.That(targetRelationsComp.Relations, Has.Count.EqualTo(EntityRelationsTestComponent.FieldCount));
+        }
+
+        entMan.DeleteEntity(ownerEnt2);
+
+        Assert.That(targetRelationsComp.Relations, Has.Count.EqualTo(0));
+    }
+
+    /// <summary>
+    /// Set relations between two entities and deletes the test component that referenced the target.
+    /// The test plan is:
+    /// <list type="number">
+    /// <item>An entity is assigned to a field in the component</item>
+    /// <item>EntityRelationsComponent was added to both entities</item>
+    /// <item>The related entity's component that stores the reference is removed</item>
+    /// <item>EntityRelationsComponent was removed both from the entity and the target</item>
+    /// </list>
+    /// </summary>
+    [Test]
+    public void Relation_RemoveTestComponent_Test()
+    {
+        Setup(out var entMan, out var sys, out var ownerEnt, out var testComp, out var targetEnt);
+
+        SetRelations(ownerEnt, testComp, targetEnt, sys);
+
+        entMan.RemoveComponent<EntityRelationsTestComponent>(ownerEnt);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(entMan.HasComponent<EntityRelationsComponent>(ownerEnt));
+            Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt));
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(entMan.GetComponent<EntityRelationsComponent>(ownerEnt).Relations, Has.Count.EqualTo(0));
+            Assert.That(entMan.GetComponent<EntityRelationsComponent>(targetEnt).Relations, Has.Count.EqualTo(0));
+        }
+    }
+
+    /// <summary>
+    /// Set relations between 2 owner entities and 1 target and deletes
+    /// the test component that referenced the target on each owner one-by-one.
+    /// The test plan is:
+    /// <list type="number">
+    /// <item>An entity is assigned to a field in the component, EntityRelationsComponent was added to all ents</item>
+    /// <item>The first owner entity's component that stores the reference is removed</item>
+    /// <item>Half of the relations are removed on the target, Second owner is unchanged</item>
+    /// <item>The second owner entity's component that stores the reference is removed</item>
+    /// <item>EntityRelationsComponent was removed from all entities</item>
+    /// </list>
+    /// </summary>
+    [Test]
+    public void Relation_RemoveTestComponentsMany_Test()
+    {
+        SetupMany(
+            out var entMan,
+            out var sys,
+            out var ownerEnt1,
+            out var testComp1,
+            out var ownerEnt2,
+            out var testComp2,
+            out var targetEnt);
+
+        SetRelations(ownerEnt1, testComp1, targetEnt, sys);
+        SetRelations(ownerEnt2, testComp2, targetEnt, sys);
+
+        entMan.RemoveComponent(ownerEnt1, testComp1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt));
+            Assert.That(entMan.HasComponent<EntityRelationsComponent>(ownerEnt2));
+        }
+
+        var relationsComp2 = entMan.GetComponent<EntityRelationsComponent>(ownerEnt2);
+        var targetRelationsComp = entMan.GetComponent<EntityRelationsComponent>(targetEnt);
+
+        using (Assert.EnterMultipleScope())
+        {
+            AssertTestCompTarget(testComp2, targetEnt);
+
+            Assert.That(relationsComp2.Relations, Has.Count.EqualTo(EntityRelationsTestComponent.FieldCount));
+            Assert.That(targetRelationsComp.Relations, Has.Count.EqualTo(EntityRelationsTestComponent.FieldCount));
+        }
+
+        entMan.RemoveComponent(ownerEnt2, testComp2);
+
+        Assert.That(targetRelationsComp.Relations, Has.Count.EqualTo(0));
+    }
+
+    /// <summary>
+    /// Set relations between two entities and deletes the test component that referenced the target.
+    /// The test plan is:
+    /// <list type="number">
+    /// <item>An entity is assigned to a field in the component</item>
+    /// <item>EntityRelationsComponent was added to both entities</item>
+    /// <item>The owner's <see cref="EntityRelationsComponent"/> that stores the reference is removed</item>
+    /// <item><see cref="EntityRelationsComponent"/> was removed from the target</item>
+    /// <item>Test component is clear from any Entity Relation references</item>
+    /// </list>
+    /// </summary>
+    [Test]
+    public void Relation_RemoveRelationsComponent_Test()
+    {
+        Setup(out var entMan, out var sys, out var ownerEnt, out var testComp, out var targetEnt);
+
+        SetRelations(ownerEnt, testComp, targetEnt, sys);
+
+        entMan.RemoveComponent<EntityRelationsComponent>(ownerEnt);
+
+        Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt), Is.True);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(entMan.GetComponent<EntityRelationsComponent>(targetEnt).Relations, Has.Count.EqualTo(0));
+            AssertTestCompEmpty(testComp);
+        }
+    }
+
+    /// <summary>
+    /// Set relations between 2 owner entities and 1 target and deletes
+    /// the test component that referenced the target on each owner one-by-one.
+    /// The test plan is:
+    /// <list type="number">
+    /// <item>An entity is assigned to a field in the component, EntityRelationsComponent was added to all ents</item>
+    /// <item>The first owner entity's component that stores the reference is removed</item>
+    /// <item>Half of the relations are removed on the target, Second owner is unchanged</item>
+    /// <item>The second owner entity's component that stores the reference is removed</item>
+    /// <item>EntityRelationsComponent was removed from all entities</item>
+    /// </list>
+    /// </summary>
+    [Test]
+    public void Relation_RemoveRelationsComponentsMany_Test()
+    {
+        SetupMany(
+            out var entMan,
+            out var sys,
+            out var ownerEnt1,
+            out var testComp1,
+            out var ownerEnt2,
+            out var testComp2,
+            out var targetEnt);
+
+        SetRelations(ownerEnt1, testComp1, targetEnt, sys);
+        SetRelations(ownerEnt2, testComp2, targetEnt, sys);
+
+        entMan.RemoveComponent<EntityRelationsComponent>(ownerEnt1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt), Is.True);
+            Assert.That(entMan.HasComponent<EntityRelationsComponent>(ownerEnt2), Is.True);
+        }
+
+        var relationsComp2 = entMan.GetComponent<EntityRelationsComponent>(ownerEnt2);
+        var targetRelationsComp = entMan.GetComponent<EntityRelationsComponent>(targetEnt);
+
+        using (Assert.EnterMultipleScope())
+        {
+            AssertTestCompEmpty(testComp1);
+            AssertTestCompTarget(testComp2, targetEnt);
+
+            Assert.That(relationsComp2.Relations, Has.Count.EqualTo(EntityRelationsTestComponent.FieldCount));
+            Assert.That(targetRelationsComp.Relations, Has.Count.EqualTo(EntityRelationsTestComponent.FieldCount));
+        }
+
+        entMan.RemoveComponent<EntityRelationsComponent>(ownerEnt2);
+
+        Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt));
+
+        using (Assert.EnterMultipleScope())
+        {
+            AssertTestCompEmpty(testComp2);
+            Assert.That(entMan.GetComponent<EntityRelationsComponent>(targetEnt).Relations, Has.Count.EqualTo(0));
+        }
+    }
+
+    /// <summary>
+    /// Sets a relation between the owner and the first target, then sets a relation between owner and the second target,
+    /// then checks if the relation was properly cut between the owner and the first target.
+    /// </summary>
+    [Test]
+    public void Relation_ReplaceRelation_Test()
+    {
+        Setup(out var entMan, out var sys, out var ownerEnt, out var testComp, out var targetEnt1);
+        var targetEnt2 = entMan.Spawn();
+
+        SetRelations(ownerEnt, testComp, targetEnt1, sys);
+
+        // Collections have to be cleared manually since there's no way to know which entity is being replaced.
+        sys.ClearRelation(ownerEnt, testComp.List, targetEnt1);
+        sys.ClearRelation(ownerEnt, testComp.Set, targetEnt1);
+        sys.ClearRelation(ownerEnt, testComp.DictKey, targetEnt1);
+        sys.ClearRelation(ownerEnt, testComp.DictValue, targetEnt1);
+
+        SetRelations(ownerEnt, testComp, targetEnt2, sys);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(entMan.HasComponent<EntityRelationsComponent>(ownerEnt), Is.True);
+            Assert.That(entMan.HasComponent<EntityRelationsComponent>(targetEnt2), Is.True);
+        }
+
+        var relationsComp = entMan.GetComponent<EntityRelationsComponent>(ownerEnt);
+        var targetRelationsComp = entMan.GetComponent<EntityRelationsComponent>(targetEnt2);
+
+        using (Assert.EnterMultipleScope())
+        {
+            AssertTestCompTarget(testComp, targetEnt2);
+
+            Assert.That(relationsComp.Relations, Has.Count.EqualTo(EntityRelationsTestComponent.FieldCount));
+            Assert.That(targetRelationsComp.Relations, Has.Count.EqualTo(EntityRelationsTestComponent.FieldCount));
+        }
+    }
+
+    private static void Setup(
+        out IEntityManager entMan,
+        out EntityRelationsSystem sys,
+        out EntityUid ownerEnt,
+        out EntityRelationsTestComponent testComp,
+        out EntityUid targetEnt)
+    {
+        var factory = SimulationFactory();
+        entMan = factory.Resolve<IEntityManager>();
+        sys = factory.System<EntityRelationsSystem>();
+        ownerEnt = entMan.Spawn(RelationProto);
+        targetEnt = entMan.Spawn();
+        testComp = entMan.GetComponent<EntityRelationsTestComponent>(ownerEnt);
+    }
+
+    private static void SetupMany(
+        out IEntityManager entMan,
+        out EntityRelationsSystem sys,
+        out EntityUid ownerEnt1,
+        out EntityRelationsTestComponent testComp1,
+        out EntityUid ownerEnt2,
+        out EntityRelationsTestComponent testComp2,
+        out EntityUid targetEnt)
+    {
+        var factory = SimulationFactory();
+        entMan = factory.Resolve<IEntityManager>();
+        sys = factory.System<EntityRelationsSystem>();
+        ownerEnt1 = entMan.Spawn(RelationProto);
+        ownerEnt2 = entMan.Spawn(RelationProto);
+        targetEnt = entMan.Spawn();
+        testComp1 = entMan.GetComponent<EntityRelationsTestComponent>(ownerEnt1);
+        testComp2 = entMan.GetComponent<EntityRelationsTestComponent>(ownerEnt2);
+    }
+
+    private static void SetRelations(EntityUid ownerEnt, EntityRelationsTestComponent testComp, EntityUid targetEnt, EntityRelationsSystem sys)
+    {
+        sys.SetRelation(ownerEnt, ref testComp.Value, targetEnt);
+        sys.AddRelation(ownerEnt, testComp.List, targetEnt);
+        sys.AddRelation(ownerEnt, testComp.Set, targetEnt);
+        sys.AddRelation(ownerEnt, testComp.DictKey, targetEnt, 1);
+        sys.AddRelation(ownerEnt, testComp.DictValue, targetEnt, testComp.DictValue.Count + 1);
+    }
+
+    private static void AssertTestCompTarget(EntityRelationsTestComponent testComp, EntityUid targetEnt)
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(testComp.Value, Is.EqualTo(targetEnt));
+            Assert.That(testComp.List, Has.Count.EqualTo(1));
+            Assert.That(testComp.Set, Has.Count.EqualTo(1));
+            Assert.That(testComp.List, Does.Contain(targetEnt));
+            Assert.That(testComp.Set, Does.Contain(targetEnt));
+            Assert.That(testComp.DictKey, Has.Count.EqualTo(1));
+            Assert.That(testComp.DictValue, Has.Count.EqualTo(1));
+            Assert.That(testComp.DictKey, Does.ContainKey(targetEnt));
+            Assert.That(testComp.DictValue, Does.ContainValue(targetEnt));
+        }
+    }
+
+    private static void AssertTestCompEmpty(EntityRelationsTestComponent testComp)
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(testComp.Value, Is.Null);
+            Assert.That(testComp.List, Is.Empty);
+            Assert.That(testComp.Set, Is.Empty);
+            Assert.That(testComp.DictKey, Is.Empty);
+            Assert.That(testComp.DictValue, Is.Empty);
+        }
+    }
+
+    private static ISimulation SimulationFactory()
+    {
+        var sim = RobustServerSimulation
+            .NewSimulation()
+            .RegisterEntitySystems(f =>
+            {
+                f.LoadExtraSystemType<EntityRelationsTestSystem>();
+            })
+            .RegisterComponents(f => f.RegisterClass<EntityRelationsTestComponent>())
+            .RegisterPrototypes(f => f.LoadString(Prototypes))
+            .InitializeInstance();
+
+        return sim;
+    }
+
+    [Reflect(false), NetworkedComponent]
+    private sealed partial class EntityRelationsTestComponent : Component, IRelationsComponent
+    {
+        public const int FieldCount = 5;
+
+        [DataField]
+        public EntityUid? Value;
+
+        [DataField]
+        public List<EntityUid> List = new();
+
+        [DataField]
+        public HashSet<EntityUid> Set = new();
+
+        [DataField]
+        public Dictionary<EntityUid, int> DictKey = new();
+
+        [DataField]
+        public Dictionary<int, EntityUid> DictValue = new();
+
+        public void StartupRelations(EntityUid owner, EntityRelationsSystem relations, EntityManager entMan)
+        {
+            relations.AutoIncludeRelation(owner, Value);
+            relations.AutoIncludeRelation(owner, List);
+            relations.AutoIncludeRelation(owner, Set);
+            relations.AutoIncludeRelation(owner, DictKey);
+            relations.AutoIncludeRelation(owner, DictValue);
+        }
+
+        public void ShutdownRelations(EntityUid owner, EntityRelationsSystem relations, EntityManager entMan, bool terminating)
+        {
+            relations.ClearRelation(owner, ref Value);
+            relations.ClearRelations(owner, List);
+            relations.ClearRelations(owner, Set);
+            relations.ClearRelations(owner, DictKey);
+            relations.ClearRelations(owner, DictValue);
+        }
+    }
+
+    // This exists just because auto-generated code doesn't work for private test components and systems
+    [Reflect(false)]
+    private sealed partial class EntityRelationsTestSystem : EntitySystem
+    {
+        public override void Initialize()
+        {
+            base.Initialize();
+            SubscribeLocalEvent<EntityRelationsTestComponent, EntityRelationDeleteEvent>(OnRelationDeleted);
+            SubscribeLocalEvent<EntityRelationsTestComponent, EntityRelationShutdownEvent>(OnRelationsClear);
+        }
+
+        private void OnRelationDeleted(Entity<EntityRelationsTestComponent> ent, ref EntityRelationDeleteEvent args)
+        {
+            if (ent.Comp.Value == args.Relation)
+                ent.Comp.Value = null;
+            ent.Comp.List.Remove(args.Relation);
+            ent.Comp.Set.Remove(args.Relation);
+            ent.Comp.DictKey.Remove(args.Relation);
+            var cache = new List<int>();
+            foreach (var (key, value) in ent.Comp.DictValue)
+            {
+                if (value == args.Relation)
+                    cache.Add(key);
+            }
+            foreach (var key in cache)
+            {
+                ent.Comp.DictValue.Remove(key);
+            }
+        }
+
+        private void OnRelationsClear(Entity<EntityRelationsTestComponent> ent, ref EntityRelationShutdownEvent args)
+        {
+            ent.Comp.Value = null;
+            ent.Comp.List.Clear();
+            ent.Comp.Set.Clear();
+            ent.Comp.DictKey.Clear();
+            ent.Comp.DictValue.Clear();
+        }
+    }
+}

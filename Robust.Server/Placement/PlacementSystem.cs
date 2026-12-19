@@ -57,7 +57,7 @@ public sealed partial class PlacementSystem : SharedPlacementSystem
     {
         var session = args.SenderSession;
 
-        if (!CanRequest(session, PlacementRequestType.PlaceTiles))
+        if (CanRequest(session, PlacementRequestType.PlaceTiles, msg.Coordinates.Count) <= 0)
             return;
 
         // Don't have an entity, don't get to place.
@@ -203,7 +203,7 @@ public sealed partial class PlacementSystem : SharedPlacementSystem
     [SubscribeNetworkEvent]
     private void OnEraseEntity(RequestEraseEntityEvent msg, EntitySessionEventArgs args)
     {
-        if (!CanRequest(args.SenderSession, PlacementRequestType.EraseEntity))
+        if (CanRequest(args.SenderSession, PlacementRequestType.EraseEntity) <= 0)
             return;
 
         var entity = GetEntity(msg.Entity);
@@ -220,7 +220,7 @@ public sealed partial class PlacementSystem : SharedPlacementSystem
     [SubscribeNetworkEvent]
     private void OnEraseRect(RequestEraseRectEvent msg, EntitySessionEventArgs args)
     {
-        if (!CanRequest(args.SenderSession, PlacementRequestType.EraseRect))
+        if (CanRequest(args.SenderSession, PlacementRequestType.EraseRect) <= 0)
             return;
 
         var centerCoords = _xformSystem.ToMapCoordinates(msg.Center);

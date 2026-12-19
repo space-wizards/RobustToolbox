@@ -39,7 +39,7 @@ END TEMPLATE-->
 
 ### New features
 
-*None yet*
+* `PlacementRequestAttemptEvent` now reports how many entities or tiles a request would place via `SpawnCount`, and subscribers can limit it to a smaller `AllowedCount` to partially allow the request.
 
 ### Bugfixes
 

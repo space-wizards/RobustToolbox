@@ -20,6 +20,7 @@
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Condition="'$(UseSystemSqlite)' != 'True'" PrivateAssets="compile" />
     <PackageReference Include="prometheus-net" />
     <PackageReference Include="Serilog.Sinks.Loki" PrivateAssets="compile" />
+    <PackageReference Include="Serilog.Sinks.OpenTelemetry" PrivateAssets="compile" />
     <PackageReference Include="Microsoft.Extensions.Primitives" />
     <!-- Needed to pull-up the dependency from prometheus-net -->
     <PackageReference Include="Microsoft.Extensions.Logging" />

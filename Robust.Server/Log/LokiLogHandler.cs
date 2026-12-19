@@ -5,29 +5,21 @@ using Serilog;
 using Serilog.Events;
 using Serilog.Sinks.Loki;
 using Serilog.Sinks.Loki.Labels;
-using SLogger = Serilog.Core.Logger;
 
 namespace Robust.Server.Log
 {
-    public sealed class LokiLogHandler : ILogHandler, IDisposable
+    public sealed class LokiLogHandler(LokiSinkConfiguration configuration) : ILogHandler, IDisposable
     {
-        private readonly SLogger _sLogger;
-
-        public LokiLogHandler(LokiSinkConfiguration configuration)
-        {
-            _sLogger = new LoggerConfiguration()
-                .WriteTo.LokiHttp(() => configuration)
-                .MinimumLevel.Debug()
-                .CreateLogger();
-        }
+        private readonly Serilog.Core.Logger _sLogger = new LoggerConfiguration()
+                                                        .WriteTo.LokiHttp(() => configuration)
+                                                        .MinimumLevel.Debug()
+                                                        .CreateLogger();
 
         public void Log(string sawmillName, LogEvent message)
         {
-            var valid = _sLogger.BindProperty(LogManager.SawmillProperty, sawmillName, false, out var sawmillProperty);
-
-            if (valid)
+            if (_sLogger.BindProperty(LogManager.SawmillProperty, sawmillName, false, out var sawmillProperty))
             {
-                message.AddOrUpdateProperty(sawmillProperty!);
+                message.AddOrUpdateProperty(sawmillProperty);
             }
 
             _sLogger.Write(message);
@@ -39,26 +31,21 @@ namespace Robust.Server.Log
         }
     }
 
-    public sealed class LogLabelProvider : ILogLabelProvider
+    public sealed class LogLabelProvider(string serverName) : ILogLabelProvider
     {
-        private readonly string _serverName;
-
-        public LogLabelProvider(string serverName)
-        {
-            _serverName = serverName;
-        }
-
         public IList<LokiLabel> GetLabels()
         {
-            return new[]
-            {
+            return
+            [
                 new LokiLabel("App", "Robust.Server"),
-                new LokiLabel("Server", _serverName),
-            };
+                new LokiLabel("Server", serverName)
+            ];
         }
 
-        public IList<string> PropertiesAsLabels => new[] {"level"};
+        public IList<string> PropertiesAsLabels => ["level"];
+
         public IList<string> PropertiesToAppend => Array.Empty<string>();
+
         public LokiFormatterStrategy FormatterStrategy => LokiFormatterStrategy.SpecificPropertiesAsLabelsAndRestAppended;
     }
 }

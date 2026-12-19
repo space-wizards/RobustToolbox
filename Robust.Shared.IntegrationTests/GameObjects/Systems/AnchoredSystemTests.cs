@@ -310,7 +310,7 @@ namespace Robust.UnitTesting.Shared.GameObjects.Systems
             mapSys.SetTile(grid, oldTile, new Tile(1));
             mapSys.SetTile(grid, newTile, new Tile(1));
 
-            var ent1 = entMan.SpawnEntity(null, coords);
+            var ent1 = entMan.Spawn(null, coords);
             Assert.That(xformSys.AnchorEntity(ent1), Is.True);
 
             Assert.That(xformSys.AnchorEntity((ent1, sim.Transform(ent1, entMan)), grid, newTile), Is.True);
@@ -327,7 +327,7 @@ namespace Robust.UnitTesting.Shared.GameObjects.Systems
             var tile = mapSys.TileIndicesFor(grid, coords);
             mapSys.SetTile(grid, tile, new Tile(1));
 
-            var ent1 = entMan.SpawnEntity(null, coords);
+            var ent1 = entMan.Spawn(null, coords);
             Assert.That(xformSys.AnchorEntity(ent1), Is.True);
 
             // I LOVE THIS SYSTEM
@@ -349,7 +349,7 @@ namespace Robust.UnitTesting.Shared.GameObjects.Systems
             mapSys.SetTile(grid, oldTile, new Tile(1));
             mapSys.SetTile(grid, emptyTile, Tile.Empty);
 
-            var ent1 = entMan.SpawnEntity(null, coords);
+            var ent1 = entMan.Spawn(null, coords);
             Assert.That(xformSys.AnchorEntity(ent1), Is.True);
 
             Assert.That(xformSys.AnchorEntity((ent1, sim.Transform(ent1, entMan)), grid, emptyTile), Is.False);
@@ -367,7 +367,7 @@ namespace Robust.UnitTesting.Shared.GameObjects.Systems
             var tile = mapSys.TileIndicesFor(grid, coords);
             mapSys.SetTile(grid, tile, new Tile(1));
 
-            var ent1 = entMan.SpawnEntity(null, coords);
+            var ent1 = entMan.Spawn(null, coords);
             Assert.That(xformSys.AnchorEntity(ent1), Is.True);
             mapSys.RemoveFromSnapGridCell(grid, grid.Comp, tile, ent1);
 
@@ -385,7 +385,7 @@ namespace Robust.UnitTesting.Shared.GameObjects.Systems
             mapSys.SetTile(grid, targetTile, new Tile(1));
             var tileRef = mapSys.GetTileRef(grid, targetTile);
 
-            var ent1 = entMan.SpawnEntity(null, coords);
+            var ent1 = entMan.Spawn(null, coords);
 
             Assert.That(xformSys.AnchorEntity((ent1, sim.Transform(ent1, entMan)), tileRef), Is.True);
 
@@ -402,7 +402,7 @@ namespace Robust.UnitTesting.Shared.GameObjects.Systems
             var targetTile = mapSys.TileIndicesFor(grid, targetCoords);
             mapSys.SetTile(grid, targetTile, Tile.Empty);
 
-            var ent1 = entMan.SpawnEntity(null, coords);
+            var ent1 = entMan.Spawn(null, coords);
 
             Assert.That(xformSys.AnchorEntity((ent1, sim.Transform(ent1, entMan)), targetCoords), Is.False);
 
@@ -464,7 +464,7 @@ namespace Robust.UnitTesting.Shared.GameObjects.Systems
             mapSys.SetTile(gridA, tileA, new Tile(1));
             mapSys.SetTile(gridB, tileB, new Tile(1));
 
-            var ent = entMan.SpawnEntity(null, coords);
+            var ent = entMan.Spawn(null, coords);
             var xform = sim.Transform(ent, entMan);
             Assert.That(xformSys.AnchorEntity(ent), Is.True);
 
@@ -574,7 +574,7 @@ namespace Robust.UnitTesting.Shared.GameObjects.Systems
             mapSys.SetTile(gridA, tileA, new Tile(1));
             mapSys.SetTile(gridB, tileB, new Tile(1));
 
-            var ent = entMan.SpawnEntity(null, coords);
+            var ent = entMan.Spawn(null, coords);
             var xform = sim.Transform(ent, entMan);
             var meta = entMan.GetComponent<MetaDataComponent>(ent);
 
@@ -622,7 +622,7 @@ namespace Robust.UnitTesting.Shared.GameObjects.Systems
             // can only be anchored to a tile
             mapSys.SetTile(grid, mapSys.TileIndicesFor(grid, coordinates), new Tile(1));
 
-            var ent1 = entMan.SpawnEntity(null, coordinates); // this raises MoveEvent, subscribe after
+            var ent1 = entMan.Spawn(null, coordinates); // this raises MoveEvent, subscribe after
             var xform = sim.Transform(ent1, entMan);
             xformSys.AnchorEntity(ent1);
             sim.System<MoveEventTestSystem>().FailOnMove = true;

@@ -21,8 +21,8 @@ namespace Robust.Shared.ContentPack
         bool TryGetDiskFilePath(ResPath relPath, [NotNullWhen(true)] out string? diskPath);
 
         /// <summary>
-        /// Disk directories that hold this root's files at the same relative paths:
-        /// a file at <c>{directory}/a/b/c</c> is served by this root at <c>a/b/c</c>.
+        /// Disk directories that hold this root's files.
+        /// All served files that are stored on disk should be inside these directories.
         /// </summary>
         IEnumerable<string> GetDiskDirectories();
     }

@@ -197,6 +197,21 @@ namespace Robust.Client.Graphics
             ReadOnlySpan<ushort> indices,
             ReadOnlySpan<DrawVertexUV2DColor> vertices);
 
+        /// <summary>
+        ///     Draws a range of indices from a primitive buffer using the current shader and transform.
+        ///     Vertex colors are used directly, ignoring <see cref="Modulate"/>.
+        /// </summary>
+        /// <param name="primitiveTopology">The topology of the primitives to draw.</param>
+        /// <param name="texture">The texture to render with.</param>
+        /// <param name="buffer">The geometry to draw.</param>
+        /// <param name="startIndex">The zero-based index offset, in elements.</param>
+        /// <param name="indexCount">The number of indices to draw.</param>
+        public virtual void DrawPrimitives(DrawPrimitiveTopology primitiveTopology, Texture texture,
+            PrimitiveBuffer buffer, int startIndex, int indexCount)
+        {
+            throw new NotSupportedException();
+        }
+
         [DebuggerStepThrough]
         protected void CheckDisposed()
         {

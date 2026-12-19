@@ -43,6 +43,7 @@ END TEMPLATE-->
 
 ### Bugfixes
 
+* Fixed reconnecting without restarting the game leaving the client replaying stale inputs from the old connection.
 * Mouse clicks in web views now carry the Shift, Ctrl and Alt keys, so pages see `shiftKey`, `ctrlKey` and `altKey` on them.
 * Fix SplitContainer not measuring properly.
 

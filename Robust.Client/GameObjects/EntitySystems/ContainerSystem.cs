@@ -7,7 +7,6 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
 using Robust.Shared.IoC;
 using Robust.Shared.Map;
-using Robust.Shared.Serialization;
 using Robust.Shared.Utility;
 using static Robust.Shared.Containers.ContainerManagerComponent;
 
@@ -15,7 +14,6 @@ namespace Robust.Client.GameObjects;
 
 public sealed partial class ContainerSystem : SharedContainerSystem
 {
-    [Dependency] private IRobustSerializer _serializer = default!;
     [Dependency] private IDynamicTypeFactoryInternal _dynFactory = default!;
     [Dependency] private PointLightSystem _lightSys = default!;
     [Dependency] private SpriteSystem _sprite = default!;
@@ -159,7 +157,7 @@ public sealed partial class ContainerSystem : SharedContainerSystem
                 if (!entity.IsValid())
                 {
                     DebugTools.Assert(netEnt.IsValid());
-                    EntityManager.EnsureEntity<ContainerManagerComponent>(netEnt, uid);
+                    EnsureEntity<ContainerManagerComponent>(netEnt, uid);
                     continue;
                 }
 

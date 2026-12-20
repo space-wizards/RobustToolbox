@@ -43,7 +43,7 @@ END TEMPLATE-->
 
 ### Bugfixes
 
-* Increased unreliable input buffer to avoid any getting stalled in the roundtrip.
+*None yet*
 
 ### Other
 
@@ -52,6 +52,13 @@ END TEMPLATE-->
 ### Internal
 
 *None yet*
+
+
+## 299.2.1
+
+### Bugfixes
+
+* Increased unreliable input buffer to avoid any getting stalled in the roundtrip.
 
 
 ## 299.2.0

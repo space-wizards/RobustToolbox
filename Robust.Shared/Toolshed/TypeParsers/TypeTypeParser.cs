@@ -81,6 +81,24 @@ public sealed partial class TypeTypeParser : TypeParser<Type>
 
     public override bool TryParse(ParserContext ctx, [NotNullWhen(true)] out Type? result)
     {
+        if (!ctx.TryEnterNested())
+        {
+            result = null;
+            return false;
+        }
+
+        try
+        {
+            return TryParseInner(ctx, out result);
+        }
+        finally
+        {
+            ctx.ExitNested();
+        }
+    }
+
+    private bool TryParseInner(ParserContext ctx, [NotNullWhen(true)] out Type? result)
+    {
         var firstWord = ctx.GetWord(Rune.IsLetterOrDigit);
         if (firstWord is null)
         {

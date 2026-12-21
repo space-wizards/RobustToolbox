@@ -1,106 +1,77 @@
-extern alias SerializationGenerator;
+﻿extern alias SerializationGenerator;
 
 using System;
-using System.Collections.Immutable;
-using System.Diagnostics.CodeAnalysis;
-using System.IO;
-using System.Linq;
-using System.Reflection;
-using System.Runtime.Loader;
-using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Testing;
-using Microsoft.CodeAnalysis.Testing;
-using Microsoft.CodeAnalysis.Testing.Model;
 using NUnit.Framework;
-using Robust.Shared.GameObjects;
+using Robust.Shared.Serialization.Manager;
+using Robust.UnitTesting.Server;
 
 namespace Robust.Serialization.Generator.Tests;
 
-public sealed class SerializationGeneratorTest : CSharpSourceGeneratorTest<SerializationGenerator::Robust.Serialization.Generator.Generator, DefaultVerifier>
+public sealed class SerializationGeneratorTest
 {
-    /// <summary>
-    /// A delegate that can be used to perform additional checks on the compiled assembly.
-    /// </summary>
-    public Action<AssemblyLoadContext, Assembly>? InspectAssembly;
+    private static readonly string ComponentTypeName = "TestComponent";
+    private static readonly string ComponentNamespace = "Test";
+    private static readonly string ComponentMetadataName = $"{ComponentNamespace}.{ComponentTypeName}";
+    private static readonly string ComponentDef = $$"""
+        using Robust.Shared.GameObjects;
+        using Robust.Shared.Serialization.Manager.Attributes;
 
-    public SerializationGeneratorTest([StringSyntax("C#")] string source)
-    {
-        // This should just use ReferenceAssemblies.Net.Net100
-        // but first we need to update the Microsoft.CodeAnalysis.Testing package.
-        // For now, just manually define it.
-        ReferenceAssemblies = new ReferenceAssemblies(
-            targetFramework: "net10.0",
-            referenceAssemblyPackage: new PackageIdentity("Microsoft.NETCore.App.Ref", "10.0.0"),
-            referenceAssemblyPath: Path.Combine("ref", "net10.0")
-        );
+        namespace {{ComponentNamespace}};
 
-        TestCode = source;
-        TestState.AdditionalReferences.Add(typeof(Component).Assembly.Location);
-    }
-
-    protected override Task RunImplAsync(CancellationToken cancellationToken)
-    {
-        return Run(this, InspectAssembly);
-    }
-
-    private static async Task Run(SerializationGeneratorTest test, Action<AssemblyLoadContext, Assembly>? inspectAction)
-    {
-        using var assemblyStream = await CompileAssembly(test);
-        var alc = new AssemblyLoadContext("dummy", isCollectible: true);
-        alc.Resolving += (alc, name) =>
+        [RegisterComponent]
+        public sealed partial class {{ComponentTypeName}} : Component
         {
-            try
+            [DataField]
+            public int IntField = 5;
+
+            [DataField]
+            public string[] StringArrayField = [];
+        }
+    """;
+
+    [Test]
+    public async Task GenerateAndSerialize_Component()
+    {
+        var test = new RobustSourceGeneratorTest<SerializationGenerator::Robust.Serialization.Generator.Generator>(ComponentDef)
+        {
+            InspectAssembly = (alc, assembly) =>
             {
-                // We want to use the default ALC's assemblies for Robust.Shared and friends
-                // so that we have symbol equality between our compiled code and the test.
-                // Otherwise, our attributes and inherited types will be considered different
-                // and SerializationManager will complain about (our) Component not
-                // implementing (the default) IComponent.
-                // So for any unresolved assemblies, fall back to the default ALC.
-                return AssemblyLoadContext.Default.LoadFromAssemblyName(name);
-            }
-            catch (FileNotFoundException)
-            {
-                return null;
+                // Find our component type in the compiled assembly.
+                var testComponentType = assembly.GetType(ComponentMetadataName);
+                Assert.That(testComponentType, Is.Not.Null, $"Failed to find type {ComponentMetadataName} in the compiled assembly.");
+
+                // Create an instance of the component.
+                var instance = Activator.CreateInstance(testComponentType);
+                Assert.That(instance, Is.Not.Null);
+
+                // Set up a server simulation and load our component in as a serializable type.
+                var sim = RobustServerSimulation.NewSimulation()
+                    .RegisterReflection(refl => refl.LoadAssemblies(assembly))
+                    .RegisterComponents(factory => factory.RegisterTypes(testComponentType))
+                    .InitializeInstance();
+
+                // Serialize our component to a DataNode.
+                var serialization = sim.Resolve<ISerializationManager>();
+                var node = serialization.WriteValue(testComponentType, instance);
+
+                // Deserialize the DataNode into a copy of the component.
+                var roundTrip = serialization.Read(testComponentType, node);
+
+                // Make sure that our component data survived the round trip.
+                using (Assert.EnterMultipleScope())
+                {
+                    // Make sure all fields have matching values.
+                    foreach (var field in testComponentType.GetFields())
+                    {
+                        Assert.That(field.GetValue(instance), Is.EqualTo(field.GetValue(roundTrip)), $"Different values for field '{field.Name}'");
+                    }
+                    // Sanity check: they are different objects, right?
+                    Assert.That(ReferenceEquals(roundTrip, instance), Is.False);
+                }
             }
         };
-        try
-        {
-            var assembly = alc.LoadFromStream(assemblyStream);
 
-            // Run additional checks on the compiled assembly.
-            if (inspectAction is not null)
-                inspectAction(alc, assembly);
-        }
-        finally
-        {
-            alc.Unload();
-        }
-    }
-
-    private static async Task<MemoryStream> CompileAssembly(SerializationGeneratorTest test)
-    {
-        var primaryProject = new EvaluatedProjectState(test.TestState, test.ReferenceAssemblies);
-        var additionalProjects = test.TestState.AdditionalProjects.Values
-            .Select(additionalProject => new EvaluatedProjectState(additionalProject, test.ReferenceAssemblies))
-            .ToImmutableArray();
-
-        var project = await test.CreateProjectImplAsync(primaryProject, additionalProjects, TestContext.CurrentContext.CancellationToken);
-        var compilation = await project.GetCompilationAsync();
-        Assert.That(compilation, Is.Not.Null);
-
-        var generator = new SerializationGenerator::Robust.Serialization.Generator.Generator().AsSourceGenerator();
-        var driver = (GeneratorDriver)CSharpGeneratorDriver.Create(generator);
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var newCompilation, out var diagnostics);
-
-        var outputStream = new MemoryStream();
-        var result = newCompilation.Emit(outputStream);
-        Assert.That(result.Success, $"Compilation failed: {string.Join(Environment.NewLine, result.Diagnostics)}");
-
-        outputStream.Seek(0, SeekOrigin.Begin);
-        return outputStream;
+        await test.RunAsync();
     }
 }

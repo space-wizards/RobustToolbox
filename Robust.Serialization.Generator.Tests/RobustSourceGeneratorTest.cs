@@ -13,7 +13,7 @@ using Microsoft.CodeAnalysis.CSharp.Testing;
 using Microsoft.CodeAnalysis.Testing;
 using Microsoft.CodeAnalysis.Testing.Model;
 using NUnit.Framework;
-using Robust.Shared.GameObjects;
+using Robust.Shared.ContentPack;
 
 namespace Robust.Serialization.Generator.Tests;
 
@@ -46,7 +46,9 @@ public sealed class RobustSourceGeneratorTest<TGenerator> : CSharpSourceGenerato
         );
 
         TestCode = source;
-        TestState.AdditionalReferences.Add(typeof(Component).Assembly.Location);
+
+        // Add a reference to Robust.Shared so we can use Components, serialization, etc.
+        TestState.AdditionalReferences.Add(AppDomain.CurrentDomain.GetAssemblyByName("Robust.Shared"));
 
         // Add the expected result source text, if specified.
         if (result.HasValue)

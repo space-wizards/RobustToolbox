@@ -21,7 +21,7 @@ namespace Robust.Serialization.Generator.Tests;
 /// An extended version of <see cref="CSharpSourceGeneratorTest{TGenerator, TVerifier}"/> that compiles
 /// the generated code and enables further testing of the compiled code.
 /// </summary>
-/// <typeparam name="TGenerator"></typeparam>
+/// <typeparam name="TGenerator">The source generator to be run by the test.</typeparam>
 public sealed class RobustSourceGeneratorTest<TGenerator> : CSharpSourceGeneratorTest<TGenerator, DefaultVerifier>
     where TGenerator : IIncrementalGenerator, new()
 {
@@ -48,6 +48,7 @@ public sealed class RobustSourceGeneratorTest<TGenerator> : CSharpSourceGenerato
         TestCode = source;
         TestState.AdditionalReferences.Add(typeof(Component).Assembly.Location);
 
+        // Add the expected result source text, if specified.
         if (result.HasValue)
             TestState.GeneratedSources.Add(result.Value);
     }
@@ -55,6 +56,9 @@ public sealed class RobustSourceGeneratorTest<TGenerator> : CSharpSourceGenerato
     /// <inheritdoc/>
     protected override async Task RunImplAsync(CancellationToken cancellationToken)
     {
+        // We may not care about verifying the actual generated source text - it's arguably an implementation detail.
+        // So we make it optional.
+        // If the user does care though, we can let the base test class handle verification.
         if (TestState.GeneratedSources.Count > 0)
         {
             await base.RunImplAsync(cancellationToken);
@@ -104,7 +108,9 @@ public sealed class RobustSourceGeneratorTest<TGenerator> : CSharpSourceGenerato
         }
     }
 
-    private static async Task<MemoryStream> CompileAssembly(RobustSourceGeneratorTest<TGenerator> test, CancellationToken cancellationToken)
+    private static async Task<MemoryStream> CompileAssembly(
+        RobustSourceGeneratorTest<TGenerator> test,
+        CancellationToken cancellationToken)
     {
         // Construct the project definition for our test assembly.
         var primaryProject = new EvaluatedProjectState(test.TestState, test.ReferenceAssemblies);

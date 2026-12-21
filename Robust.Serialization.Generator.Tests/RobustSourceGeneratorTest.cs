@@ -59,12 +59,15 @@ public sealed class RobustSourceGeneratorTest<TGenerator> : CSharpSourceGenerato
         {
             await base.RunImplAsync(cancellationToken);
         }
-        await Run(this, InspectAssembly);
+        await Run(this, InspectAssembly, cancellationToken);
     }
 
-    private static async Task Run(RobustSourceGeneratorTest<TGenerator> test, Action<AssemblyLoadContext, Assembly>? inspectAction)
+    private static async Task Run(
+        RobustSourceGeneratorTest<TGenerator> test,
+        Action<AssemblyLoadContext, Assembly>? inspectAction,
+        CancellationToken cancellationToken)
     {
-        using var assemblyStream = await CompileAssembly(test);
+        using var assemblyStream = await CompileAssembly(test, cancellationToken);
 
         // Create a temporary ALC to contain our compiled assembly and its dependencies.
         var alc = new AssemblyLoadContext("RobustSourceGeneratorTestALC", isCollectible: true);
@@ -101,7 +104,7 @@ public sealed class RobustSourceGeneratorTest<TGenerator> : CSharpSourceGenerato
         }
     }
 
-    private static async Task<MemoryStream> CompileAssembly(RobustSourceGeneratorTest<TGenerator> test)
+    private static async Task<MemoryStream> CompileAssembly(RobustSourceGeneratorTest<TGenerator> test, CancellationToken cancellationToken)
     {
         // Construct the project definition for our test assembly.
         var primaryProject = new EvaluatedProjectState(test.TestState, test.ReferenceAssemblies);
@@ -109,19 +112,19 @@ public sealed class RobustSourceGeneratorTest<TGenerator> : CSharpSourceGenerato
             .Select(additionalProject => new EvaluatedProjectState(additionalProject, test.ReferenceAssemblies))
             .ToImmutableArray();
 
-        var project = await test.CreateProjectImplAsync(primaryProject, additionalProjects, TestContext.CurrentContext.CancellationToken);
-        var compilation = await project.GetCompilationAsync();
+        var project = await test.CreateProjectImplAsync(primaryProject, additionalProjects, cancellationToken);
+        var compilation = await project.GetCompilationAsync(cancellationToken);
         Assert.That(compilation, Is.Not.Null);
 
         // Construct an instance of our source generator.
         var generator = new TGenerator().AsSourceGenerator();
         var driver = (GeneratorDriver)CSharpGeneratorDriver.Create(generator);
         // Run the source generator and add the results into our test compilation.
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var newCompilation, out var diagnostics);
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var newCompilation, out var diagnostic, cancellationToken);
 
         // Emit our compiled assembly as IL into a readable stream.
         var outputStream = new MemoryStream();
-        var result = newCompilation.Emit(outputStream);
+        var result = newCompilation.Emit(outputStream, cancellationToken: cancellationToken);
         // Make sure compilation succeeded; report any errors.
         Assert.That(result.Success, $"Compilation failed: {string.Join(Environment.NewLine, result.Diagnostics)}");
 

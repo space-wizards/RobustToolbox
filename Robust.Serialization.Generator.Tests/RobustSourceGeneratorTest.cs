@@ -17,6 +17,11 @@ using Robust.Shared.GameObjects;
 
 namespace Robust.Serialization.Generator.Tests;
 
+/// <summary>
+/// An extended version of <see cref="CSharpSourceGeneratorTest{TGenerator, TVerifier}"/> that compiles
+/// the generated code and enables further testing of the compiled code.
+/// </summary>
+/// <typeparam name="TGenerator"></typeparam>
 public sealed class RobustSourceGeneratorTest<TGenerator> : CSharpSourceGeneratorTest<TGenerator, DefaultVerifier>
     where TGenerator : IIncrementalGenerator, new()
 {
@@ -25,9 +30,13 @@ public sealed class RobustSourceGeneratorTest<TGenerator> : CSharpSourceGenerato
     /// </summary>
     public Action<AssemblyLoadContext, Assembly>? InspectAssembly;
 
+    /// <summary>
+    /// Constructs a runnable test of <typeparamref name="TGenerator"/> using the specified input.
+    /// </summary>
+    /// <param name="source">CSharp code to use as input to the source generator.</param>
     public RobustSourceGeneratorTest([StringSyntax("C#")] string source)
     {
-        // This should just use ReferenceAssemblies.Net.Net100
+        // TODO - This should just use ReferenceAssemblies.Net.Net100
         // but first we need to update the Microsoft.CodeAnalysis.Testing package.
         // For now, just manually define it.
         ReferenceAssemblies = new ReferenceAssemblies(
@@ -40,6 +49,7 @@ public sealed class RobustSourceGeneratorTest<TGenerator> : CSharpSourceGenerato
         TestState.AdditionalReferences.Add(typeof(Component).Assembly.Location);
     }
 
+    /// <inheritdoc/>
     protected override Task RunImplAsync(CancellationToken cancellationToken)
     {
         return Run(this, InspectAssembly);
@@ -48,7 +58,9 @@ public sealed class RobustSourceGeneratorTest<TGenerator> : CSharpSourceGenerato
     private static async Task Run(RobustSourceGeneratorTest<TGenerator> test, Action<AssemblyLoadContext, Assembly>? inspectAction)
     {
         using var assemblyStream = await CompileAssembly(test);
-        var alc = new AssemblyLoadContext("dummy", isCollectible: true);
+
+        // Create a temporary ALC to contain our compiled assembly and its dependencies.
+        var alc = new AssemblyLoadContext("RobustSourceGeneratorTestALC", isCollectible: true);
         alc.Resolving += (alc, name) =>
         {
             try
@@ -68,6 +80,7 @@ public sealed class RobustSourceGeneratorTest<TGenerator> : CSharpSourceGenerato
         };
         try
         {
+            // Load our compiled assembly into our test ALC.
             var assembly = alc.LoadFromStream(assemblyStream);
 
             // Run additional checks on the compiled assembly.
@@ -76,12 +89,14 @@ public sealed class RobustSourceGeneratorTest<TGenerator> : CSharpSourceGenerato
         }
         finally
         {
+            // Dispose of our ALC and free up memory.
             alc.Unload();
         }
     }
 
     private static async Task<MemoryStream> CompileAssembly(RobustSourceGeneratorTest<TGenerator> test)
     {
+        // Construct the project definition for our test assembly.
         var primaryProject = new EvaluatedProjectState(test.TestState, test.ReferenceAssemblies);
         var additionalProjects = test.TestState.AdditionalProjects.Values
             .Select(additionalProject => new EvaluatedProjectState(additionalProject, test.ReferenceAssemblies))
@@ -91,12 +106,16 @@ public sealed class RobustSourceGeneratorTest<TGenerator> : CSharpSourceGenerato
         var compilation = await project.GetCompilationAsync();
         Assert.That(compilation, Is.Not.Null);
 
+        // Construct an instance of our source generator.
         var generator = new TGenerator().AsSourceGenerator();
         var driver = (GeneratorDriver)CSharpGeneratorDriver.Create(generator);
+        // Run the source generator and add the results into our test compilation.
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var newCompilation, out var diagnostics);
 
+        // Emit our compiled assembly as IL into a readable stream.
         var outputStream = new MemoryStream();
         var result = newCompilation.Emit(outputStream);
+        // Make sure compilation succeeded; report any errors.
         Assert.That(result.Success, $"Compilation failed: {string.Join(Environment.NewLine, result.Diagnostics)}");
 
         outputStream.Seek(0, SeekOrigin.Begin);

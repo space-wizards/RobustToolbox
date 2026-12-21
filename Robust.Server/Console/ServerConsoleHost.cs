@@ -241,7 +241,18 @@ namespace Robust.Server.Console
 
             if ((result == null) || message.Args.Length <= 1)
             {
-                var shedRes = _toolshed.GetCompletions(shell, message.ArgString);
+                CompletionResult? shedRes;
+                try
+                {
+                    shedRes = _toolshed.GetCompletions(shell, message.ArgString);
+                }
+                catch (Exception e)
+                {
+                    LogManager.GetSawmill(SawmillName)
+                        .Error($"{FormatPlayerString(shell.Player)}: CompletionError - {message.ArgString}:\n{e}");
+                    shedRes = null;
+                }
+
                 if (shedRes == null)
                     goto done;
 

@@ -34,7 +34,7 @@ public sealed class RobustSourceGeneratorTest<TGenerator> : CSharpSourceGenerato
     /// Constructs a runnable test of <typeparamref name="TGenerator"/> using the specified input.
     /// </summary>
     /// <param name="source">CSharp code to use as input to the source generator.</param>
-    public RobustSourceGeneratorTest([StringSyntax("C#")] string source)
+    public RobustSourceGeneratorTest([StringSyntax("C#")] string source, (string Filename, string Code)? result = null)
     {
         // TODO - This should just use ReferenceAssemblies.Net.Net100
         // but first we need to update the Microsoft.CodeAnalysis.Testing package.
@@ -47,12 +47,19 @@ public sealed class RobustSourceGeneratorTest<TGenerator> : CSharpSourceGenerato
 
         TestCode = source;
         TestState.AdditionalReferences.Add(typeof(Component).Assembly.Location);
+
+        if (result.HasValue)
+            TestState.GeneratedSources.Add(result.Value);
     }
 
     /// <inheritdoc/>
-    protected override Task RunImplAsync(CancellationToken cancellationToken)
+    protected override async Task RunImplAsync(CancellationToken cancellationToken)
     {
-        return Run(this, InspectAssembly);
+        if (TestState.GeneratedSources.Count > 0)
+        {
+            await base.RunImplAsync(cancellationToken);
+        }
+        await Run(this, InspectAssembly);
     }
 
     private static async Task Run(RobustSourceGeneratorTest<TGenerator> test, Action<AssemblyLoadContext, Assembly>? inspectAction)

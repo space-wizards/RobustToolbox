@@ -304,6 +304,9 @@ namespace Robust.Shared
         /// Maximum allowed delay between the current tick and a client's last acknowledged tick before we send the
         /// next game state reliably and simply force update the acked tick,
         /// </summary>
+        /// <remarks>
+        /// The server also remembers which entities it sent to each client for this many ticks.
+        /// </remarks>
         public static readonly CVarDef<int> NetForceAckThreshold =
             CVarDef.Create("net.force_ack_threshold", 60, CVar.ARCHIVE | CVar.SERVERONLY);
 

@@ -20,7 +20,7 @@ public sealed partial class ParserContext
     /// Some parsers parse a section of the input more than once. When nested, this can lead to exponential parsing
     /// time, which the depth limit alone does not bound sufficiently.
     /// </remarks>
-    public const int MaxParseOperations = 10_000;
+    public const int MaxParseOperations = 2_000;
 
     /// <summary>
     /// Shared between a context and any sliced contexts derived from it, so that slicing can't be used to reset limits.

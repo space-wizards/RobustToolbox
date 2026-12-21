@@ -79,7 +79,7 @@ internal sealed partial class ToolshedParserTest
         {
             ParseCommand("val List<List<List<int>>> [[[1]]]");
             AssertResult($"{Repeat("i { ", 16)}i 1{Repeat(" }", 16)}", 1);
-            ParseCommand($"i 1 iota{Repeat(" map { iota", 4)}{Repeat(" }", 4)}");
+            ParseCommand($"i 1 iota{Repeat(" map { iota", 6)}{Repeat(" }", 6)}");
         });
     }
 

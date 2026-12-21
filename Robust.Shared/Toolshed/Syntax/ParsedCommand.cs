@@ -28,6 +28,25 @@ public sealed class ParsedCommand
 
     public static bool TryParse(ParserContext ctx, Type? piped, [NotNullWhen(true)] out ParsedCommand? result)
     {
+        // Every recursive parse cycle (blocks, nested command runs, etc.) passes through here hopefully
+        if (!ctx.TryEnterNested())
+        {
+            result = null;
+            return false;
+        }
+
+        try
+        {
+            return TryParseInner(ctx, piped, out result);
+        }
+        finally
+        {
+            ctx.ExitNested();
+        }
+    }
+
+    private static bool TryParseInner(ParserContext ctx, Type? piped, [NotNullWhen(true)] out ParsedCommand? result)
+    {
         var checkpoint = ctx.Save();
         var oldBundle = ctx.Bundle;
         DebugTools.AssertNull(ctx.Error);

@@ -64,6 +64,9 @@ public sealed partial class TypeTypeParser : TypeParser<Type>
         {
             foreach (var exported in mod.ExportedTypes)
             {
+                if (exported.IsByRefLike)
+                    continue;
+
                 var name = exported.Name;
                 if (_ambiguousTypes.Contains(name))
                     continue;
@@ -153,7 +156,17 @@ public sealed partial class TypeTypeParser : TypeParser<Type>
                 return false;
             }
 
-            ty = ty.MakeGenericType(args);
+            try
+            {
+                ty = ty.MakeGenericType(args);
+            }
+            catch (ArgumentException)
+            {
+                // Generic constraint violation.
+                ctx.Error = new UnknownType(firstWord);
+                result = null;
+                return false;
+            }
         }
 
         if (ctx.EatMatch('['))

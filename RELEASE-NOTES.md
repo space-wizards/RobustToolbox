@@ -43,16 +43,46 @@ END TEMPLATE-->
 
 ### Bugfixes
 
-* Mouse clicks in web views now carry the Shift, Ctrl and Alt keys, so pages see `shiftKey`, `ctrlKey` and `altKey` on them.
 * Closing a secondary window no longer leaks its OpenGL context, and frees its render texture right away instead of waiting for the GC.
 
 ### Other
 
-* Raised the default `net.pvs_unacked_enter_budget` from 250 to 500. This should cover up to 330ms ping with the same pop-in rate as before unreliable states.
+*None yet*
 
 ### Internal
 
 *None yet*
+
+
+## 299.2.2
+
+### New features
+
+* Added the `toolshed.max_input_length` CVar (default 4096) to limit the length of Toolshed commands and autocomplete requests sent by players. The server console and session-less invocations are not limited.
+
+### Bugfixes
+
+* Fixed deeply nested Toolshed expressions overflowing the stack and crashing the server, and nested block commands like `map` taking exponential time to parse. The parser now limits nesting depth and total parse work.
+
+
+## 299.2.1
+
+### Bugfixes
+
+* Increased unreliable input buffer to avoid any getting stalled in the roundtrip.
+
+
+## 299.2.0
+
+### Bugfixes
+
+* Fixed reconnecting without restarting the game leaving the client replaying stale inputs from the old connection.
+* Mouse clicks in web views now carry the Shift, Ctrl and Alt keys, so pages see `shiftKey`, `ctrlKey` and `altKey` on them.
+* Fix SplitContainer not measuring properly.
+
+### Other
+
+* Raised the default `net.pvs_unacked_enter_budget` from 250 to 500. This should cover up to 330ms ping with the same pop-in rate as before unreliable states.
 
 
 ## 299.1.0

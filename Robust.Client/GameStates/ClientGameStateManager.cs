@@ -115,6 +115,12 @@ namespace Robust.Client.GameStates
         public int StateCount => _processor.StateCount;
 
         public bool IsPredictionEnabled { get; private set; }
+
+        /// <summary>
+        /// Inputs and predicted events the server hasn't acknowledged yet.
+        /// </summary>
+        internal int PendingInputCount => _pendingInputs.Count + _pendingSystemMessages.Count;
+
         public bool PredictionNeedsResetting { get; private set; }
 
         public int PredictTickBias { get; private set; }
@@ -252,6 +258,8 @@ namespace Robust.Client.GameStates
             _timing.LastRealTick = GameTick.Zero;
             _lastProcessedInput = 0;
             _nextInputCmdSeq = 1;
+            _pendingInputs.Clear();
+            _pendingSystemMessages.Clear();
             _unackedInputs.Clear();
             _lastAckedInputSequence = 0;
             _detachedChunkEntities.Clear();

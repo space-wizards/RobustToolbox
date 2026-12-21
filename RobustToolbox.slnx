@@ -74,6 +74,10 @@
     <Project Path="Robust.Serialization.Generator/Robust.Serialization.Generator.csproj">
       <BuildType Solution="DebugOpt|*" Project="Debug" />
       <BuildType Solution="Tools|*" Project="Release" />
+    <Project Path="Robust.Serialization.Generator.Tests/Robust.Serialization.Generator.Tests.csproj">
+      <BuildType Solution="DebugOpt|*" Project="Debug" />
+      <BuildType Solution="Tools|*" Project="Debug" />
+    </Project>
     </Project>
     <Project Path="Robust.Shared.CompNetworkGenerator/Robust.Shared.CompNetworkGenerator.csproj">
       <BuildType Solution="DebugOpt|*" Project="Debug" />

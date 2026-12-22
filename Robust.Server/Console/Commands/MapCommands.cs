@@ -275,7 +275,7 @@ namespace Robust.Server.Console.Commands
                         CompletionHelper.MapIds(EntityManager),
                         Loc.GetString("cmd-hint-savemap-id"));
                 default:
-                    return LoadMap.GetCompletionResult(shell, args, _resource, _trans, Loc);
+                    return LoadMap.GetCompletionResult(shell, args, _resource, _trans, Loc, true);
             }
 
         }
@@ -410,7 +410,8 @@ namespace Robust.Server.Console.Commands
             string[] args,
             IResourceManager resource,
             SharedTransformSystem trans,
-            ILocalizationManager loc)
+            ILocalizationManager loc,
+            bool readCoords = false)
         {
             List<CompletionOption> autocomplete;
             switch (args.Length)
@@ -423,11 +424,11 @@ namespace Robust.Server.Console.Commands
                     return CompletionResult.FromHint(loc.GetString("cmd-hint-savemap-id"));
                 case 3:
                     GetPos(out var x, out _);
-                    autocomplete = new List<CompletionOption>() {new (x.ToString())};
+                    autocomplete = readCoords ? new List<CompletionOption>() {new (x.ToString())} : new List<CompletionOption>() {new ("0")};
                     return CompletionResult.FromHintOptions(autocomplete , loc.GetString("cmd-hint-loadmap-x-position"));
                 case 4:
-                    GetPos(out var _, out var y);
-                    autocomplete = new List<CompletionOption>() {new (y.ToString())};
+                    GetPos(out _, out var y);
+                    autocomplete = readCoords ? new List<CompletionOption>() {new (y.ToString())} : new List<CompletionOption>() {new ("0")};
                     return CompletionResult.FromHintOptions(autocomplete, loc.GetString("cmd-hint-loadmap-y-position"));
                 case 5:
                     return CompletionResult.FromHint(loc.GetString("cmd-hint-loadmap-rotation"));

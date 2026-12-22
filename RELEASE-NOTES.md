@@ -48,6 +48,7 @@ END TEMPLATE-->
 ### Other
 
 * Game states now only include entity deletions the player hasn't acked yet instead of every deletion since the highest ping player's last ack. Full states also no longer include deletions.
+* `DirtyFields` no longer allocates when dirtying up to 8 fields.
 
 ### Internal
 
@@ -83,7 +84,6 @@ END TEMPLATE-->
 ### Other
 
 * Raised the default `net.pvs_unacked_enter_budget` from 250 to 500. This should cover up to 330ms ping with the same pop-in rate as before unreliable states.
-* Fix `DirtyFields` allocating and change it from `params string[]` to `params ReadOnlySpan<string>`
 
 
 ## 299.1.0

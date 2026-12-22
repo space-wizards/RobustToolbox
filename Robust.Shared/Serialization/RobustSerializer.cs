@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Reflection;
+using System.Threading;
 using Robust.Shared.Log;
 using Robust.Shared.Maths;
 using Robust.Shared.Reflection;
@@ -37,24 +38,30 @@ namespace Robust.Shared.Serialization
 
         #region Statistics
 
-        private readonly object _statsLock = new();
+        private readonly object _largestLock = new();
 
-        // These stats aren't tracked correctly because the tracking code isn't thread safe. Oops!
-        public long LargestObjectSerializedBytes { get; private set; }
+        private long _largestObjectSerializedBytes;
+        private long _bytesSerialized;
+        private long _objectsSerialized;
+        private long _largestObjectDeserializedBytes;
+        private long _bytesDeserialized;
+        private long _objectsDeserialized;
+
+        public long LargestObjectSerializedBytes => Interlocked.Read(ref _largestObjectSerializedBytes);
 
         public Type? LargestObjectSerializedType { get; private set; }
 
-        public long BytesSerialized { get; private set; }
+        public long BytesSerialized => Interlocked.Read(ref _bytesSerialized);
 
-        public long ObjectsSerialized { get; private set; }
+        public long ObjectsSerialized => Interlocked.Read(ref _objectsSerialized);
 
-        public long LargestObjectDeserializedBytes { get; private set; }
+        public long LargestObjectDeserializedBytes => Interlocked.Read(ref _largestObjectDeserializedBytes);
 
         public Type? LargestObjectDeserializedType { get; private set; }
 
-        public long BytesDeserialized { get; private set; }
+        public long BytesDeserialized => Interlocked.Read(ref _bytesDeserialized);
 
-        public long ObjectsDeserialized { get; private set; }
+        public long ObjectsDeserialized => Interlocked.Read(ref _objectsDeserialized);
 
         #endregion
 
@@ -110,6 +117,7 @@ namespace Robust.Shared.Serialization
                     MappedStringSerializer.TypeSerializer,
                     new NetMathSerializer(),
                     new NetBitArraySerializer(),
+                    new NetComponentDeltaStateSerializer(),
                     new NetFormattedStringSerializer(),
                     new NetUnsafeFloatSerializer(),
                 }
@@ -193,21 +201,6 @@ namespace Robust.Shared.Serialization
             if (assigned.TryGetValue(serializedTypeName, out var resolved))
                 return resolved;
 
-            var types = _reflectionManager.GetAllChildren(assignableType);
-            foreach (var type in types)
-            {
-                var serializedAttribute = type.GetCustomAttribute<SerializedTypeAttribute>();
-
-                if(serializedAttribute is null)
-                    continue;
-
-                if (serializedAttribute.SerializeName == serializedTypeName)
-                {
-                    assigned[serializedTypeName] = type;
-                    return type;
-                }
-            }
-
             assigned[serializedTypeName] = null;
             return null;
         }
@@ -219,43 +212,47 @@ namespace Robust.Shared.Serialization
 
         private void EndMeasureDeserialize(Stream stream, long start, Type type)
         {
-            lock (_statsLock)
+            Interlocked.Increment(ref _objectsDeserialized);
+
+            if (!stream.CanSeek)
+                return;
+
+            var byteCount = stream.Position - start;
+            Interlocked.Add(ref _bytesDeserialized, byteCount);
+
+            if (byteCount <= Interlocked.Read(ref _largestObjectDeserializedBytes))
+                return;
+
+            lock (_largestLock)
             {
-                ObjectsDeserialized += 1;
+                if (byteCount <= _largestObjectDeserializedBytes)
+                    return;
 
-                if (stream.CanSeek)
-                {
-                    var end = stream.Position;
-                    var byteCount = end - start;
-                    BytesDeserialized += byteCount;
-
-                    if (byteCount > LargestObjectDeserializedBytes)
-                    {
-                        LargestObjectDeserializedBytes = byteCount;
-                        LargestObjectDeserializedType = type;
-                    }
-                }
+                Interlocked.Exchange(ref _largestObjectDeserializedBytes, byteCount);
+                LargestObjectDeserializedType = type;
             }
         }
 
         private void EndMeasureSerialize(Stream stream, long start, Type type)
         {
-            lock (_statsLock)
+            Interlocked.Increment(ref _objectsSerialized);
+
+            if (!stream.CanSeek)
+                return;
+
+            var byteCount = stream.Position - start;
+            Interlocked.Add(ref _bytesSerialized, byteCount);
+
+            if (byteCount <= Interlocked.Read(ref _largestObjectSerializedBytes))
+                return;
+
+            lock (_largestLock)
             {
-                ObjectsSerialized += 1;
+                if (byteCount <= _largestObjectSerializedBytes)
+                    return;
 
-                if (stream.CanSeek)
-                {
-                    var end = stream.Position;
-                    var byteCount = end - start;
-                    BytesSerialized += byteCount;
-
-                    if (byteCount > LargestObjectSerializedBytes)
-                    {
-                        LargestObjectSerializedBytes = byteCount;
-                        LargestObjectSerializedType = type;
-                    }
-                }
+                Interlocked.Exchange(ref _largestObjectSerializedBytes, byteCount);
+                LargestObjectSerializedType = type;
             }
         }
     }

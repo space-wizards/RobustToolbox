@@ -30,13 +30,13 @@ internal sealed partial class PvsSystem
         if (!PlayerData.TryGetValue(session, out var pvsSession))
         {
             var memoryRegion = CreateSessionDataMemory();
-            PlayerData[session] = pvsSession = new(session, memoryRegion);
+            PlayerData[session] = pvsSession = new(session, memoryRegion, SentHistorySize);
         }
 
         return pvsSession;
     }
 
-    internal void ComputeSessionState(PvsSession session)
+    internal GameState ComputeSessionState(PvsSession session)
     {
         UpdateSession(session);
 
@@ -46,31 +46,67 @@ internal sealed partial class PvsSystem
             GetAllEntityStates(session);
 
         _playerManager.GetPlayerStates(session.FromTick, session.PlayerStates);
+        GetDeletions(session);
 
         // lastAck varies with each client based on lag and such, we can't just make 1 global state and send it to everyone
 
         DebugTools.Assert(session.States.Select(x=> x.NetEntity).ToHashSet().Count == session.States.Count);
-        DebugTools.AssertNull(session.State);
-        session.State = new GameState(
+        var state = new GameState(
             session.FromTick,
             _gameTiming.CurTick,
             Math.Max(session.LastInput, session.LastMessage),
             session.States,
             session.PlayerStates,
-            _deletedEntities);
+            session.Deletions);
 
         session.ForceSendReliably = session.RequestedFull
                                           || _gameTiming.CurTick > session.LastReceivedAck + (uint) ForceAckThreshold;
+
+        return state;
+    }
+
+    private void GetDeletions(PvsSession session)
+    {
+        DebugTools.AssertEqual(session.Deletions.Count, 0);
+
+        // A full state replaces everything the client has, so it doesn't need any deletions.
+        if (session.FromTick == GameTick.Zero)
+            return;
+        var history = session.DeletionHistory;
+        var acked = 0;
+        while (acked < history.Count && history[acked].Tick <= session.FromTick)
+        {
+            acked++;
+        }
+
+        history.RemoveRange(0, acked);
+
+        if (CullingEnabled && !session.DisableCulling)
+        {
+            foreach (var (_, entity) in history)
+            {
+                session.Deletions.Add(entity);
+            }
+
+            return;
+        }
+
+        // Replays and sessions without culling don't track which entities they were sent.
+        for (var i = 0; i < _deletedTick.Count; i++)
+        {
+            if (_deletedTick[i] > session.FromTick)
+                session.Deletions.Add(_deletedEntities[i]);
+        }
     }
 
     private void UpdateSession(PvsSession session)
     {
         DebugTools.AssertEqual(session.LeftView.Count, 0);
+        DebugTools.AssertEqual(session.LeftViewChunkEntities.Count, 0);
         DebugTools.AssertEqual(session.PlayerStates.Count, 0);
         DebugTools.AssertEqual(session.States.Count, 0);
         DebugTools.Assert(CullingEnabled && !session.DisableCulling || session.Chunks.Count == 0);
         DebugTools.AssertNull(session.ToSend);
-        DebugTools.AssertNull(session.State);
 
         session.FromTick = session.RequestedFull ? GameTick.Zero : session.LastReceivedAck;
         session.LastInput = _input.GetLastInputCommand(session.Session);
@@ -146,9 +182,26 @@ internal sealed partial class PvsSystem
         if (e.NewStatus == SessionStatus.Disconnected)
             _disconnected.Add(e.Session);
     }
+    
+    private void ResizeSendHistory(PvsSession session)
+    {
+        var old = session.PreviouslySent;
+        if (old.Capacity == SentHistorySize)
+            return;
+
+        session.PreviouslySent = new(SentHistorySize);
+        foreach (var (tick, sent) in old.OrderBy(x => x.Key))
+        {
+            if (session.PreviouslySent.Add(tick, sent, out var removed))
+                _entDataListPool.Return(removed.Value.Value);
+        }
+    }
 
     private void ClearSendHistory(PvsSession session)
     {
+        session.StateStream?.Dispose();
+        session.StateStream = null;
+
         if (session.Overflow != null)
             _entDataListPool.Return(session.Overflow.Value.SentEnts);
         session.Overflow = null;

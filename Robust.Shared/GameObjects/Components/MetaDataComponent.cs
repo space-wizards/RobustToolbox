@@ -57,6 +57,7 @@ namespace Robust.Shared.GameObjects
     /// <summary>
     ///     Contains meta data about this entity that isn't component specific.
     /// </summary>
+    [DenseComponent]
     [RegisterComponent, NetworkedComponent]
     public sealed partial class MetaDataComponent : Component
     {
@@ -244,6 +245,11 @@ namespace Robust.Shared.GameObjects
         /// If set, transform system will raise events directed at this entity whenever the GridUid or MapUid are modified.
         /// </summary>
         ExtraTransformEvents = 1 << 5,
+
+        /// <summary>
+        /// Indicates this entity represents server-managed map or grid PVS chunk data.
+        /// </summary>
+        ChunkEntity = 1 << 6,
     }
 
     /// <summary>

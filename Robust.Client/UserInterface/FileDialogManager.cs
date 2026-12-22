@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Robust.Client.Graphics;
 using Robust.Shared.Console;
@@ -9,50 +10,76 @@ namespace Robust.Client.UserInterface;
 
 internal sealed class FileDialogManager(IClydeInternal clyde) : IFileDialogManager
 {
-    public async Task<Stream?> OpenFile(
-        FileDialogFilters? filters = null,
-        FileAccess access = FileAccess.ReadWrite,
-        FileShare? share = null)
+    private static FileShare Validate(FileAccess access, FileShare? share)
     {
         if ((access & FileAccess.ReadWrite) != access)
             throw new ArgumentException("Invalid file access specified");
 
         var realShare = share ?? (access == FileAccess.Read ? FileShare.Read : FileShare.None);
+
         if ((realShare & (FileShare.ReadWrite | FileShare.Delete)) != realShare)
             throw new ArgumentException("Invalid file share specified");
 
-        string? name;
-        if (clyde.FileDialogImpl is { } clydeImpl)
-            name = await clydeImpl.OpenFile(filters);
-        else
-            return null;
+        return realShare;
+    }
 
-        if (name == null)
-            return null;
+    private async Task<(string? Path, int FilterIndex)> Prompt(bool isSave, FileDialogFilters? filters)
+    {
+        if (clyde.FileDialogImpl is { } impl)
+            return isSave ? await impl.SaveFile(filters) : await impl.OpenFile(filters);
 
-        return File.Open(name, FileMode.Open, access, realShare);
+        return (null, -1);
+    }
+
+    public async Task<(Stream?, string?)> GetFileAndName(
+        FileDialogFilters? filters = null,
+        FileAccess access = FileAccess.ReadWrite,
+        FileShare? share = null)
+    {
+        var (name, _) = await Prompt(false, filters);
+
+        if (name == null) return (null, null);
+
+        var path = Path.GetFileName(name);
+        return (File.Open(name, FileMode.Open, access, Validate(access, share)), path);
+    }
+
+    public async Task<string?> GetName(
+        FileDialogFilters? filters = null,
+        FileAccess access = FileAccess.ReadWrite,
+        FileShare? share = null)
+    {
+        Validate(access, share);
+        var (name, _) = await Prompt(false, filters);
+
+        return name == null ? null : Path.GetFileName(name);
+    }
+
+    public async Task<Stream?> OpenFile(
+        FileDialogFilters? filters = null,
+        FileAccess access = FileAccess.ReadWrite,
+        FileShare? share = null)
+    {
+        var realShare = Validate(access, share);
+        var (name, _) = await Prompt(false, filters);
+
+        return name == null ? null : File.Open(name, FileMode.Open, access, realShare);
     }
 
     public async Task<(Stream, bool)?> SaveFile(
         FileDialogFilters? filters,
         bool truncate = true,
         FileAccess access = FileAccess.ReadWrite,
-        FileShare share = FileShare.None)
+        FileShare share = FileShare.None,
+        bool appendExtension = false)
     {
-        if ((access & FileAccess.ReadWrite) != access)
-            throw new ArgumentException("Invalid file access specified");
+        Validate(access, share);
+        var (name, filter) = await Prompt(true, filters);
 
-        if ((share & (FileShare.ReadWrite | FileShare.Delete)) != share)
-            throw new ArgumentException("Invalid file share specified");
+        if (name == null) return null;
 
-        string? name;
-        if (clyde.FileDialogImpl is { } clydeImpl)
-            name = await clydeImpl.SaveFile(filters);
-        else
-            return null;
-
-        if (name == null)
-            return null;
+        if (appendExtension)
+            name = AppendExtension(name, filters, filter);
 
         try
         {
@@ -62,6 +89,32 @@ internal sealed class FileDialogManager(IClydeInternal clyde) : IFileDialogManag
         {
             return (File.Open(name, FileMode.Create, access, share), false);
         }
+    }
+
+    private static string AppendExtension(string name, FileDialogFilters? filters, int filterIndex)
+    {
+        if (filters == null || filterIndex < 0 || filterIndex >= filters.Groups.Count)
+            return name;
+
+        var group = filters.Groups[filterIndex];
+
+        if (group.Extensions.Count == 0 || group.Extensions.Contains("*"))
+            return name;
+
+        foreach (var filterGroup in filters.Groups)
+        {
+            foreach (var ext in filterGroup.Extensions)
+            {
+                if (name.EndsWith("." + ext, StringComparison.OrdinalIgnoreCase))
+                    return name;
+            }
+        }
+
+        if (File.Exists(name))
+            return name;
+
+        var appended = $"{name}.{group.Extensions[0]}";
+        return File.Exists(appended) ? name : appended;
     }
 }
 

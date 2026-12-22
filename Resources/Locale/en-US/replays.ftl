@@ -33,6 +33,8 @@ cmd-replay-error-no-replay = Not currently playing a replay.
 cmd-replay-error-already-loaded = A replay is already loaded.
 cmd-replay-error-run-level = You cannot load a replay while connected to a server.
 
+cmd-replay-toggleui-desc = Toggles the replay control UI.
+
 # Recording commands
 
 cmd-replay-recording-start-desc = Starts a replay recording, optionally with some time limit.
@@ -56,6 +58,7 @@ cmd-replay-recording-stats-result = Duration: {$time} min, Ticks: {$ticks}, Size
 
 # Time Control UI
 replay-time-box-scrubbing-label = Dynamic Scrubbing
+replay-time-box-time-scale-label = Speed: {$speed}x
 replay-time-box-replay-time-label = Recording Time: {$current} / {$end}  ({$percentage}%)
 replay-time-box-server-time-label = Server Time: {$current} / {$end}
 replay-time-box-index-label = Index: {$current} / {$total}

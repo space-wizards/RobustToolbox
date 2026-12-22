@@ -112,6 +112,8 @@ internal sealed partial class PvsSystem
 
         if (!entState.Empty)
             session.States.Add(entState);
+        else
+            ReturnEntityState(entState);
     }
 
     /// <summary>
@@ -189,6 +191,8 @@ internal sealed partial class PvsSystem
 
         if (!entState.Empty)
             session.States.Add(entState);
+        else
+            ReturnEntityState(entState);
 
         return true;
     }
@@ -218,14 +222,24 @@ internal sealed partial class PvsSystem
         // 2x or more times the normal entity creation budget.
         if (enteredSinceLastSent)
         {
-            if (budget.NewCount >= budget.NewLimit || budget.EnterCount >= budget.EnterLimit)
+            // Entities that entered in earlier states and aren't acked yet get resent regardless. Only hold back new
+            // ones while too many are still unacked, which keeps state sizes bounded during a burst on high ping.
+            // This is typically how games do it but also we're a lot laggier / heavier than a normal game (for nowTM).
+            if (budget.NewCount >= budget.NewLimit
+                || budget.EnterCount >= budget.EnterLimit
+                || budget.UnackedEnterCarried + budget.EnterCount >= budget.UnackedEnterLimit)
+            {
                 return (entering, true);
+            }
 
             budget.EnterCount++;
 
             if (data.EntityLastAcked == GameTick.Zero)
                 budget.NewCount++;
         }
+
+        if (entering)
+            budget.EnteringSent++;
 
         return (entering, false);
     }

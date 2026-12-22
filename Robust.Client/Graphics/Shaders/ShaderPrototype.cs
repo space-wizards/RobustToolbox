@@ -30,6 +30,9 @@ namespace Robust.Client.Graphics
         [DataField("stencil")]
         private StencilParameters? _stencil;
 
+        [DataField("depth")]
+        private DepthParameters? _depth;
+
         /// <summary>
         ///     Retrieves a ready-to-use instance of this shader.
         /// </summary>
@@ -82,6 +85,9 @@ namespace Robust.Client.Graphics
 
             if (_stencil is {} data)
                 instance.Stencil = data with { Enabled = true};
+
+            if (_depth is {} depth)
+                instance.Depth = depth with { Enabled = true };
 
             instance.MakeImmutable();
             _cachedInstance = instance;

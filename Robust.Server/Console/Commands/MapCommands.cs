@@ -18,9 +18,8 @@ namespace Robust.Server.Console.Commands
 {
     public sealed partial class SaveGridCommand : LocalizedEntityCommands
     {
-        [Dependency] private IEntityManager _ent = default!;
         [Dependency] private IResourceManager _resource = default!;
-        [Dependency] private SharedTransformSystem _trans = default!;
+        [Dependency] private SharedTransformSystem _trans = default!; //TODO:ERRANT can't I just access this directly?
 
         public override string Command => "savegrid";
 
@@ -82,28 +81,28 @@ namespace Robust.Server.Console.Commands
                 return;
             }
 
-            var uid = _ent.GetEntity(gridNet);
+            var uid = EntityManager.GetEntity(gridNet);
             SaveGrid(uid, targetGrid, shell, path, loc);
         }
 
         private void SaveGrid(EntityUid uid, string targetGrid, IConsoleShell shell, ResPath path, ILocalizationManager loc)
         {
             // Validate if the entity being saved actually exists
-            if (!_ent.EntityExists(uid))
+            if (!EntityManager.EntityExists(uid))
             {
                 shell.WriteError(loc.GetString("cmd-savegrid-existnt",("uid",targetGrid)));
                 return;
             }
 
             //  Validate if the targeted entity is a grid
-            if (!_ent.HasComponent<MapGridComponent>(uid))
+            if (!EntityManager.HasComponent<MapGridComponent>(uid))
             {
                 shell.WriteError(loc.GetString("cmd-savegrid-not-grid",("uid", uid.ToString()),("ent", uid)));
                 return;
             }
 
             shell.WriteLine(loc.GetString("cmd-savegrid-attempt",("uid", uid.ToString())));
-            var saveSuccess = _ent.System<MapLoaderSystem>().TrySaveGrid(uid, path);
+            var saveSuccess = EntityManager.System<MapLoaderSystem>().TrySaveGrid(uid, path);
             shell.WriteLine(saveSuccess
                 ? loc.GetString("cmd-savegrid-success")
                 : loc.GetString("cmd-savegrid-fail"));
@@ -119,7 +118,7 @@ namespace Robust.Server.Console.Commands
                     return CompletionResult.FromHintOptions(opts, Loc.GetString("cmd-hint-savemap-path"));
                 case 2:
                     return CompletionResult.FromHintOptions(
-                        CompletionHelper.Components<MapGridComponent>(args[1], _ent),
+                        CompletionHelper.Components<MapGridComponent>(args[1], EntityManager),
                         Loc.GetString("cmd-hint-savegrid-id"));
             }
             return CompletionResult.Empty;
@@ -128,7 +127,6 @@ namespace Robust.Server.Console.Commands
 
     public sealed partial class LoadGridCommand : LocalizedEntityCommands
     {
-        [Dependency] private IEntityManager _entManager = default!;
         [Dependency] private SharedMapSystem _map = default!;
         [Dependency] private MapLoaderSystem _mapLoader = default!;
         [Dependency] private IResourceManager _resource = default!;
@@ -274,7 +272,7 @@ namespace Robust.Server.Console.Commands
             {
                 case 2:
                     return CompletionResult.FromHintOptions(
-                        CompletionHelper.MapIds(_entManager),
+                        CompletionHelper.MapIds(EntityManager),
                         Loc.GetString("cmd-hint-savemap-id"));
                 default:
                     return LoadMap.GetCompletionResult(shell, args, _resource, _trans, Loc);
@@ -285,7 +283,7 @@ namespace Robust.Server.Console.Commands
 
     public sealed partial class SaveMap : LocalizedEntityCommands
     {
-        [Dependency] private IEntityManager _entManager = default!;
+        [Dependency] private IEntitySystemManager _system = default!;
         [Dependency] private SharedMapSystem _map = default!;
         [Dependency] private MapLoaderSystem _mapLoader = default!;
         [Dependency] private IResourceManager _resource = default!;
@@ -303,7 +301,7 @@ namespace Robust.Server.Console.Commands
                     return CompletionResult.FromHintOptions(opts, Loc.GetString("cmd-hint-savemap-path"));
                 case 2:
                     return CompletionResult.FromHintOptions(
-                        CompletionHelper.MapIds(_entManager),
+                        CompletionHelper.MapIds(EntityManager),
                         Loc.GetString("cmd-hint-savemap-id"));
                 case 3:
                     return CompletionResult.FromHintOptions(
@@ -402,6 +400,7 @@ namespace Robust.Server.Console.Commands
         [Dependency] private SharedMapSystem _map = default!;
         [Dependency] private MapLoaderSystem _mapLoader = default!;
         [Dependency] private IResourceManager _resource = default!;
+        [Dependency] private IEntitySystemManager _system = default!;
         [Dependency] private SharedTransformSystem _trans = default!;
 
         public override string Command => "loadmap";
@@ -459,6 +458,13 @@ namespace Robust.Server.Console.Commands
 
         public override CompletionResult GetCompletion(IConsoleShell shell, string[] args)
         {
+            // loadmap creates a new map so offer the next free id rather than existing ones.
+            if (args.Length == 2)
+            {
+                var nextId = _system.GetEntitySystem<SharedMapSystem>().GetNextMapId();
+                return CompletionResult.FromHintOptions([new CompletionOption($"{nextId}")], Loc.GetString("cmd-hint-savemap-id"));
+            }
+
             return GetCompletionResult(shell, args, _resource, _trans, Loc);
         }
 

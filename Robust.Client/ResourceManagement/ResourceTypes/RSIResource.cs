@@ -10,6 +10,7 @@ using Robust.Shared.Maths;
 using Robust.Shared.Resources;
 using Robust.Shared.Utility;
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats;
 using SixLabors.ImageSharp.PixelFormats;
 
 namespace Robust.Client.ResourceManagement
@@ -38,15 +39,15 @@ namespace Robust.Client.ResourceManagement
         {
             var loadStepData = new LoadStepData {Path = path};
             var manager = dependencies.Resolve<IResourceManager>();
-            LoadPreTexture(manager, loadStepData);
-            LoadTexture(dependencies.Resolve<IClyde>(), loadStepData);
-            LoadPostTexture(loadStepData);
-            LoadFinish(dependencies.Resolve<IResourceCacheInternal>(), loadStepData);
+            LoadPreTexture(manager, ref loadStepData, SixLabors.ImageSharp.Configuration.Default);
+            LoadTexture(dependencies.Resolve<IClyde>(), ref loadStepData);
+            LoadPostTexture(ref loadStepData);
+            LoadFinish(dependencies.Resolve<IResourceCacheInternal>(), ref loadStepData);
 
             loadStepData.AtlasSheet.Dispose();
         }
 
-        internal static void LoadTexture(IClyde clyde, LoadStepData loadStepData)
+        internal static void LoadTexture(IClyde clyde, ref LoadStepData loadStepData)
         {
             loadStepData.AtlasTexture = clyde.LoadTextureFromImage(
                 loadStepData.AtlasSheet,
@@ -54,19 +55,22 @@ namespace Robust.Client.ResourceManagement
                 loadStepData.LoadParameters);
         }
 
-        internal static void LoadPreTexture(IResourceManager manager, LoadStepData data)
+        internal static void LoadPreTexture(
+            IResourceManager manager,
+            ref LoadStepData data,
+            SixLabors.ImageSharp.Configuration configuration)
         {
             var manifestPath = data.Path / "meta.json";
             if (manager.TryContentFileRead(manifestPath, out var manifestFile))
             {
-                LoadPreTextureFolder(manager, data, manifestFile);
+                LoadPreTextureFolder(manager, ref data, manifestFile, configuration);
             }
             else
             {
                 var rsicPath = data.Path.WithExtension("rsic");
                 if (manager.TryContentFileRead(rsicPath, out var rsicFile))
                 {
-                    LoadPreTextureRsic(data, rsicFile);
+                    LoadPreTextureRsic(ref data, rsicFile, configuration);
                 }
                 else
                 {
@@ -75,7 +79,11 @@ namespace Robust.Client.ResourceManagement
             }
         }
 
-        private static void LoadPreTextureFolder(IResourceManager manager, LoadStepData data, Stream manifestFile)
+        private static void LoadPreTextureFolder(
+            IResourceManager manager,
+            ref LoadStepData data,
+            Stream manifestFile,
+            SixLabors.ImageSharp.Configuration configuration)
         {
             RsiLoading.RsiMetadata metadata;
             using (manifestFile)
@@ -89,12 +97,13 @@ namespace Robust.Client.ResourceManagement
             try
             {
                 data.FrameCounts = RsiLoading.CalculateFrameCounts(metadata);
+                var path = data.Path;
                 images = RsiLoading.LoadImages(
                     metadata,
-                    SixLabors.ImageSharp.Configuration.Default,
+                    configuration,
                     name =>
                     {
-                        var texPath = data.Path / (name + ".png");
+                        var texPath = path / (name + ".png");
                         return manager.ContentFileRead(texPath);
                     });
 
@@ -102,7 +111,7 @@ namespace Robust.Client.ResourceManagement
                     metadata,
                     data.FrameCounts,
                     images,
-                    SixLabors.ImageSharp.Configuration.Default,
+                    configuration,
                     out var dimensionX);
 
                 data.AtlasSheet = sheet;
@@ -119,18 +128,21 @@ namespace Robust.Client.ResourceManagement
                 }
             }
 
-            LoadPreTextureCommon(metadata, data);
+            LoadPreTextureCommon(metadata, ref data);
 
             data.LoadParameters = metadata.LoadParameters;
             data.MetaAtlas = metadata.MetaAtlas;
         }
 
-        private static void LoadPreTextureRsic(LoadStepData data, Stream rsicFile)
+        private static void LoadPreTextureRsic(
+            ref LoadStepData data,
+            Stream rsicFile,
+            SixLabors.ImageSharp.Configuration configuration)
         {
             Image<Rgba32> image;
             using (rsicFile)
             {
-                image = Image.Load<Rgba32>(rsicFile);
+                image = Image.Load<Rgba32>(new DecoderOptions { Configuration = configuration }, rsicFile);
             }
 
             data.AtlasSheet = image;
@@ -145,7 +157,7 @@ namespace Robust.Client.ResourceManagement
 
             data.FrameCounts = RsiLoading.CalculateFrameCounts(metadata);
 
-            LoadPreTextureCommon(metadata, data);
+            LoadPreTextureCommon(metadata, ref data);
 
             data.DimX = image.Width / metadata.Size.X;
             data.LoadParameters = metadata.LoadParameters;
@@ -154,7 +166,7 @@ namespace Robust.Client.ResourceManagement
 
         private static void LoadPreTextureCommon(
             RsiLoading.RsiMetadata metadata,
-            LoadStepData data)
+            ref LoadStepData data)
         {
             var stateCount = metadata.States.Length;
             var toAtlas = new StateReg[stateCount];
@@ -173,12 +185,12 @@ namespace Robust.Client.ResourceManagement
 
                 var (foldedDelays, foldedIndices) = FoldDelays(stateObject.Delays);
 
-                var textures = new Texture[foldedIndices.Length][];
+                var textures = new AtlasTexture[foldedIndices.Length][];
                 var callbackOffset = new Vector2i[foldedIndices.Length][];
 
                 for (var i = 0; i < textures.Length; i++)
                 {
-                    textures[i] = new Texture[foldedIndices[0].Length];
+                    textures[i] = new AtlasTexture[foldedIndices[0].Length];
                     callbackOffset[i] = new Vector2i[foldedIndices[0].Length];
                 }
 
@@ -213,7 +225,7 @@ namespace Robust.Client.ResourceManagement
             data.FrameSize = frameSize;
         }
 
-        internal static void LoadPostTexture(LoadStepData data)
+        internal static void LoadPostTexture(ref LoadStepData data)
         {
             var dimX = data.DimX;
             var toAtlas = data.AtlasList;
@@ -247,7 +259,7 @@ namespace Robust.Client.ResourceManagement
             }
         }
 
-        internal void LoadFinish(IResourceCacheInternal cache, LoadStepData data)
+        internal void LoadFinish(IResourceCacheInternal cache, ref LoadStepData data)
         {
             RSI = data.Rsi;
             cache.RsiLoaded(new RsiLoadedEventArgs(data.Path, this, data.AtlasSheet, data.CallbackOffsets));
@@ -401,26 +413,26 @@ namespace Robust.Client.ResourceManagement
             return (floatDelays, arrayIndices);
         }
 
-        internal sealed class LoadStepData
+        internal struct LoadStepData()
         {
-            public bool Bad;
+            public bool Bad = false;
             public ResPath Path = default!;
-            public Image<Rgba32> AtlasSheet = default!;
-            public int DimX;
-            public StateReg[] AtlasList = default!;
-            public int[] FrameCounts = default!;
-            public Vector2i FrameSize;
-            public Dictionary<RSI.StateId, Vector2i[][]> CallbackOffsets = default!;
-            public Texture AtlasTexture = default!;
-            public Vector2i AtlasOffset;
-            public RSI Rsi = default!;
-            public TextureLoadParameters LoadParameters;
-            public bool MetaAtlas;
+            public Image<Rgba32> AtlasSheet = null!;
+            public int DimX = 0;
+            public StateReg[] AtlasList = null!;
+            public int[] FrameCounts = null!;
+            public Vector2i FrameSize = default;
+            public Dictionary<RSI.StateId, Vector2i[][]> CallbackOffsets = null!;
+            public Texture AtlasTexture = null!;
+            public Vector2i AtlasOffset = default;
+            public RSI Rsi = null!;
+            public TextureLoadParameters LoadParameters = default;
+            public bool MetaAtlas = false;
         }
 
         internal struct StateReg
         {
-            public Texture[][] Output;
+            public AtlasTexture[][] Output;
             public int[][] Indices;
             public Vector2i[][] Offsets;
         }

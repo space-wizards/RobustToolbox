@@ -31,8 +31,7 @@ internal sealed partial class PvsSystem
 
     private void SendSessionState(PvsSession data, ZStdCompressionContext ctx, GameTick sendTick)
     {
-        // Ensure it gets disposed if any exceptions happen.
-        using var stateStream = data.StateStream;
+        var stateStream = data.StateStream;
         data.StateStream = null;
 
         // PVS benchmarks use dummy sessions.

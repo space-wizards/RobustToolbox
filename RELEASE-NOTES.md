@@ -51,7 +51,7 @@ END TEMPLATE-->
 
 ### Internal
 
-*None yet*
+* Game states are now serialized into a `MemoryStream` again that each PVS session reuses.
 
 
 ## 299.3.0

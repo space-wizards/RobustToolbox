@@ -47,7 +47,7 @@ END TEMPLATE-->
 
 ### Other
 
-*None yet*
+* Contained entities no longer implicitly detach when leaving PVS range, only when containers re-enter and the contained entities are no longer present in the state. This is both a clientside optimization and an indirect bugfix.
 
 ### Internal
 

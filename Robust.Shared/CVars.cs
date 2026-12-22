@@ -304,6 +304,9 @@ namespace Robust.Shared
         /// Maximum allowed delay between the current tick and a client's last acknowledged tick before we send the
         /// next game state reliably and simply force update the acked tick,
         /// </summary>
+        /// <remarks>
+        /// The server also remembers which entities it sent to each client for this many ticks.
+        /// </remarks>
         public static readonly CVarDef<int> NetForceAckThreshold =
             CVarDef.Create("net.force_ack_threshold", 60, CVar.ARCHIVE | CVar.SERVERONLY);
 
@@ -333,7 +336,7 @@ namespace Robust.Shared
         /// Values below <see cref="NetPVSEntityEnterBudget"/> also lower that budget.
         /// </remarks>
         public static readonly CVarDef<int> NetPvsUnackedEnterBudget =
-            CVarDef.Create("net.pvs_unacked_enter_budget", 250, CVar.ARCHIVE | CVar.SERVERONLY);
+            CVarDef.Create("net.pvs_unacked_enter_budget", 500, CVar.ARCHIVE | CVar.SERVERONLY);
 
         /// <summary>
         /// The amount of pvs-exiting entities that a client will process in a single tick.
@@ -2171,6 +2174,14 @@ namespace Robust.Shared
         /// </summary>
         public static readonly CVarDef<int> ToolshedPrototypesAutocompleteLimit =
             CVarDef.Create("toolshed.prototype_autocomplete_limit", 256, CVar.SERVER | CVar.REPLICATED);
+
+        /// <summary>
+        ///     The max length (in characters) of a toolshed command or autocomplete request sent by a player.
+        ///     Longer input is rejected without being parsed. Does not apply to the server console or to commands
+        ///     invoked without a session. 0 or less disables the limit.
+        /// </summary>
+        public static readonly CVarDef<int> ToolshedMaxInputLength =
+            CVarDef.Create("toolshed.max_input_length", 4096, CVar.SERVER);
 
         /*
          * Localization

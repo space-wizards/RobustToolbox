@@ -18,7 +18,7 @@ namespace Robust.Server.GameStates;
 /// <summary>
 /// Class for storing session specific PVS data.
 /// </summary>
-internal sealed class PvsSession(ICommonSession session, ResizableMemoryRegion<PvsData> memoryRegion)
+internal sealed class PvsSession(ICommonSession session, ResizableMemoryRegion<PvsData> memoryRegion, int sentHistorySize)
 {
 #if DEBUG
     public HashSet<NetEntity> ToSendSet = new();
@@ -31,13 +31,13 @@ internal sealed class PvsSession(ICommonSession session, ResizableMemoryRegion<P
     public INetChannel Channel => Session.Channel;
 
     /// <summary>
-    /// All entities that this session saw during the last <see cref="PvsSystem.DirtyBufferSize"/> ticks.
+    /// All entities that this session saw during the last <see cref="PvsSystem.SentHistorySize"/> ticks.
     /// </summary>
-    public readonly OverflowDictionary<GameTick, List<PvsIndex>> PreviouslySent = new(PvsSystem.DirtyBufferSize);
+    public OverflowDictionary<GameTick, List<PvsIndex>> PreviouslySent = new(sentHistorySize);
 
     /// <summary>
     /// <see cref="PreviouslySent"/> overflow in case a player's last ack is more than
-    /// <see cref="PvsSystem.DirtyBufferSize"/> ticks behind the current tick.
+    /// <see cref="PvsSystem.SentHistorySize"/> ticks behind the current tick.
     /// </summary>
     public (GameTick Tick, List<PvsIndex> SentEnts)? Overflow;
 
@@ -129,6 +129,25 @@ internal sealed class PvsSession(ICommonSession session, ResizableMemoryRegion<P
     public readonly List<NetEntity> LeftViewChunkEntities = new();
 
     public readonly List<SessionState> PlayerStates = new();
+
+    /// <summary>
+    /// Entities deleted since <see cref="FromTick"/> sent with the current game state.
+    /// </summary>
+    public readonly List<NetEntity> Deletions = new();
+
+    /// <summary>
+    /// Deleted entities that this session was sent, with the tick they were deleted on. Entries are removed once the
+    /// session acks a later tick.
+    /// </summary>
+    public readonly List<(GameTick Tick, NetEntity Entity)> DeletionHistory = new();
+
+    /// <summary>
+    /// Whether this session was sent states with culling disabled since its PVS data was last cleared.
+    /// </summary>
+    /// <remarks>
+    /// Those states don't record which entities were sent so every deletion has to be treated as one the session saw.
+    /// </remarks>
+    public bool SentUnculled;
     public uint LastMessage;
     public uint LastInput;
 
@@ -148,6 +167,7 @@ internal sealed class PvsSession(ICommonSession session, ResizableMemoryRegion<P
     public void ClearState()
     {
         PlayerStates.Clear();
+        Deletions.Clear();
         Chunks.Clear();
         ChunkSet.Clear();
         States.Clear();

@@ -168,6 +168,12 @@ namespace Robust.Client
             // This prevents Content.Client being loaded twice and things like csi blowing up because of it.
             _modLoader.SetUseLoadContext(!ContentStart);
             var disableSandbox = Environment.GetEnvironmentVariable("ROBUST_DISABLE_SANDBOX") == "1";
+
+#if FULL_RELEASE
+            if (disableSandbox)
+                throw new InvalidOperationException("Full release builds do not support disabling the sandbox via an environment flag");
+#endif
+
             _modLoader.SetEnableSandboxing(!disableSandbox && Options.Sandboxing);
             if (!LoadModules())
                 return false;

@@ -43,11 +43,12 @@ END TEMPLATE-->
 
 ### Bugfixes
 
-*None yet*
+* PVS no longer resends every visible entity each tick to clients whose acks take more than 20 ticks to arrive.
 
 ### Other
 
 * Contained entities no longer implicitly detach when leaving PVS range, only when containers re-enter and the contained entities are no longer present in the state. This is both a clientside optimization and an indirect bugfix.
+* Game states now only include entity deletions the player hasn't acked yet instead of every deletion since the highest ping player's last ack. Full states also no longer include deletions.
 
 ### Internal
 

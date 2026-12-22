@@ -152,6 +152,14 @@ internal sealed partial class RunMapInitCommand : LocalizedEntityCommands
 
         _mapSystem.InitializeMap(mapId);
     }
+
+    public override CompletionResult GetCompletion(IConsoleShell shell, string[] args)
+    {
+        if (args.Length == 1)
+            return CompletionResult.FromHintOptions(CompletionHelper.MapIds(args[0], EntityManager), LocalizationManager.GetString("generic-mapid"));
+
+        return CompletionResult.Empty;
+    }
 }
 
 internal sealed partial class ListMapsCommand : LocalizedEntityCommands

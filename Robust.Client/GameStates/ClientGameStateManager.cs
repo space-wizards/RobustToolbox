@@ -115,6 +115,12 @@ namespace Robust.Client.GameStates
         public int StateCount => _processor.StateCount;
 
         public bool IsPredictionEnabled { get; private set; }
+
+        /// <summary>
+        /// Inputs and predicted events the server hasn't acknowledged yet.
+        /// </summary>
+        internal int PendingInputCount => _pendingInputs.Count + _pendingSystemMessages.Count;
+
         public bool PredictionNeedsResetting { get; private set; }
 
         public int PredictTickBias { get; private set; }
@@ -123,6 +129,18 @@ namespace Robust.Client.GameStates
         public int StateBufferMergeThreshold { get; private set; }
 
         private uint _lastProcessedInput;
+
+        /// <summary>
+        /// Input commands sent with <see cref="SendInputCommandUnreliable"/> that the server hasn't acknowledged yet, oldest first.
+        /// </summary>
+        private readonly List<EntityEventArgs> _unackedInputs = new();
+
+        private bool _redundantInputs;
+
+        /// <summary>
+        /// Sequence of the last acknowledged command removed from <see cref="_unackedInputs"/>.
+        /// </summary>
+        private uint _lastAckedInputSequence;
 
         /// <summary>
         ///     Maximum number of entities that are sent to null-space each tick due to leaving PVS.
@@ -167,6 +185,7 @@ namespace Robust.Client.GameStates
             _config.OnValueChanged(CVars.NetBufferSize, i => _processor.BufferSize = i, true);
             _config.OnValueChanged(CVars.NetLogging, b => _processor.Logging = b, true);
             _config.OnValueChanged(CVars.NetPredict, b => IsPredictionEnabled = b, true);
+            _config.OnValueChanged(CVars.NetInputRedundant, b => _redundantInputs = b, true);
             _config.OnValueChanged(CVars.NetPredictTickBias, i => PredictTickBias = i, true);
             _config.OnValueChanged(CVars.NetPredictLagBias, i => PredictLagBias = i, true);
             _config.OnValueChanged(CVars.NetStateBufMergeThreshold, i => StateBufferMergeThreshold = i, true);
@@ -238,6 +257,11 @@ namespace Robust.Client.GameStates
             _timing.CurTick = GameTick.Zero;
             _timing.LastRealTick = GameTick.Zero;
             _lastProcessedInput = 0;
+            _nextInputCmdSeq = 1;
+            _pendingInputs.Clear();
+            _pendingSystemMessages.Clear();
+            _unackedInputs.Clear();
+            _lastAckedInputSequence = 0;
             _detachedChunkEntities.Clear();
         }
 
@@ -293,6 +317,53 @@ namespace Robust.Client.GameStates
             _inputManager.NetworkBindMap.TryGetKeyFunction(message.InputFunctionId, out var boundFunc);
             _sawmill.Debug(
                 $"CL> SENT tick={_timing.CurTick}, sub={_timing.TickFraction}, seq={message.InputSequence}, func={boundFunc.FunctionName}, state={message.State}");
+        }
+
+        public void SendInputCommandUnreliable(FullInputCmdMessage message)
+        {
+            _unackedInputs.Add(message);
+            SendUnacknowledgedInputCommands();
+        }
+
+        public bool TrySendPredictiveEventUnreliable(EntityEventArgs message, uint sequence)
+        {
+            // Sequence 0 means prediction is off so the server won't order it with inputs anyway.
+            if (!_redundantInputs || sequence == 0)
+                return false;
+
+            _unackedInputs.Add(new SequencedPredictiveEvent
+            {
+                Sequence = sequence,
+                Tick = _timing.CurTick,
+                Event = message,
+            });
+
+            SendUnacknowledgedInputCommands();
+            return true;
+        }
+
+        public void SendUnacknowledgedInputCommands()
+        {
+            var acked = 0;
+            while (acked < _unackedInputs.Count && MsgInputCmds.GetSequence(_unackedInputs[acked]) <= _lastProcessedInput)
+            {
+                _lastAckedInputSequence = MsgInputCmds.GetSequence(_unackedInputs[acked]);
+                acked++;
+            }
+
+            _unackedInputs.RemoveRange(0, acked);
+
+            if (_unackedInputs.Count == 0 || !_network.IsConnected)
+                return;
+
+            var msg = new MsgInputCmds { PreviousSequence = _lastAckedInputSequence };
+            var count = Math.Min(_unackedInputs.Count, MsgInputCmds.MaxCommands);
+            for (var i = 0; i < count; i++)
+            {
+                msg.Commands.Add(_unackedInputs[i]);
+            }
+
+            _network.ClientSendMessage(msg);
         }
 
         public uint SystemMessageDispatched<T>(T message) where T : EntityEventArgs

@@ -7,7 +7,7 @@ namespace Robust.Client.Placement.Modes
 {
     public sealed class AlignWall : PlacementMode
     {
-        public AlignWall(PlacementManager pMan) : base(pMan) { }
+        public AlignWall(PlacementSystem pMan) : base(pMan) { }
 
         public override void AlignPlacementMode(ScreenCoordinates mouseScreen)
         {

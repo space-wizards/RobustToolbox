@@ -435,7 +435,7 @@ namespace Robust.Client.Input
                 return true;
             }
 
-            // christ this crap *is* re-entrant thanks to PlacementManager and
+            // christ this crap *is* re-entrant thanks to PlacementSystem and
             // I honestly have no idea what the best solution here is.
             // note from the future: context switches won't cause re-entrancy anymore because InputContextContainer defers context switches
             DebugTools.Assert(!_currentlyFindingViewport, "Re-entrant key events??");

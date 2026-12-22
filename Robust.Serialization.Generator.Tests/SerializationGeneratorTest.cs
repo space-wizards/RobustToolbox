@@ -10,14 +10,74 @@ namespace Robust.Serialization.Generator.Tests;
 
 public sealed class SerializationGeneratorTest
 {
+    private static readonly string TestNamespace = "Test";
+    private static readonly string DataDefTypeName = "TestDataDef";
+    private static readonly string DataDefMetadataName = $"{TestNamespace}.{DataDefTypeName}";
+    private static readonly string DataDefStringFieldName = "StringField";
+    private static readonly string StringValue = "Twenty-five wives in the lake tonight";
+
+    private static readonly string TestDataDef = $$"""
+        using Robust.Shared.GameObjects;
+        using Robust.Shared.Serialization.Manager.Attributes;
+
+        namespace {{TestNamespace}};
+
+        [DataDefinition]
+        public sealed partial class {{DataDefTypeName}}
+        {
+            [DataField]
+            public string {{DataDefStringFieldName}} = "Foo";
+        }
+    """;
+
+    [Test]
+    public async Task GenerateAndSerialize_DataDef()
+    {
+        var test = new RobustSourceGeneratorTest<SerializationGenerator::Robust.Serialization.Generator.Generator>(TestDataDef)
+        {
+            InspectAssembly = (alc, assembly) =>
+            {
+                // Find our datadef type in the compiled assembly.
+                var dataDefType = assembly.GetType(DataDefMetadataName);
+                Assert.That(dataDefType, Is.Not.Null, $"Failed to find type {DataDefMetadataName} in the compiled assembly.");
+
+                // Create an instance of the datadef.
+                var instance = Activator.CreateInstance(dataDefType);
+                Assert.That(instance, Is.Not.Null);
+
+                var stringField = dataDefType.GetField(DataDefStringFieldName);
+                Assert.That(stringField, Is.Not.Null);
+
+                stringField.SetValue(instance, StringValue);
+
+                // Set up a server simulation and load our datadef in as a serializable type.
+                var sim = RobustServerSimulation.NewSimulation()
+                    .RegisterReflection(refl => refl.LoadAssemblies(assembly))
+                    .InitializeInstance();
+
+                // Serialize our datadef to a DataNode.
+                var serialization = sim.Resolve<ISerializationManager>();
+                var node = serialization.WriteValue(dataDefType, instance);
+
+                // Deserialize the DataNode into a copy of the datadef.
+                var roundTrip = serialization.Read(dataDefType, node);
+                Assert.That(ReferenceEquals(roundTrip, instance), Is.False);
+
+                var roundTripValue = stringField.GetValue(roundTrip);
+                Assert.That(roundTripValue, Is.EqualTo(StringValue));
+            }
+        };
+
+        await test.RunAsync();
+    }
+
     private static readonly string ComponentTypeName = "TestComponent";
-    private static readonly string ComponentNamespace = "Test";
-    private static readonly string ComponentMetadataName = $"{ComponentNamespace}.{ComponentTypeName}";
+    private static readonly string ComponentMetadataName = $"{TestNamespace}.{ComponentTypeName}";
     private static readonly string ComponentDef = $$"""
         using Robust.Shared.GameObjects;
         using Robust.Shared.Serialization.Manager.Attributes;
 
-        namespace {{ComponentNamespace}};
+        namespace {{TestNamespace}};
 
         [RegisterComponent]
         public sealed partial class {{ComponentTypeName}} : Component

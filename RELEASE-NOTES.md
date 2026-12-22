@@ -39,6 +39,7 @@ END TEMPLATE-->
 
 ### New features
 
+* `CompletionHelper` for directories now adds a trailing separator.
 * All of the map commands now have `CompletionHelpers`.
 
 ### Bugfixes

@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using Robust.Server.GameObjects;
+using Robust.Server.GameStates;
 using Robust.Shared;
 using Robust.Shared.Configuration;
 using Robust.Shared.Containers;
@@ -137,6 +138,60 @@ public sealed class PvsDetachKeepContainerTest : RobustIntegrationTest
         await server.WaitPost(() => xforms.SetCoordinates(setup.Player, new EntityCoordinates(setup.Map, default)));
         await RunTicksSync(server, client, 10);
         await client.WaitPost(() => AssertContained(cEntMan, setup, detached: false));
+    }
+
+    /// <summary>
+    /// Contents that are out of PVS stay paused if the client predicts their container moving to another map.
+    /// </summary>
+    [Test]
+    public async Task DetachedContentsStayPausedAcrossMaps()
+    {
+        var setup = await SetUp();
+        await using var pair = setup.Pair;
+        var (client, server) = pair;
+        var sEntMan = server.ResolveDependency<IEntityManager>();
+        var cEntMan = client.ResolveDependency<IEntityManager>();
+
+        void AssertPaused(bool paused)
+        {
+            foreach (var net in new[] { setup.NetItem, setup.NetNested })
+            {
+                var uid = cEntMan.GetEntity(net);
+                Assert.That(cEntMan.GetComponent<MetaDataComponent>(uid).EntityPaused,
+                    Is.EqualTo(paused),
+                    cEntMan.ToPrettyString(uid).ToString());
+            }
+        }
+
+        NetEntity otherMap = default;
+        await server.WaitPost(() =>
+        {
+            var map = server.System<SharedMapSystem>().CreateMap();
+            otherMap = sEntMan.GetNetEntity(map);
+            sEntMan.System<PvsOverrideSystem>().AddGlobalOverride(map);
+            sEntMan.System<VisibilitySystem>().AddLayer(setup.Item, HiddenLayer);
+        });
+        await RunTicksSync(server, client, 10);
+
+        await client.WaitPost(() =>
+        {
+            AssertContained(cEntMan, setup, detached: true);
+            AssertPaused(true);
+
+            var owner = cEntMan.GetEntity(setup.NetOwner);
+            var map = cEntMan.GetEntity(otherMap);
+            cEntMan.System<SharedTransformSystem>().SetCoordinates(owner, new EntityCoordinates(map, default));
+            Assert.That(cEntMan.GetComponent<TransformComponent>(cEntMan.GetEntity(setup.NetItem)).MapUid, Is.EqualTo(map));
+            AssertPaused(true);
+        });
+
+        await server.WaitPost(() => sEntMan.System<VisibilitySystem>().RemoveLayer(setup.Item, HiddenLayer));
+        await RunTicksSync(server, client, 10);
+        await client.WaitPost(() =>
+        {
+            AssertContained(cEntMan, setup, detached: false);
+            AssertPaused(false);
+        });
     }
 
     /// <summary>

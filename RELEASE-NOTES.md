@@ -43,6 +43,7 @@ END TEMPLATE-->
 
 ### Bugfixes
 
+* Fix RichTextEntry causing exceptions in some instances.
 * PVS no longer resends every visible entity each tick to clients whose acks take more than 20 ticks to arrive.
 
 ### Other

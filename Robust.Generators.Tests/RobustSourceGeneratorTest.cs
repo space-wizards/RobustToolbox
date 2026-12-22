@@ -15,7 +15,7 @@ using Microsoft.CodeAnalysis.Testing.Model;
 using NUnit.Framework;
 using Robust.Shared.ContentPack;
 
-namespace Robust.Serialization.Generator.Tests;
+namespace Robust.Generators.Tests;
 
 /// <summary>
 /// An extended version of <see cref="CSharpSourceGeneratorTest{TGenerator, TVerifier}"/> that compiles

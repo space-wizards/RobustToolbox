@@ -6,7 +6,7 @@ using NUnit.Framework;
 using Robust.Shared.Serialization.Manager;
 using Robust.UnitTesting.Server;
 
-namespace Robust.Serialization.Generator.Tests;
+namespace Robust.Generators.Tests;
 
 public sealed class SerializationGeneratorTest
 {
@@ -31,6 +31,7 @@ public sealed class SerializationGeneratorTest
     """;
 
     [Test]
+    [Description("Tests that the serialization generator generates functional code for a [DataDefinition] class.")]
     public async Task GenerateAndSerialize_DataDef()
     {
         var test = new RobustSourceGeneratorTest<SerializationGenerator::Robust.Serialization.Generator.Generator>(TestDataDef)
@@ -91,6 +92,7 @@ public sealed class SerializationGeneratorTest
     """;
 
     [Test]
+    [Description("Tests that the serialization generator generates functional code for a component class.")]
     public async Task GenerateAndSerialize_Component()
     {
         var test = new RobustSourceGeneratorTest<SerializationGenerator::Robust.Serialization.Generator.Generator>(ComponentDef)

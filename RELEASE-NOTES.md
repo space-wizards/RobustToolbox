@@ -43,7 +43,7 @@ END TEMPLATE-->
 
 ### Bugfixes
 
-*None yet*
+* PVS no longer resends every visible entity each tick to clients whose acks take more than 20 ticks to arrive.
 
 ### Other
 

@@ -30,7 +30,7 @@ internal sealed partial class PvsSystem
         if (!PlayerData.TryGetValue(session, out var pvsSession))
         {
             var memoryRegion = CreateSessionDataMemory();
-            PlayerData[session] = pvsSession = new(session, memoryRegion);
+            PlayerData[session] = pvsSession = new(session, memoryRegion, SentHistorySize);
         }
 
         return pvsSession;
@@ -146,6 +146,20 @@ internal sealed partial class PvsSystem
     {
         if (e.NewStatus == SessionStatus.Disconnected)
             _disconnected.Add(e.Session);
+    }
+    
+    private void ResizeSendHistory(PvsSession session)
+    {
+        var old = session.PreviouslySent;
+        if (old.Capacity == SentHistorySize)
+            return;
+
+        session.PreviouslySent = new(SentHistorySize);
+        foreach (var (tick, sent) in old.OrderBy(x => x.Key))
+        {
+            if (session.PreviouslySent.Add(tick, sent, out var removed))
+                _entDataListPool.Return(removed.Value.Value);
+        }
     }
 
     private void ClearSendHistory(PvsSession session)

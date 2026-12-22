@@ -199,7 +199,6 @@ internal sealed partial class PvsSystem
 
     private void ClearSendHistory(PvsSession session)
     {
-        session.StateStream?.Dispose();
         session.StateStream = null;
 
         if (session.Overflow != null)

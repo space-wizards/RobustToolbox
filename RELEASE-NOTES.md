@@ -51,6 +51,7 @@ END TEMPLATE-->
 
 ### Internal
 
+* Game states are now serialized into a `MemoryStream` again that each PVS session reuses.
 * Disable pooling for ImageSharp while preloading images, saving a significant amount of memory for a running game.
 
 

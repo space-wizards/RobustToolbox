@@ -97,6 +97,23 @@ namespace Robust.Client.GameStates
         void InputCommandDispatched(ClientFullInputCmdMessage clientMsg, FullInputCmdMessage message);
 
         /// <summary>
+        /// Queues an input command to be sent unreliably until the server acknowledges it.
+        /// </summary>
+        void SendInputCommandUnreliable(FullInputCmdMessage message);
+
+        /// <summary>
+        /// Sends every input command the server hasn't acknowledged yet.
+        /// </summary>
+        void SendUnacknowledgedInputCommands();
+
+        /// <summary>
+        /// Queues a predictive event marked with <see cref="RedundantPredictiveEventAttribute"/> to be sent like an
+        /// unreliable input command.
+        /// </summary>
+        /// <returns>False if redundant inputs are disabled, in which case the event should be sent normally.</returns>
+        bool TrySendPredictiveEventUnreliable(EntityEventArgs message, uint sequence);
+
+        /// <summary>
         ///     Requests a full state from the server. This should override even implicit entity data.
         /// </summary>
         void RequestFullState(NetEntity? missingEntity = null, GameTick? tick = null);
@@ -163,5 +180,10 @@ namespace Robust.Client.GameStates
         /// Clears the PVS detach queue.
         /// </summary>
         void ClearDetachQueue();
+
+        /// <summary>
+        /// Forces every networked component of the given detached entities to be reset to the last server state when they next re-enter PVS.
+        /// </summary>
+        void ResetOnPvsReentry(IEnumerable<NetEntity> entities);
     }
 }

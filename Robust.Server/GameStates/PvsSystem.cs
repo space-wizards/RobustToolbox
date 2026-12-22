@@ -5,6 +5,7 @@ using System.Linq;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using Microsoft.Extensions.ObjectPool;
 using Prometheus;
 using Robust.Server.Configuration;
@@ -45,9 +46,17 @@ internal sealed partial class PvsSystem : EntitySystem
     // Main issue is that I CBF figuring out the logic for handling it changing mid-game.
     public const int DirtyBufferSize = 20;
 
+    /// <summary>
+    /// How many ticks of sent entities to remember for each session.
+    /// </summary>
+    /// <remarks>
+    /// If a client acks a tick that isn't in the history the server can't tell what they received and resends every
+    /// visible entity each tick. Acks older than <see cref="ForceAckThreshold"/> are ignored so this covers any ack
+    /// that can still be accepted.
+    /// </remarks>
+    public int SentHistorySize => Math.Max(ForceAckThreshold, DirtyBufferSize) + 1;
+
     private static readonly TimeSpan FullStateRequestCooldown = TimeSpan.FromSeconds(1);
-    // Note: If a client has ping higher than TickBuffer / TickRate, then the server will treat every entity as if it
-    // had entered PVS for the first time. Note that due to the PVS budget, this buffer is easily overwhelmed.
 
     /// <summary>
     /// See <see cref="CVars.NetForceAckThreshold"/>.
@@ -58,6 +67,11 @@ internal sealed partial class PvsSystem : EntitySystem
     /// Is view culling enabled, or will we send the whole map?
     /// </summary>
     public bool CullingEnabled { get; private set; }
+
+    /// <summary>
+    /// <see cref="CVars.NetPvsUnackedEnterBudget"/>.
+    /// </summary>
+    private int _unackedEnterBudget;
 
     /// <summary>
     /// Size of the side of the view bounds square. Related to <see cref="CVars.NetMaxUpdateRange"/>
@@ -79,6 +93,8 @@ internal sealed partial class PvsSystem : EntitySystem
     private PvsChunkJob _chunkJob;
     private PvsLeaveJob _leaveJob;
     private PvsDeletionsJob _deletionJob;
+    private PvsSendJob _sendJob;
+    private GameTick _sendTick;
 
     private EntityQuery<EyeComponent> _eyeQuery;
     private EntityQuery<MetaDataComponent> _metaQuery;
@@ -125,6 +141,7 @@ internal sealed partial class PvsSystem : EntitySystem
             throw new Exception($"Pvs struct sizes must match");
 
         _deletionJob = new PvsDeletionsJob(this);
+        _sendJob = new PvsSendJob(this);
         _leaveJob = new PvsLeaveJob(this);
         _chunkJob = new PvsChunkJob(this);
         _ackJob = new PvsAckJob(this);
@@ -149,6 +166,7 @@ internal sealed partial class PvsSystem : EntitySystem
         Subs.CVar(_configManager, CVars.NetMaxUpdateRange, OnViewsizeChanged, true);
         Subs.CVar(_configManager, CVars.NetPvsPriorityRange, OnPriorityRangeChanged, true);
         Subs.CVar(_configManager, CVars.NetForceAckThreshold, OnForceAckChanged, true);
+        Subs.CVar(_configManager, CVars.NetPvsUnackedEnterBudget, v => _unackedEnterBudget = v, true);
         Subs.CVar(_configManager, CVars.NetPvsAsync, OnAsyncChanged, true);
         Subs.CVar(_configManager, CVars.NetPvsCompressLevel, ResetParallelism, true);
 
@@ -202,7 +220,7 @@ internal sealed partial class PvsSystem : EntitySystem
         // Get visible chunks, and update any dirty chunks.
         BeforeSerializeStates();
 
-        // Construct & serialize the game state for each player (and for the replay).
+        // Construct & serialize the game state for each player (and update the replay).
         SerializeStates();
 
         foreach (var uid in _toDelete)
@@ -214,7 +232,7 @@ internal sealed partial class PvsSystem : EntitySystem
         // Compress & send the states.
         SendStates();
 
-        // Cull deletion history
+        // Cull deletion history.
         AfterSerializeStates();
 
         ProcessLeavePvs();
@@ -271,8 +289,8 @@ internal sealed partial class PvsSystem : EntitySystem
 
     private void ForceFullState(PvsSession session)
     {
-        _leaveTask?.WaitOne();
-        _leaveTask = null;
+        WaitSendTask();
+        WaitLeaveTask();
         session.LastReceivedAck = _gameTiming.CurTick;
         session.RequestedFull = true;
         ClearSendHistory(session);
@@ -293,6 +311,14 @@ internal sealed partial class PvsSystem : EntitySystem
     private void OnForceAckChanged(int value)
     {
         ForceAckThreshold = value;
+
+        WaitSendTask();
+        WaitLeaveTask();
+
+        foreach (var session in PlayerData.Values)
+        {
+            ResizeSendHistory(session);
+        }
     }
 
     private void SetPvs(bool value)
@@ -326,6 +352,8 @@ internal sealed partial class PvsSystem : EntitySystem
             session.Budget.EnterLimit = CVars.NetPVSEntityEnterBudget.DefaultValue;
         }
 
+        session.Budget.UnackedEnterLimit = _unackedEnterBudget;
+
         // Process all PVS overrides.
         AddAllOverrides(session);
 
@@ -335,6 +363,9 @@ internal sealed partial class PvsSystem : EntitySystem
 #if DEBUG
         VerifySessionData(session);
 #endif
+
+        // A full state is sent reliably and counts as acked on send so ignore those.
+        session.LastEnteringSent = session.RequestedFull ? 0 : session.Budget.EnteringSent;
 
         var toSend = session.ToSend!;
         session.ToSend = null;
@@ -451,8 +482,8 @@ internal sealed partial class PvsSystem : EntitySystem
 
     internal void ProcessDisconnections()
     {
-        _leaveTask?.WaitOne();
-        _leaveTask = null;
+        WaitSendTask();
+        WaitLeaveTask();
 
         foreach (var session in _disconnected)
         {
@@ -462,6 +493,26 @@ internal sealed partial class PvsSystem : EntitySystem
                 FreeSessionDataMemory(pvsSession);
             }
         }
+    }
+
+    private WaitHandle? _sendTask;
+
+    private void WaitSendTask()
+    {
+        _sendTask?.WaitOne();
+        _sendTask = null;
+    }
+
+    private void WaitLeaveTask()
+    {
+        _leaveTask?.WaitOne();
+        _leaveTask = null;
+    }
+
+    private void WaitDeletionTask()
+    {
+        _deletionTask?.WaitOne();
+        _deletionTask = null;
     }
 
     internal void CacheSessionData(ICommonSession[] players)

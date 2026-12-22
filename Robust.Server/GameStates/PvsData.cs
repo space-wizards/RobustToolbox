@@ -18,7 +18,7 @@ namespace Robust.Server.GameStates;
 /// <summary>
 /// Class for storing session specific PVS data.
 /// </summary>
-internal sealed class PvsSession(ICommonSession session, ResizableMemoryRegion<PvsData> memoryRegion)
+internal sealed class PvsSession(ICommonSession session, ResizableMemoryRegion<PvsData> memoryRegion, int sentHistorySize)
 {
 #if DEBUG
     public HashSet<NetEntity> ToSendSet = new();
@@ -31,13 +31,13 @@ internal sealed class PvsSession(ICommonSession session, ResizableMemoryRegion<P
     public INetChannel Channel => Session.Channel;
 
     /// <summary>
-    /// All entities that this session saw during the last <see cref="PvsSystem.DirtyBufferSize"/> ticks.
+    /// All entities that this session saw during the last <see cref="PvsSystem.SentHistorySize"/> ticks.
     /// </summary>
-    public readonly OverflowDictionary<GameTick, List<PvsIndex>> PreviouslySent = new(PvsSystem.DirtyBufferSize);
+    public OverflowDictionary<GameTick, List<PvsIndex>> PreviouslySent = new(sentHistorySize);
 
     /// <summary>
     /// <see cref="PreviouslySent"/> overflow in case a player's last ack is more than
-    /// <see cref="PvsSystem.DirtyBufferSize"/> ticks behind the current tick.
+    /// <see cref="PvsSystem.SentHistorySize"/> ticks behind the current tick.
     /// </summary>
     public (GameTick Tick, List<PvsIndex> SentEnts)? Overflow;
 
@@ -101,6 +101,11 @@ internal sealed class PvsSession(ICommonSession session, ResizableMemoryRegion<P
     public PvsBudget Budget;
 
     /// <summary>
+    /// <see cref="PvsBudget.EnteringSent"/> from the last state sent to this player.
+    /// </summary>
+    public int LastEnteringSent;
+
+    /// <summary>
     /// The tick of the last acknowledged game state.
     /// </summary>
     public GameTick LastReceivedAck;
@@ -124,16 +129,30 @@ internal sealed class PvsSession(ICommonSession session, ResizableMemoryRegion<P
     public readonly List<NetEntity> LeftViewChunkEntities = new();
 
     public readonly List<SessionState> PlayerStates = new();
+
+    /// <summary>
+    /// Entities deleted since <see cref="FromTick"/> sent with the current game state.
+    /// </summary>
+    public readonly List<NetEntity> Deletions = new();
+
+    /// <summary>
+    /// Deleted entities that this session was sent, with the tick they were deleted on. Entries are removed once the
+    /// session acks a later tick.
+    /// </summary>
+    public readonly List<(GameTick Tick, NetEntity Entity)> DeletionHistory = new();
+
+    /// <summary>
+    /// Whether this session was sent states with culling disabled since its PVS data was last cleared.
+    /// </summary>
+    /// <remarks>
+    /// Those states don't record which entities were sent so every deletion has to be treated as one the session saw.
+    /// </remarks>
+    public bool SentUnculled;
     public uint LastMessage;
     public uint LastInput;
 
     /// <summary>
-    /// The game state for this tick,
-    /// </summary>
-    public GameState? State;
-
-    /// <summary>
-    /// The serialized <see cref="State"/> object.
+    /// The serialized game state object.
     /// </summary>
     public MemoryStream? StateStream;
 
@@ -148,10 +167,10 @@ internal sealed class PvsSession(ICommonSession session, ResizableMemoryRegion<P
     public void ClearState()
     {
         PlayerStates.Clear();
+        Deletions.Clear();
         Chunks.Clear();
         ChunkSet.Clear();
         States.Clear();
-        State = null;
     }
 }
 
@@ -230,7 +249,7 @@ internal struct PvsMetadata
     {
         DebugTools.AssertEqual(NetEntity, comp.NetEntity);
         DebugTools.AssertEqual(VisMask, comp.VisibilityMask);
-        DebugTools.AssertEqual(LifeStage, comp.EntityLifeStage);
+        DebugTools.Assert(LifeStage == comp.EntityLifeStage);
         DebugTools.Assert(LastModifiedTick == comp.EntityLastModifiedTick || LastModifiedTick.Value == 0);
     }
 }
@@ -264,4 +283,20 @@ internal struct PvsBudget
     public int DirtyCount;
     public int EnterCount;
     public int NewCount;
+
+    /// <summary>
+    /// Most entering entities the client can have unacknowledged at once. Entering entities are resent in every state
+    /// until the client acks one containing them, so without this a burst of them grows states with the client's ping.
+    /// </summary>
+    public int UnackedEnterLimit;
+
+    /// <summary>
+    /// Entering entities sent in the previous state. Those that are still unacknowledged get resent this tick.
+    /// </summary>
+    public int UnackedEnterCarried;
+
+    /// <summary>
+    /// Entering entities sent so far this tick, including resends.
+    /// </summary>
+    public int EnteringSent;
 }

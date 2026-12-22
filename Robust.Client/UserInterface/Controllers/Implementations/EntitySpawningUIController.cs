@@ -19,10 +19,10 @@ using static Robust.Client.UserInterface.Controls.LineEdit;
 
 namespace Robust.Client.UserInterface.Controllers.Implementations;
 
-public sealed partial class EntitySpawningUIController : UIController
+public sealed partial class EntitySpawningUIController : UIController, IOnSystemChanged<PlacementSystem>
 {
     [Dependency] private IConfigurationManager _cfg = default!;
-    [Dependency] private IPlacementManager _placement = default!;
+    [UISystemDependency] private readonly PlacementSystem _placement = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
 
     private EntitySpawnWindow? _window;
@@ -33,9 +33,18 @@ public sealed partial class EntitySpawningUIController : UIController
     {
         DebugTools.Assert(_init == false);
         _init = true;
+    }
 
-        _placement.DirectionChanged += OnDirectionChanged;
-        _placement.PlacementChanged += ClearSelection;
+    public void OnSystemLoaded(PlacementSystem system)
+    {
+        system.DirectionChanged += OnDirectionChanged;
+        system.PlacementChanged += ClearSelection;
+    }
+
+    public void OnSystemUnloaded(PlacementSystem system)
+    {
+        system.DirectionChanged -= OnDirectionChanged;
+        system.PlacementChanged -= ClearSelection;
     }
 
     // The indices of the visible prototypes last time UpdateVisiblePrototypes was ran.
@@ -96,11 +105,24 @@ public sealed partial class EntitySpawningUIController : UIController
         _window.EraseButton.Pressed = _placement.Eraser;
         _window.EraseButton.OnToggled += OnEntityEraseToggled;
         _window.OverrideMenu.OnItemSelected += OnEntityOverrideSelected;
+        ApplySavedOverrideMode();
         _window.SearchBar.OnTextChanged += OnEntitySearchChanged;
         _window.ClearButton.OnPressed += OnEntityClearPressed;
         _window.PrototypeScrollContainer.OnScrolled += UpdateVisiblePrototypes;
         _window.OnResized += UpdateVisiblePrototypes;
         BuildEntityList();
+    }
+
+    private void ApplySavedOverrideMode()
+    {
+        if (_window == null || _window.Disposed)
+            return;
+
+        var mode = _cfg.GetCVar(CVars.EntitySpawnOverrideMode);
+        if (mode < 0 || mode >= _placement.AllModeNames.Length)
+            mode = 0;
+
+        _window.OverrideMenu.SelectId(mode);
     }
 
     public void CloseWindow()
@@ -146,6 +168,8 @@ public sealed partial class EntitySpawningUIController : UIController
             return;
 
         _window.OverrideMenu.SelectId(args.Id);
+        _cfg.SetCVar(CVars.EntitySpawnOverrideMode, args.Id);
+        _cfg.SaveToFile();
 
         if (_placement.CurrentMode != null)
         {
@@ -369,7 +393,7 @@ public sealed partial class EntitySpawningUIController : UIController
         var overrideMode = _placement.AllModeNames[_window.OverrideMenu.SelectedId];
         var newObjInfo = new PlacementInformation
         {
-            PlacementOption = overrideMode != IPlacementManager.DefaultModeName ? overrideMode : item.Prototype.PlacementMode,
+            PlacementOption = overrideMode != PlacementSystem.DefaultModeName ? overrideMode : item.Prototype.PlacementMode,
             EntityType = item.PrototypeID,
             Range = 2,
             IsTile = false

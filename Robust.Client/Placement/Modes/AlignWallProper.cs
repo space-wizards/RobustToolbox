@@ -9,7 +9,7 @@ namespace Robust.Client.Placement.Modes
     /// </summary>
     public sealed class AlignWallProper : PlacementMode
     {
-        public AlignWallProper(PlacementManager pMan) : base(pMan)
+        public AlignWallProper(PlacementSystem pMan) : base(pMan)
         {
         }
 
@@ -35,7 +35,7 @@ namespace Robust.Client.Placement.Modes
 
             var closestNode = offsets
                 .Select(o => tileCoordinates.Offset(o))
-                .MinBy(node => node.TryDistance(pManager.EntityManager, MouseCoords, out var distance) ?
+                .MinBy(node => node.TryDistance(EntityManager, MouseCoords, out var distance) ?
                     distance :
                     (float?) null);
 

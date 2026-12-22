@@ -11,6 +11,7 @@ using Robust.Shared.IoC;
 using Robust.Shared.Localization;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Reflection;
 
 namespace Robust.Client.UserInterface.CustomControls
 {
@@ -20,13 +21,13 @@ namespace Robust.Client.UserInterface.CustomControls
         private static readonly LocId NoDescriptionMessage = "entity-spawn-window-no-description";
 
         [Dependency] private ILocalizationManager _loc = default!;
-        [Dependency] private IPlacementManager _placement = default!;
+        [Dependency] private IReflectionManager _reflection = default!;
 
         public EntitySpawnButton? SelectedButton;
         public EntityPrototype? SelectedPrototype;
 
-        [Obsolete("Use IPlacementManager.AllModeNames")]
-        public static string[] InitOpts =>IoCManager.Resolve<IPlacementManager>().AllModeNames;
+        [Obsolete("Use PlacementSystem.AllModeNames")]
+        public static string[] InitOpts => PlacementSystem.GetAllModeNames(IoCManager.Resolve<IReflectionManager>());
         public EntitySpawnWindow()
         {
             RobustXamlLoader.Load(this);
@@ -34,7 +35,7 @@ namespace Robust.Client.UserInterface.CustomControls
 
             MeasureButton.Measure(Vector2Helpers.Infinity);
 
-            var modes = _placement.AllModeNames;
+            var modes = PlacementSystem.GetAllModeNames(_reflection);
             for (var i = 0; i < modes.Length; i++)
             {
                 OverrideMenu.AddItem(modes[i], i);

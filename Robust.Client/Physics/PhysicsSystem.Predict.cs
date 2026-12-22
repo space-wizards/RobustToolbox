@@ -218,7 +218,7 @@ public sealed partial class PhysicsSystem
             {
                 contact.GetWorldManifold(bodyATransform, bodyBTransform, out var worldNormal, points.AsSpan);
                 // Use the 3rd Vector2 as the world normal, 4th is blank.
-                points._02 = worldNormal;
+                points[2] = worldNormal;
             }
 
             RunContactEvents(Contact.GetContactStatus(contact, wasTouching), contact, points);

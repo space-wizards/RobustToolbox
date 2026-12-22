@@ -439,6 +439,10 @@ namespace Robust.Client.Graphics.Clyde
             {
             }
 
+            private protected override void SetDepthImpl(DepthParameters value)
+            {
+            }
+
             public override void Dispose()
             {
             }
@@ -623,8 +627,9 @@ namespace Robust.Client.Graphics.Clyde
                 // Nop.
             }
 
-            public void MaximizeOnMonitor(IClydeMonitor monitor)
+            public void Maximize()
             {
+                // Nop.
             }
 
             public void Dispose()

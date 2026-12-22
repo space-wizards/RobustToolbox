@@ -257,11 +257,15 @@ internal partial class Clyde
             if (window == 0)
                 return default;
 
-            nint glContext = SDL.SDL_GL_CreateContext(window);
-            if (glContext == 0)
+            nint glContext = 0;
+            if (spec is not null)
             {
-                SDL.SDL_DestroyWindow(window);
-                return default;
+                glContext = SDL.SDL_GL_CreateContext(window);
+                if (glContext == 0)
+                {
+                    SDL.SDL_DestroyWindow(window);
+                    return default;
+                }
             }
 
             if (spec is not null &&
@@ -419,6 +423,11 @@ internal partial class Clyde
             SDL.SDL_SetWindowFullscreen(cmd.Window, false);
             SDL.SDL_SetWindowSize(cmd.Window, cmd.Width, cmd.Height);
             SDL.SDL_SetWindowPosition(cmd.Window, cmd.PosX, cmd.PosY);
+        }
+
+        private static void WinThreadWinMaximize(CmdWinMaximize cmd)
+        {
+            SDL.SDL_MaximizeWindow(cmd.Window);
         }
 
         public void WindowSetTitle(WindowReg window, string title)
@@ -619,6 +628,13 @@ internal partial class Clyde
 
             var reg = (Sdl3WindowReg)window;
             return reg.WindowsHwnd;
+        }
+
+        public void WindowMaximize(WindowReg window)
+        {
+            CheckWindowDisposed(window);
+
+            SendCmd(new CmdWinMaximize { Window = WinPtr(window) });
         }
 
         public void RunOnWindowThread(Action a)

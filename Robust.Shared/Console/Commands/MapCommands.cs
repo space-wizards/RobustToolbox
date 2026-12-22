@@ -152,6 +152,14 @@ internal sealed partial class RunMapInitCommand : LocalizedEntityCommands
 
         _mapSystem.InitializeMap(mapId);
     }
+
+    public override CompletionResult GetCompletion(IConsoleShell shell, string[] args)
+    {
+        if (args.Length == 1)
+            return CompletionResult.FromHintOptions(CompletionHelper.MapIds(args[0], EntityManager), LocalizationManager.GetString("generic-mapid"));
+
+        return CompletionResult.Empty;
+    }
 }
 
 internal sealed partial class ListMapsCommand : LocalizedEntityCommands
@@ -183,7 +191,7 @@ internal sealed partial class ListMapsCommand : LocalizedEntityCommands
         }
 
         // Trim the newline
-        shell.WriteLine(msg.ToString()[..^1]);
+        shell.WriteLine(msg.ToString().TrimEnd('\n'));
     }
 }
 
@@ -213,6 +221,6 @@ internal sealed partial class ListGridsCommand : LocalizedEntityCommands
                 uid, xform.MapID, uid, worldPos.X, worldPos.Y);
         }
 
-        shell.WriteLine(msg.ToString()[..^1]);
+        shell.WriteLine(msg.ToString().TrimEnd('\n'));
     }
 }

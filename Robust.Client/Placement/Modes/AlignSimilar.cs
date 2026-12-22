@@ -13,7 +13,7 @@ namespace Robust.Client.Placement.Modes
     {
         private const uint SnapToRange = 50;
 
-        public AlignSimilar(PlacementManager pMan) : base(pMan) { }
+        public AlignSimilar(PlacementSystem pMan) : base(pMan) { }
 
         public override void AlignPlacementMode(ScreenCoordinates mouseScreen)
         {
@@ -30,12 +30,12 @@ namespace Robust.Client.Placement.Modes
                 return;
             }
 
-            var transformSys = pManager.EntityManager.System<SharedTransformSystem>();
+            var transformSys = EntityManager.System<SharedTransformSystem>();
             var mapId = transformSys.GetMapId(MouseCoords);
 
-            var snapToEntities = pManager.EntityManager.System<EntityLookupSystem>()
+            var snapToEntities = EntityManager.System<EntityLookupSystem>()
                 .GetEntitiesInRange(MouseCoords, SnapToRange)
-                .Where(entity => pManager.EntityManager.GetComponent<MetaDataComponent>(entity).EntityPrototype == pManager.CurrentPrototype && pManager.EntityManager.GetComponent<TransformComponent>(entity).MapID == mapId)
+                .Where(entity => EntityManager.GetComponent<MetaDataComponent>(entity).EntityPrototype == pManager.CurrentPrototype && EntityManager.GetComponent<TransformComponent>(entity).MapID == mapId)
                 .OrderBy(entity => (transformSys.GetWorldPosition(entity) - transformSys.ToMapCoordinates(MouseCoords).Position).LengthSquared())
                 .ToList();
 
@@ -45,8 +45,8 @@ namespace Robust.Client.Placement.Modes
             }
 
             var closestEntity = snapToEntities[0];
-            var closestTransform = pManager.EntityManager.GetComponent<TransformComponent>(closestEntity);
-            if (!pManager.EntityManager.TryGetComponent(closestEntity, out SpriteComponent? component) || component.BaseRSI == null)
+            var closestTransform = EntityManager.GetComponent<TransformComponent>(closestEntity);
+            if (!EntityManager.TryGetComponent(closestEntity, out SpriteComponent? component) || component.BaseRSI == null)
             {
                 return;
             }

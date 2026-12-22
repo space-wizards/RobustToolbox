@@ -143,7 +143,7 @@ namespace Robust.Shared.Physics.Systems
 
                     var count = poly.VertexCount;
                     DebugTools.Assert(count >= 3);
-                    DebugTools.Assert(poly._normals._00 != Vector2.Zero);
+                    DebugTools.Assert(poly._normals[0] != Vector2.Zero);
 
                     Vector2 center = new(0.0f, 0.0f);
                     float area = 0.0f;
@@ -151,7 +151,7 @@ namespace Robust.Shared.Physics.Systems
 
                     // Get a reference point for forming triangles.
                     // Use the first vertex to reduce round-off errors.
-                    var s = poly._vertices._00;
+                    var s = poly._vertices[0];
                     var polySpan = poly._vertices.AsSpan;
 
                     const float k_inv3 = 1.0f / 3.0f;

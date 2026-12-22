@@ -48,6 +48,7 @@ END TEMPLATE-->
 ### Other
 
 * Game states now only include entity deletions the player hasn't acked yet instead of every deletion since the highest ping player's last ack. Full states also no longer include deletions.
+* Update lidgren to 5c62ba0f57f5f4216b7287654dfb972a3fe7ea66
 
 ### Internal
 

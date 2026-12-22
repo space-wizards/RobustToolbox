@@ -92,6 +92,17 @@ public sealed class PvsDetachKeepContainerTest : RobustIntegrationTest
         }
     }
 
+    private static void AssertContentsPaused(IEntityManager cEntMan, Setup setup, bool paused)
+    {
+        foreach (var net in new[] { setup.NetItem, setup.NetNested })
+        {
+            var uid = cEntMan.GetEntity(net);
+            Assert.That(cEntMan.GetComponent<MetaDataComponent>(uid).EntityPaused,
+                Is.EqualTo(paused),
+                cEntMan.ToPrettyString(uid).ToString());
+        }
+    }
+
     [Test]
     public async Task ContentsLeaveWhileOwnerVisible()
     {
@@ -152,17 +163,6 @@ public sealed class PvsDetachKeepContainerTest : RobustIntegrationTest
         var sEntMan = server.ResolveDependency<IEntityManager>();
         var cEntMan = client.ResolveDependency<IEntityManager>();
 
-        void AssertPaused(bool paused)
-        {
-            foreach (var net in new[] { setup.NetItem, setup.NetNested })
-            {
-                var uid = cEntMan.GetEntity(net);
-                Assert.That(cEntMan.GetComponent<MetaDataComponent>(uid).EntityPaused,
-                    Is.EqualTo(paused),
-                    cEntMan.ToPrettyString(uid).ToString());
-            }
-        }
-
         NetEntity otherMap = default;
         await server.WaitPost(() =>
         {
@@ -176,13 +176,13 @@ public sealed class PvsDetachKeepContainerTest : RobustIntegrationTest
         await client.WaitPost(() =>
         {
             AssertContained(cEntMan, setup, detached: true);
-            AssertPaused(true);
+            AssertContentsPaused(cEntMan, setup, true);
 
             var owner = cEntMan.GetEntity(setup.NetOwner);
             var map = cEntMan.GetEntity(otherMap);
             cEntMan.System<SharedTransformSystem>().SetCoordinates(owner, new EntityCoordinates(map, default));
             Assert.That(cEntMan.GetComponent<TransformComponent>(cEntMan.GetEntity(setup.NetItem)).MapUid, Is.EqualTo(map));
-            AssertPaused(true);
+            AssertContentsPaused(cEntMan, setup, true);
         });
 
         await server.WaitPost(() => sEntMan.System<VisibilitySystem>().RemoveLayer(setup.Item, HiddenLayer));
@@ -190,7 +190,44 @@ public sealed class PvsDetachKeepContainerTest : RobustIntegrationTest
         await client.WaitPost(() =>
         {
             AssertContained(cEntMan, setup, detached: false);
-            AssertPaused(false);
+            AssertContentsPaused(cEntMan, setup, false);
+        });
+    }
+
+    /// <summary>
+    /// Contents that are out of PVS stay paused if the map their container is on gets unpaused.
+    /// </summary>
+    [Test]
+    public async Task DetachedContentsStayPausedWhenMapUnpaused()
+    {
+        var setup = await SetUp();
+        await using var pair = setup.Pair;
+        var (client, server) = pair;
+        var sEntMan = server.ResolveDependency<IEntityManager>();
+        var cEntMan = client.ResolveDependency<IEntityManager>();
+        var sMaps = server.System<SharedMapSystem>();
+
+        await server.WaitPost(() => sMaps.SetPaused(setup.Map, true));
+        await RunTicksSync(server, client, 10);
+        await server.WaitPost(() => sEntMan.System<VisibilitySystem>().AddLayer(setup.Item, HiddenLayer));
+        await RunTicksSync(server, client, 10);
+        await server.WaitPost(() => sMaps.SetPaused(setup.Map, false));
+        await RunTicksSync(server, client, 10);
+
+        await client.WaitPost(() =>
+        {
+            AssertContained(cEntMan, setup, detached: true);
+            AssertContentsPaused(cEntMan, setup, true);
+            var owner = cEntMan.GetEntity(setup.NetOwner);
+            Assert.That(cEntMan.GetComponent<MetaDataComponent>(owner).EntityPaused, Is.False);
+        });
+
+        await server.WaitPost(() => sEntMan.System<VisibilitySystem>().RemoveLayer(setup.Item, HiddenLayer));
+        await RunTicksSync(server, client, 10);
+        await client.WaitPost(() =>
+        {
+            AssertContained(cEntMan, setup, detached: false);
+            AssertContentsPaused(cEntMan, setup, false);
         });
     }
 

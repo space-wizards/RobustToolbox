@@ -27,6 +27,7 @@
     <ProjectReference Include="../Robust.Shared/Robust.Shared.csproj" />
     <ProjectReference Include="../Robust.Server.Testing/Robust.Server.Testing.csproj" />
     <ProjectReference Include="../Robust.Serialization.Generator/Robust.Serialization.Generator.csproj" Aliases="SerializationGenerator" />
+    <ProjectReference Include="../Robust.Shared.EntitySystemSubscriptionsGenerator/Robust.Shared.EntitySystemSubscriptionsGenerator.csproj" Aliases="EntitySystemSubscriptionsGenerator" />
   </ItemGroup>
 
 </Project>

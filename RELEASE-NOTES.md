@@ -39,6 +39,25 @@ END TEMPLATE-->
 
 ### New features
 
+*None yet*
+
+### Bugfixes
+
+*None yet*
+
+### Other
+
+*None yet*
+
+### Internal
+
+*None yet*
+
+
+## 299.3.0
+
+### New features
+
 * `CompletionHelper` for directories now adds a trailing separator.
 * All of the map commands now have `CompletionHelpers`.
 
@@ -53,10 +72,6 @@ END TEMPLATE-->
 * Game states now only include entity deletions the player hasn't acked yet instead of every deletion since the highest ping player's last ack. Full states also no longer include deletions.
 * `DirtyFields` no longer allocates when dirtying up to 8 fields.
 * Update lidgren to 5c62ba0f57f5f4216b7287654dfb972a3fe7ea66
-
-### Internal
-
-*None yet*
 
 
 ## 299.2.2

@@ -168,12 +168,14 @@ namespace Robust.Server.Console.Commands
 
             // Read all the necessary information from the player's attached entity
             var ent = shell.Player.AttachedEntity.Value;
-            var offset = _trans.GetWorldPosition(ent);
-            var mapId = _trans.GetMapId(ent);
-            var rot = _trans.GetWorldRotation(ent);
+            // Normally the Transform method should be used, but it's not accessible from outside EntitySystem
+            if (!EntityManager.TryGetComponent<TransformComponent>(ent, out var comp))
+                return;
+            var offset = _trans.GetWorldPosition(comp);
+            var rot = _trans.GetWorldRotation(comp);
             var opts = DeserializationOptions.Default;
 
-            LoadGrid(mapId, shell, path, opts, offset, rot, true, loc);
+            LoadGrid(comp.MapID, shell, path, opts, offset, rot, true, loc);
         }
 
         /// <summary>

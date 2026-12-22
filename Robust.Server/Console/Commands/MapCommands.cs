@@ -154,7 +154,7 @@ namespace Robust.Server.Console.Commands
         public override CompletionResult GetCompletion(IConsoleShell shell, string[] args)
         {
             if (args.Length == 1)
-                return CompletionResult.FromHintOptions(CompletionHelper.MapIds(_entManager), Loc.GetString("cmd-hint-savemap-id"));
+                return CompletionResult.FromHintOptions(CompletionHelper.MapIds(EntityManager), Loc.GetString("cmd-hint-savemap-id"));
 
             return LoadMap.GetCompletionResult(shell, args, _resource, Loc);
         }

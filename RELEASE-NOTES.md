@@ -51,7 +51,7 @@ END TEMPLATE-->
 
 ### Internal
 
-*None yet*
+* Disable pooling for ImageSharp while preloading images, saving a significant amount of memory for a running game.
 
 
 ## 299.3.0

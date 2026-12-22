@@ -187,6 +187,23 @@ public partial class EntityManager
         return false;
     }
 
+
+    [Obsolete($"Call version with {nameof(EntProtoId)}, {nameof(Entity<>)}<{nameof(TransformComponent)}?>, and {nameof(Vector2)}. Some cases of this warning may be correctly converted when this method is removed.")]
+    public EntityUid SpawnNextToOrDrop(string? protoName, EntityUid target, TransformComponent? xform = null, ComponentRegistry? overrides = null)
+    {
+        xform ??= TransformQuery.GetComponent(target);
+        if (!xform.ParentUid.IsValid())
+            return Spawn(protoName, overrides);
+
+        var uid = CreateEntityUninitialized(protoName, out var meta, overrides);
+        InitializeAndStartEntity((uid, meta), false);
+        _xforms.DropNextTo(uid, target);
+        if (_mapSystem.IsInitialized(xform.MapUid))
+            RunMapInit(uid, meta);
+
+        return uid;
+    }
+
     public EntityUid SpawnNextToOrDrop(EntProtoId? protoName, Entity<TransformComponent?> target, Vector2 offset = default, ComponentRegistry? overrides = null)
     {
         if (!TransformQuery.Resolve(target, ref target.Comp) ||
@@ -284,6 +301,13 @@ public partial class EntityManager
         ComponentRegistry? overrides = null)
     {
         return TrySpawnInContainer(protoName, containerUid, containerId, out uid, containerComp, overrides);
+    }
+
+
+    [Obsolete($"Call version with {nameof(EntProtoId)}, {nameof(Entity<>)}<{nameof(TransformComponent)}?>, and {nameof(Vector2)}. Some cases of this warning may be correctly converted when this method is removed.")]
+    public virtual EntityUid PredictedSpawnNextToOrDrop(string? protoName, EntityUid target, TransformComponent? xform = null, ComponentRegistry? overrides = null)
+    {
+        return SpawnNextToOrDrop(protoName, target, xform, overrides);
     }
 
     public virtual EntityUid PredictedSpawnNextToOrDrop(EntProtoId? protoName, Entity<TransformComponent?> target, Vector2 offset = default, ComponentRegistry? overrides = null)

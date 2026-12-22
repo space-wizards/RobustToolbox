@@ -19,7 +19,7 @@ namespace Robust.Server.Console.Commands
     public sealed partial class SaveGridCommand : LocalizedEntityCommands
     {
         [Dependency] private IResourceManager _resource = default!;
-        [Dependency] private SharedTransformSystem _trans = default!; //TODO:ERRANT can't I just access this directly?
+        [Dependency] private SharedTransformSystem _trans = default!;
 
         public override string Command => "savegrid";
 
@@ -283,7 +283,6 @@ namespace Robust.Server.Console.Commands
 
     public sealed partial class SaveMap : LocalizedEntityCommands
     {
-        [Dependency] private IEntitySystemManager _system = default!;
         [Dependency] private SharedMapSystem _map = default!;
         [Dependency] private MapLoaderSystem _mapLoader = default!;
         [Dependency] private IResourceManager _resource = default!;

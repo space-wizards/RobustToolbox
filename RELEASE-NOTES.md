@@ -47,7 +47,7 @@ END TEMPLATE-->
 
 ### Other
 
-*None yet*
+* Updated SpaceWizards.NetSerializer to 1.2.0.
 
 ### Internal
 

@@ -74,6 +74,7 @@ public sealed class SerializationGeneratorTest
 
     private static readonly string ComponentTypeName = "TestComponent";
     private static readonly string ComponentMetadataName = $"{TestNamespace}.{ComponentTypeName}";
+    private static readonly string IntFieldName = "IntField";
     private static readonly string ComponentDef = $$"""
         using Robust.Shared.GameObjects;
         using Robust.Shared.Serialization.Manager.Attributes;
@@ -84,7 +85,7 @@ public sealed class SerializationGeneratorTest
         public sealed partial class {{ComponentTypeName}} : Component
         {
             [DataField]
-            public int IntField = 5;
+            public int {{IntFieldName}} = 5;
 
             [DataField]
             public string[] StringArrayField = [];
@@ -106,6 +107,10 @@ public sealed class SerializationGeneratorTest
                 // Create an instance of the component.
                 var instance = Activator.CreateInstance(testComponentType);
                 Assert.That(instance, Is.Not.Null);
+
+                // Set something to a non-default value.
+                var intField = testComponentType.GetField(IntFieldName);
+                intField.SetValue(instance, 256);
 
                 // Set up a server simulation and load our component in as a serializable type.
                 var sim = RobustServerSimulation.NewSimulation()

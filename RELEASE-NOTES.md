@@ -39,7 +39,7 @@ END TEMPLATE-->
 
 ### New features
 
-*None yet*
+* `MarkupNode` is now lazy-loaded and only allocates the attributes dictionary when accessed. To avoid the allocation use `node.TryGetAttribute`.
 
 ### Bugfixes
 

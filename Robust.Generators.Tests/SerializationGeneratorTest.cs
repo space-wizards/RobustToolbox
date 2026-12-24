@@ -110,6 +110,7 @@ public sealed class SerializationGeneratorTest
 
                 // Set something to a non-default value.
                 var intField = testComponentType.GetField(IntFieldName);
+                Assert.That(intField, Is.Not.Null);
                 intField.SetValue(instance, 256);
 
                 // Set up a server simulation and load our component in as a serializable type.

@@ -10,21 +10,21 @@ namespace Robust.Client.Placement.Modes
         public override bool HasLineMode => true;
         public override bool HasGridMode => true;
 
-        public AlignTileAny(PlacementManager pMan) : base(pMan) { }
+        public AlignTileAny(PlacementSystem pMan) : base(pMan) { }
 
         public override void AlignPlacementMode(ScreenCoordinates mouseScreen)
         {
             // Go over diagonal size so when placing in a line it doesn't stop snapping.
             const float searchBoxSize = 2f; // size of search box in meters
 
-            MouseCoords = ScreenToCursorGrid(mouseScreen).AlignWithClosestGridTile(searchBoxSize, pManager.EntityManager);
+            MouseCoords = ScreenToCursorGrid(mouseScreen).AlignWithClosestGridTile(searchBoxSize, EntityManager);
 
-            var gridId = pManager.EntityManager.System<SharedTransformSystem>().GetGrid(MouseCoords);
+            var gridId = EntityManager.System<SharedTransformSystem>().GetGrid(MouseCoords);
 
-            if (!pManager.EntityManager.TryGetComponent<MapGridComponent>(gridId, out var mapGrid))
+            if (!EntityManager.TryGetComponent<MapGridComponent>(gridId, out var mapGrid))
                 return;
 
-            CurrentTile = pManager.EntityManager.System<SharedMapSystem>().GetTileRef(gridId.Value, mapGrid, MouseCoords);
+            CurrentTile = EntityManager.System<SharedMapSystem>().GetTileRef(gridId.Value, mapGrid, MouseCoords);
             float tileSize = mapGrid.TileSize; //convert from ushort to float
             GridDistancing = tileSize;
 

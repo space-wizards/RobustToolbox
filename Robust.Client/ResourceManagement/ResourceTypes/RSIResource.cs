@@ -10,6 +10,7 @@ using Robust.Shared.Maths;
 using Robust.Shared.Resources;
 using Robust.Shared.Utility;
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats;
 using SixLabors.ImageSharp.PixelFormats;
 
 namespace Robust.Client.ResourceManagement
@@ -38,7 +39,7 @@ namespace Robust.Client.ResourceManagement
         {
             var loadStepData = new LoadStepData {Path = path};
             var manager = dependencies.Resolve<IResourceManager>();
-            LoadPreTexture(manager, ref loadStepData);
+            LoadPreTexture(manager, ref loadStepData, SixLabors.ImageSharp.Configuration.Default);
             LoadTexture(dependencies.Resolve<IClyde>(), ref loadStepData);
             LoadPostTexture(ref loadStepData);
             LoadFinish(dependencies.Resolve<IResourceCacheInternal>(), ref loadStepData);
@@ -54,19 +55,22 @@ namespace Robust.Client.ResourceManagement
                 loadStepData.LoadParameters);
         }
 
-        internal static void LoadPreTexture(IResourceManager manager, ref LoadStepData data)
+        internal static void LoadPreTexture(
+            IResourceManager manager,
+            ref LoadStepData data,
+            SixLabors.ImageSharp.Configuration configuration)
         {
             var manifestPath = data.Path / "meta.json";
             if (manager.TryContentFileRead(manifestPath, out var manifestFile))
             {
-                LoadPreTextureFolder(manager, ref data, manifestFile);
+                LoadPreTextureFolder(manager, ref data, manifestFile, configuration);
             }
             else
             {
                 var rsicPath = data.Path.WithExtension("rsic");
                 if (manager.TryContentFileRead(rsicPath, out var rsicFile))
                 {
-                    LoadPreTextureRsic(ref data, rsicFile);
+                    LoadPreTextureRsic(ref data, rsicFile, configuration);
                 }
                 else
                 {
@@ -75,7 +79,11 @@ namespace Robust.Client.ResourceManagement
             }
         }
 
-        private static void LoadPreTextureFolder(IResourceManager manager, ref LoadStepData data, Stream manifestFile)
+        private static void LoadPreTextureFolder(
+            IResourceManager manager,
+            ref LoadStepData data,
+            Stream manifestFile,
+            SixLabors.ImageSharp.Configuration configuration)
         {
             RsiLoading.RsiMetadata metadata;
             using (manifestFile)
@@ -92,7 +100,7 @@ namespace Robust.Client.ResourceManagement
                 var path = data.Path;
                 images = RsiLoading.LoadImages(
                     metadata,
-                    SixLabors.ImageSharp.Configuration.Default,
+                    configuration,
                     name =>
                     {
                         var texPath = path / (name + ".png");
@@ -103,7 +111,7 @@ namespace Robust.Client.ResourceManagement
                     metadata,
                     data.FrameCounts,
                     images,
-                    SixLabors.ImageSharp.Configuration.Default,
+                    configuration,
                     out var dimensionX);
 
                 data.AtlasSheet = sheet;
@@ -126,12 +134,15 @@ namespace Robust.Client.ResourceManagement
             data.MetaAtlas = metadata.MetaAtlas;
         }
 
-        private static void LoadPreTextureRsic(ref LoadStepData data, Stream rsicFile)
+        private static void LoadPreTextureRsic(
+            ref LoadStepData data,
+            Stream rsicFile,
+            SixLabors.ImageSharp.Configuration configuration)
         {
             Image<Rgba32> image;
             using (rsicFile)
             {
-                image = Image.Load<Rgba32>(rsicFile);
+                image = Image.Load<Rgba32>(new DecoderOptions { Configuration = configuration }, rsicFile);
             }
 
             data.AtlasSheet = image;

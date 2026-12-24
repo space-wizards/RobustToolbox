@@ -64,7 +64,124 @@ public abstract partial class EntityManager
         DirtyInternal(uid, comp, metadata, false);
     }
 
-    public virtual void DirtyFields<T>(EntityUid uid, T comp, MetaDataComponent? meta, params string[] fields)
+
+    /// <inheritdoc cref="DirtyFields{T}(EntityUid,T,MetaDataComponent?,string[])"/>
+    public void DirtyFields<T>(EntityUid uid, T comp, MetaDataComponent? meta, string field1)
+        where T : IComponentDelta
+    {
+        DirtyFieldsInternal(uid, comp, meta, [field1]);
+    }
+
+    /// <inheritdoc cref="DirtyFields{T}(EntityUid,T,MetaDataComponent?,string[])"/>
+    public void DirtyFields<T>(EntityUid uid, T comp, MetaDataComponent? meta, string field1, string field2)
+        where T : IComponentDelta
+    {
+        DirtyFieldsInternal(uid, comp, meta, [field1, field2]);
+    }
+
+    /// <inheritdoc cref="DirtyFields{T}(EntityUid,T,MetaDataComponent?,string[])"/>
+    public void DirtyFields<T>(
+        EntityUid uid,
+        T comp,
+        MetaDataComponent? meta,
+        string field1,
+        string field2,
+        string field3)
+        where T : IComponentDelta
+    {
+        DirtyFieldsInternal(uid, comp, meta, [field1, field2, field3]);
+    }
+
+    /// <inheritdoc cref="DirtyFields{T}(EntityUid,T,MetaDataComponent?,string[])"/>
+    public void DirtyFields<T>(
+        EntityUid uid,
+        T comp,
+        MetaDataComponent? meta,
+        string field1,
+        string field2,
+        string field3,
+        string field4)
+        where T : IComponentDelta
+    {
+        DirtyFieldsInternal(uid, comp, meta, [field1, field2, field3, field4]);
+    }
+
+    /// <inheritdoc cref="DirtyFields{T}(EntityUid,T,MetaDataComponent?,string[])"/>
+    public void DirtyFields<T>(
+        EntityUid uid,
+        T comp,
+        MetaDataComponent? meta,
+        string field1,
+        string field2,
+        string field3,
+        string field4,
+        string field5)
+        where T : IComponentDelta
+    {
+        DirtyFieldsInternal(uid, comp, meta, [field1, field2, field3, field4, field5]);
+    }
+
+    /// <inheritdoc cref="DirtyFields{T}(EntityUid,T,MetaDataComponent?,string[])"/>
+    public void DirtyFields<T>(
+        EntityUid uid,
+        T comp,
+        MetaDataComponent? meta,
+        string field1,
+        string field2,
+        string field3,
+        string field4,
+        string field5,
+        string field6)
+        where T : IComponentDelta
+    {
+        DirtyFieldsInternal(uid, comp, meta, [field1, field2, field3, field4, field5, field6]);
+    }
+
+    /// <inheritdoc cref="DirtyFields{T}(EntityUid,T,MetaDataComponent?,string[])"/>
+    public void DirtyFields<T>(
+        EntityUid uid,
+        T comp,
+        MetaDataComponent? meta,
+        string field1,
+        string field2,
+        string field3,
+        string field4,
+        string field5,
+        string field6,
+        string field7)
+        where T : IComponentDelta
+    {
+        DirtyFieldsInternal(uid, comp, meta, [field1, field2, field3, field4, field5, field6, field7]);
+    }
+
+    /// <inheritdoc cref="DirtyFields{T}(EntityUid,T,MetaDataComponent?,string[])"/>
+    public void DirtyFields<T>(
+        EntityUid uid,
+        T comp,
+        MetaDataComponent? meta,
+        string field1,
+        string field2,
+        string field3,
+        string field4,
+        string field5,
+        string field6,
+        string field7,
+        string field8)
+        where T : IComponentDelta
+    {
+        DirtyFieldsInternal(uid, comp, meta, [field1, field2, field3, field4, field5, field6, field7, field8]);
+    }
+
+    /// <summary>
+    /// Marks several fields on a component as dirty at the same time.
+    /// </summary>
+    public void DirtyFields<T>(EntityUid uid, T comp, MetaDataComponent? meta, params string[] fields)
+        where T : IComponentDelta
+    {
+        DirtyFieldsInternal(uid, comp, meta, fields);
+    }
+
+    internal virtual void DirtyFieldsInternal<T>(EntityUid uid, T comp, MetaDataComponent? meta, ReadOnlySpan<string> fields)
         where T : IComponentDelta
     {
         var compReg = ComponentFactory.GetRegistration(CompIdx.Index<T>());

@@ -97,6 +97,20 @@ namespace Robust.Client.UserInterface.Controls
             }
         }
 
+        /// <summary>
+        /// If greater than zero,values snap to multiples of this.
+        /// </summary>
+        [ViewVariables]
+        public float Step
+        {
+            get => field;
+            set
+            {
+                field = value;
+                _ensureValueClamped();
+            }
+        }
+
         public virtual void SetValueWithoutEvent(float newValue)
         {
             newValue = ClampValue(newValue);
@@ -120,6 +134,12 @@ namespace Robust.Client.UserInterface.Controls
             {
                 value = MathF.Round(value, _roundingDecimals);
             }
+
+            if (Step > 0)
+            {
+                value = _minValue + MathF.Round((value - _minValue) / Step) * Step;
+            }
+
             return MathHelper.Clamp(value, _minValue, _maxValue-_page);
         }
     }

@@ -31,6 +31,14 @@ public sealed partial class PauseMapCommand : LocalizedEntityCommands
 
         _mapSystem.SetPaused(mapId, true);
     }
+
+    public override CompletionResult GetCompletion(IConsoleShell shell, string[] args)
+    {
+        if (args.Length == 1)
+            return CompletionResult.FromHintOptions(CompletionHelper.MapIds(args[0], EntityManager), LocalizationManager.GetString("generic-mapid"));
+
+        return CompletionResult.Empty;
+    }
 }
 
 /// <summary>
@@ -59,6 +67,14 @@ public sealed partial class UnpauseMapCommand : LocalizedEntityCommands
 
         _mapSystem.SetPaused(mapId, false);
     }
+
+    public override CompletionResult GetCompletion(IConsoleShell shell, string[] args)
+    {
+        if (args.Length == 1)
+            return CompletionResult.FromHintOptions(CompletionHelper.MapIds(args[0], EntityManager), LocalizationManager.GetString("generic-mapid"));
+
+        return CompletionResult.Empty;
+    }
 }
 
 /// <summary>
@@ -86,5 +102,13 @@ public sealed partial class QueryMapPausedCommand : LocalizedEntityCommands
         }
 
         shell.WriteLine(_mapSystem.IsPaused(mapId).ToString());
+    }
+
+    public override CompletionResult GetCompletion(IConsoleShell shell, string[] args)
+    {
+        if (args.Length == 1)
+            return CompletionResult.FromHintOptions(CompletionHelper.MapIds(args[0], EntityManager), LocalizationManager.GetString("generic-mapid"));
+
+        return CompletionResult.Empty;
     }
 }

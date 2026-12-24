@@ -31,8 +31,6 @@ namespace Robust.Shared.ContentPack
         // Used to be in Sandbox.yml, moved out of there to facilitate faster loading.
         private const string SystemAssemblyName = "System.Runtime";
 
-        private readonly IResourceManager _res;
-
         /// <summary>
         ///     Completely disables type checking, allowing everything.
         /// </summary>
@@ -49,9 +47,8 @@ namespace Robust.Shared.ContentPack
         private readonly ISawmill _sawmill;
         private readonly Task<SandboxConfig> _config;
 
-        public AssemblyTypeChecker(IResourceManager res, ISawmill sawmill)
+        public AssemblyTypeChecker(ISawmill sawmill)
         {
-            _res = res;
             _sawmill = sawmill;
             // Config is huge and YAML is slow so config loading is delayed.
             // This means we can parallelize config loading with IL verification
@@ -59,7 +56,7 @@ namespace Robust.Shared.ContentPack
             _config = Task.Run(() => LoadConfig(sawmill));
         }
 
-        internal Resolver CreateResolver()
+        internal Resolver CreateResolver(IReadOnlyDictionary<string, byte[]>? modules = null)
         {
             var dotnetDir = Path.GetDirectoryName(typeof(int).Assembly.Location)!;
             var ourPath = typeof(AssemblyTypeChecker).Assembly.Location;
@@ -86,7 +83,7 @@ namespace Robust.Shared.ContentPack
             return new Resolver(
                 this,
                 loadDirs.ToArray(),
-                new[] {new ResPath("/Assemblies/")}
+                modules
             );
         }
 
@@ -189,7 +186,11 @@ namespace Robust.Shared.ContentPack
                 return true;
             }
 
+            CheckNotContentImplementable(reader, resolver, errors);
+
             var badRefs = new ConcurrentBag<EntityHandle>();
+
+            CheckBlockedMembers(loadedConfig, members, errors, badRefs);
 
             // We still do explicit type reference scanning, even though the actual whitelists work with raw members.
             // This is so that we can simplify handling of generic type specifications during member checking:
@@ -217,7 +218,11 @@ namespace Robust.Shared.ContentPack
 
             _sawmill.Debug($"Type abuse... {fullStopwatch.ElapsedMilliseconds}ms");
 
-            CheckMemberReferences(loadedConfig, members, errors, badRefs);
+            CheckDefinedNamespaces(loadedConfig, reader, errors);
+
+            _sawmill.Debug($"Defined namespaces... {fullStopwatch.ElapsedMilliseconds}ms");
+
+            CheckMemberReferences(loadedConfig, members, errors, badRefs, reader, resolver);
 
             foreach (var error in errors)
             {
@@ -405,12 +410,59 @@ namespace Robust.Shared.ContentPack
             }
         }
 
+        /// <summary>
+        /// Find types that are defined in a namespace that is not whitelisted.
+        /// </summary>
+        /// <remarks>
+        /// The ""/string.empty namespace will match exactly to the global namespace and none others.
+        /// </remarks>
+        private static void CheckDefinedNamespaces(
+            SandboxConfig sandboxConfig,
+            MetadataReader reader,
+            ConcurrentBag<SandboxError> errors)
+        {
+            foreach (var typeDefHandle in reader.TypeDefinitions)
+            {
+                var typeDef = reader.GetTypeDefinition(typeDefHandle);
+
+                if (typeDef.IsNested)
+                    continue;
+
+                var ns = reader.GetString(typeDef.Namespace);
+
+                var allowed = false;
+                foreach (var allowedNamespace in sandboxConfig.AllowedDefinedNamespaces)
+                {
+                    // "" is the global namespace, not a prefix
+                    var matches = allowedNamespace.Length == 0
+                        ? ns.Length == 0
+                        : ns.StartsWith(allowedNamespace, StringComparison.Ordinal);
+
+                    if (matches)
+                    {
+                        allowed = true;
+                        break;
+                    }
+                }
+
+                if (!allowed)
+                {
+                    var type = GetTypeFromDefinition(reader, typeDefHandle);
+                    errors.Add(new SandboxError($"Defining types outside of content namespaces is not allowed: {type}"));
+                }
+            }
+        }
+
         private void CheckMemberReferences(
             SandboxConfig sandboxConfig,
             List<(MemberReferenceHandle handle, MMemberRef parsed)> members,
             ConcurrentBag<SandboxError> errors,
-            ConcurrentBag<EntityHandle> badReferences)
+            ConcurrentBag<EntityHandle> badReferences,
+            MetadataReader reader,
+            IResolver resolver)
         {
+            var typeDefResolver = new TypeDefResolver(resolver);
+
             Parallel.ForEach(members, entry =>
             {
                 var (handle, memberRef) = entry;
@@ -427,18 +479,39 @@ namespace Robust.Shared.ContentPack
                         }
                         case MTypeWackyArray:
                         {
-                            // Members on arrays (not to be confused with vectors) are all fine.
-                            // See II.14.2 in ECMA-335.
+                            // The runtime provides exactly these members on multi-dimensional arrays.
+                            // See II.14.2 in ECMA-335. Anything else would resolve to an inherited
+                            // System.Array member, which has its own whitelist entry.
+                            if (memberRef is MMemberRefMethod { Name: "Get" or "Set" or "Address" or ".ctor" })
+                                return;
+
+                            errors.Add(new SandboxError($"Access to array member not allowed: {memberRef}"));
+                            badReferences.Add(handle);
                             return;
                         }
                         case MTypeDefined:
                         {
-                            // Valid for this to show up, safe to ignore.
+                            // A member of a type defined by content. It must actually be declared on that type:
+                            // otherwise the runtime would resolve it to a member inherited from a base type
+                            // (e.g. MyDelegate::CreateDelegate -> System.Delegate.CreateDelegate), skipping
+                            // the whitelist entirely.
+                            var parent = reader.GetMemberReference(handle).Parent;
+                            if (TryGetContentTypeDef(reader, parent, out var typeDef)
+                                && TypeDeclaresMember(reader, typeDef, memberRef))
+                            {
+                                return;
+                            }
+
+                            errors.Add(new SandboxError(
+                                $"Member reference is not declared on the referenced content type: {memberRef}"));
+                            badReferences.Add(handle);
                             return;
                         }
                         default:
                         {
-                            throw new ArgumentOutOfRangeException();
+                            errors.Add(new SandboxError($"Unsupported member reference parent: {memberRef}"));
+                            badReferences.Add(handle);
+                            return;
                         }
                     }
                 }
@@ -456,7 +529,24 @@ namespace Robust.Shared.ContentPack
 
                 if (typeCfg.All)
                 {
-                    // Fully whitelisted for the type, we good.
+                    // Fully whitelisted for the type, but only for members the type itself declares.
+                    // Otherwise "System.Action::CreateDelegate(...)" would reach the blocked
+                    // System.Delegate.CreateDelegate, which the runtime finds by walking up the base types.
+                    if (!typeDefResolver.TryResolve(baseTypeReferenced, out var declReader, out var declType))
+                    {
+                        errors.Add(new SandboxError(
+                            $"Unable to resolve type to check member reference: {memberRef}"));
+                        badReferences.Add(handle);
+                        return;
+                    }
+
+                    if (!TypeDeclaresMember(declReader, declType, memberRef))
+                    {
+                        errors.Add(new SandboxError(
+                            $"Member reference is not declared on the referenced type: {memberRef}"));
+                        badReferences.Add(handle);
+                    }
+
                     return;
                 }
 
@@ -672,13 +762,8 @@ namespace Robust.Shared.ContentPack
                             var provider = new TypeProvider();
                             parent = typeSpec.DecodeSignature(provider, 0);
 
-                            if (parent.IsCoreTypeDefined())
-                            {
-                                // Ensure this isn't a self-defined type.
-                                // This can happen due to generics since MethodSpec needs to point to MemberRef.
-                                return default;
-                            }
-
+                            // Self-defined generic types (MethodSpec needs to point to a MemberRef) are kept:
+                            // CheckMemberReferences verifies the member is really declared on that type.
                             break;
                         }
                         case HandleKind.ModuleReference:
@@ -713,7 +798,8 @@ namespace Robust.Shared.ContentPack
                                 memName,
                                 sig.ReturnType,
                                 sig.GenericParameterCount,
-                                sig.ParameterTypes);
+                                sig.ParameterTypes,
+                                sig.Header);
 
                             break;
                         }
@@ -929,17 +1015,20 @@ namespace Robust.Shared.ContentPack
             private readonly ConcurrentDictionary<string, PEReader?> _dictionary = new();
             private readonly AssemblyTypeChecker _parent;
             private readonly string[] _diskLoadPaths;
-            private readonly ResPath[] _resLoadPaths;
+            private readonly IReadOnlyDictionary<string, byte[]>? _modules;
 
-            public Resolver(AssemblyTypeChecker parent, string[] diskLoadPaths, ResPath[] resLoadPaths)
+            public Resolver(AssemblyTypeChecker parent, string[] diskLoadPaths, IReadOnlyDictionary<string, byte[]>? modules)
             {
                 _parent = parent;
                 _diskLoadPaths = diskLoadPaths;
-                _resLoadPaths = resLoadPaths;
+                _modules = modules;
             }
 
             private PEReader? ResolveCore(string simpleName)
             {
+                if (_modules is not null && _modules.TryGetValue(simpleName, out var module))
+                    return ModLoader.MakePEReader(new MemoryStream(module, writable: false));
+
                 var dllName = $"{simpleName}.dll";
                 var extraStream = _parent.ExtraRobustLoader?.Invoke(dllName);
                 if (extraStream != null)
@@ -955,18 +1044,6 @@ namespace Robust.Shared.ContentPack
                         continue;
 
                     return ModLoader.MakePEReader(fileStream);
-                }
-
-                foreach (var resLoadPath in _resLoadPaths)
-                {
-                    try
-                    {
-                        var path = resLoadPath / dllName;
-                        return ModLoader.MakePEReader(_parent._res.ContentFileRead(path));
-                    }
-                    catch (FileNotFoundException)
-                    {
-                    }
                 }
 
                 return null;

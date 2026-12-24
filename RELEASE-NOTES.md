@@ -14,7 +14,7 @@ Don't change the format without looking at the script!
 
 ### New features
 
-* Made `WordWrap` public.
+*None yet*
 
 ### Bugfixes
 
@@ -40,13 +40,120 @@ END TEMPLATE-->
 ### New features
 
 * Replays now have their own compression level cvar, `replay.compress_level` (default 9) instead of using `net.pvs_compress_level` (default 3).
+* `MarkupNode` is now lazy-loaded and only allocates the attributes dictionary when accessed. To avoid the allocation use `node.TryGetAttribute`.
+
+### Bugfixes
+
+*None yet*
+
+### Other
+
+* Updated SpaceWizards.NetSerializer to 1.2.0.
+
+### Internal
+
+* Game states are now serialized into a `MemoryStream` again that each PVS session reuses.
+* Disable pooling for ImageSharp while preloading images, saving a significant amount of memory for a running game.
+
+
+## 299.3.0
+
+### New features
+
+* `CompletionHelper` for directories now adds a trailing separator.
+* All of the map commands now have `CompletionHelpers`.
+
+### Bugfixes
+
+* Fix RichTextEntry causing exceptions in some instances.
+* PVS no longer resends every visible entity each tick to clients whose acks take more than 20 ticks to arrive.
+
+### Other
+
+* Contained entities no longer implicitly detach when leaving PVS range, only when containers re-enter and the contained entities are no longer present in the state. This is both a clientside optimization and an indirect bugfix.
+* Game states now only include entity deletions the player hasn't acked yet instead of every deletion since the highest ping player's last ack. Full states also no longer include deletions.
+* `DirtyFields` no longer allocates when dirtying up to 8 fields.
+* Update lidgren to 5c62ba0f57f5f4216b7287654dfb972a3fe7ea66
+
+
+## 299.2.2
+
+### New features
+
+* Added the `toolshed.max_input_length` CVar (default 4096) to limit the length of Toolshed commands and autocomplete requests sent by players. The server console and session-less invocations are not limited.
+
+### Bugfixes
+
+* Fixed deeply nested Toolshed expressions overflowing the stack and crashing the server, and nested block commands like `map` taking exponential time to parse. The parser now limits nesting depth and total parse work.
+
+
+## 299.2.1
+
+### Bugfixes
+
+* Increased unreliable input buffer to avoid any getting stalled in the roundtrip.
+
+
+## 299.2.0
+
+### Bugfixes
+
+* Fixed reconnecting without restarting the game leaving the client replaying stale inputs from the old connection.
+* Mouse clicks in web views now carry the Shift, Ctrl and Alt keys, so pages see `shiftKey`, `ctrlKey` and `altKey` on them.
+* Fix SplitContainer not measuring properly.
+
+### Other
+
+* Raised the default `net.pvs_unacked_enter_budget` from 250 to 500. This should cover up to 330ms ping with the same pop-in rate as before unreliable states.
+
+
+## 299.1.0
+
+### New features
+
+* Input commands are now sent unreliably with every command the server hasn't acknowledged repeated each tick, instead of once over a reliable channel. A lost packet now costs one tick instead of a resend round trip which stops your own character rubber-banding on lossy connections. Set `net.input_redundant` to false to go back to reliable inputs.
+* Predictive events can opt into the same treatment with `[RedundantPredictiveEvent]`; they are sent with the input commands and repeated until acknowledged. Meant for events raised every tick like, inputs.
+* Added `net.pvs_unacked_enter_budget` (default 250): the most entering entities a client can queue while waiting for an ack in high load / ping situations.
+
+### Bugfixes
+
+* The server now only acknowledges a client message sequence once every earlier one has been processed.
+* Cache soundfonts to avoid re-parsing packaged ones and stalling the game thread.
+
+### Internal
+
+* Reduce PVS lock-contention over `RobustSerializer` stats.
+
+
+## 299.0.0
+
+### Breaking changes
+
+* PlacementManager is now PlacementSystem. All of its prior `NetMessages` are `EntityEventArgs` and it needs to be treated as a system dependency.
+* Removed `MsgState.ReliableThreshold`. Game states are no longer sent reliably due to size.
+* Lidgren now fragments unreliable messages larger than the MTU (`NetUnreliableSizeBehaviour.NormalFragmentation`) instead of sending them as one oversized datagram.
+* Comp registration order is now consistent, ordered alphabetically. MetaData, Transform, and Physics are always registered first, in that order. This makes it so starting components is always done in the same order consistently across client, server, and instances of the game. This affects the order in which an entity's components are started, and the order in which components receive events, if no explicit ordering is specified for them in an entity system. To fix any bugs from this, either specify the order in which components should receive events, using before: and after: in RaiseLocalEvent, or make the code that runs when those events are raised not order-dependant.
+
+### New features
+
+* Made `WordWrap` public.
+* You can now drag tile placement without creating additional grids with placement.
+* ReplayControlWidget now has a game.time_scale slider.
+* `IFileDialogManager.SaveFile` has a new optional `appendExtension` parameter. When true, the selected filter's extension is appended if the chosen name has none of the filters' extensions, unless that would select a file that already exists.
+* Add `GetWorldMatrix` and `GetRelativeMatrix` methods to get matrices where you have an ancestor's existing matrix or to get one relative to them.
 
 ### Bugfixes
 
 * Fix replay writing returning the TCS before writing is finished.
+* `CurTime` no longer moves back and forth within a tick while a replay is paused.
+* `Sprite` and `AnimationPlayer` animations now follow `game.time_scale` and stop while the game or a replay is paused. Use`IClientGameTiming.AnimationSpeed` and `IClientGameTiming.AnimationTime` instead of `RealTime` for visuals in the game world.
 * Prototype validation now reports prototypes that fail to be read e.g. because a required data-field is missing. These errors were being silently discarded.
 * Fix a crash when opening multiple popout windows at once.
 * ClientGameStateManager will now drop predicted deletions if they occur while an entity is detached to nullspace due to PVS.
+* Fixed grids being created / split constantly when placing bulk tiles.
+* Fix boxed struct events raised through the directed `RaiseLocalEvent(EntityUid, object)` causing memory corruption.
+* Fix replay entities being map-init on the client, causing playback differences.
+* From the game state change the game should be significantly more resilient to packet loss.
 
 ### Other
 
@@ -56,6 +163,9 @@ END TEMPLATE-->
 ### Internal
 
 * Entity prototypes now cache data needed for spawning, making it faster.
+* Bumped the string interning limit for prototypes significantly, reducing memory usage for prototypes.
+* Optimize occluder transforms in rendering.
+* Updated Lidgren to 49df30772596602127f7d806809e3170042d85e4
 
 
 ## 298.0.0

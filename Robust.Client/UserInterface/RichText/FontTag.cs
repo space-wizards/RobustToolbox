@@ -85,7 +85,7 @@ public sealed partial class FontTag : IMarkupTagHandler
             }
         }
 
-        if (node.Attributes.TryGetValue("size", out var sizeParameter))
+        if (node.TryGetAttribute("size", out var sizeParameter))
             size = (int)(sizeParameter.LongValue ?? size);
 
         return size;

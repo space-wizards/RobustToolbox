@@ -74,7 +74,7 @@ internal abstract partial class SharedReplayRecordingManager : IReplayRecordingM
         NetConf.OnValueChanged(CVars.ReplayMaxUncompressedSize, (v) => _maxUncompressedSize = SaturatingMultiplyKb(v), true);
         NetConf.OnValueChanged(CVars.ReplayServerGCSizeThreshold, (v) => _serverGCSizeThreshold = SaturatingMultiplyKb(v), true);
         NetConf.OnValueChanged(CVars.ReplayTickBatchSize, (v) => _tickBatchSize = Math.Min(v, MaxTickBatchSize) * 1024, true);
-        NetConf.OnValueChanged(CVars.NetPvsCompressLevel, OnCompressionChanged);
+        NetConf.OnValueChanged(CVars.ReplayCompressLevel, OnCompressionChanged);
     }
 
     public void Shutdown()
@@ -199,7 +199,7 @@ internal abstract partial class SharedReplayRecordingManager : IReplayRecordingM
         var zip = new ZipArchive(file, ZipArchiveMode.Create);
 
         var context = new ZStdCompressionContext();
-        context.SetParameter(ZSTD_cParameter.ZSTD_c_compressionLevel, NetConf.GetCVar(CVars.NetPvsCompressLevel));
+        context.SetParameter(ZSTD_cParameter.ZSTD_c_compressionLevel, NetConf.GetCVar(CVars.ReplayCompressLevel));
         var buffer = new MemoryStream(_tickBatchSize * 2);
 
         TimeSpan? recordingEnd = null;

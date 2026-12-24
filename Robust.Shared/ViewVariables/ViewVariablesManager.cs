@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
+using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Log;
@@ -22,6 +23,7 @@ internal abstract partial class ViewVariablesManager : IViewVariablesManager, IP
     [Dependency] private IReflectionManager _reflectionMan = default!;
     [Dependency] private INetManager _netMan = default!;
     [Dependency] private ILogManager _logMan = default!;
+    [Dependency] private IConfigurationManager _config = default!;
 
     private readonly Dictionary<Type, HashSet<object>> _cachedTraits = new();
 

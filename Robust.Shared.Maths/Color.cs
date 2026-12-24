@@ -39,6 +39,7 @@ namespace Robust.Shared.Maths
 {
     /// <summary>
     ///     Represents a color with 4 floating-point components (R, G, B, A).
+    ///     Colors are sRGB, use <see cref="LinearColor"/> for lighting math.
     /// </summary>
     [Serializable]
     [StructLayout(LayoutKind.Sequential)]
@@ -416,6 +417,15 @@ namespace Robust.Shared.Maths
                 b = MathF.Pow((srgb.B + 0.055f) / (1.0f + 0.055f), 2.4f);
 
             return new Color(r, g, b, srgb.A);
+        }
+
+        /// <summary>
+        /// Converts this sRGB color to linear light.
+        /// </summary>
+        [Pure]
+        public readonly LinearColor ToLinear()
+        {
+            return new LinearColor(FromSrgb(this).RGBA);
         }
 
         /// <summary>

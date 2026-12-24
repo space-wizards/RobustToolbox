@@ -92,7 +92,7 @@ namespace Robust.Client.Graphics
             where T : unmanaged, IPixel<T>;
 
         /// <summary>
-        /// Gets the clear color for the specified map viewport.
+        /// Gets the clear color for the specified map viewport, in sRGB.
         /// </summary>
         [Pure]
         Color GetClearColor(EntityUid mapUid);

@@ -12,11 +12,11 @@ namespace Robust.Shared.Map.Components;
 [RegisterComponent, NetworkedComponent]
 public sealed partial class MapLightComponent : Component
 {
-    public static readonly Color DefaultColor = Color.FromSrgb(Color.Black);
+    public static readonly Color DefaultColor = Color.Black;
 
     /// <summary>
-    /// Ambient light. This is in linear-light, i.e. when providing a fixed colour, you must use Color.FromSrgb(Color.Black)!
+    /// Ambient light, in sRGB like any other color.
     /// </summary>
     [DataField]
-    public Color AmbientLightColor = Color.FromSrgb(Color.Black);
+    public Color AmbientLightColor = DefaultColor;
 }

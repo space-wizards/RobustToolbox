@@ -425,7 +425,7 @@ namespace Robust.Client.Graphics.Clyde
             var clearEv = new GetClearColorEvent();
             _entityManager.EventBus.RaiseEvent(EventSource.Local, ref clearEv);
 
-            var clearColor = clearEv.Color ?? GetClearColor(mapUid);
+            var clearColor = (clearEv.Color ?? GetClearColor(mapUid)).ToLinear();
             GLClearColor(clearColor);
             GL.ClearStencil(0xFF);
             GL.StencilMask(0xFF);

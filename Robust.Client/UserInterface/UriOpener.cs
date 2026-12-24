@@ -49,7 +49,15 @@ namespace Robust.Client.UserInterface
                 throw new ArgumentException("URI must be for HTTP or HTTPS.");
             }
 
-            Task.Run(() => DoOpen(uri));
+            // Never use virtual members (ToString()) of the passed instance!! content may have overridden them.
+            var safeUri = new Uri(uri.AbsoluteUri, UriKind.Absolute);
+            if (safeUri.Scheme != Uri.UriSchemeHttp && safeUri.Scheme != Uri.UriSchemeHttps)
+            {
+                throw new ArgumentException("URI must be for HTTP or HTTPS.");
+            }
+
+            var url = safeUri.AbsoluteUri;
+            Task.Run(() => DoOpen(url));
         }
 
         public void OpenUri(string uriString)
@@ -63,20 +71,20 @@ namespace Robust.Client.UserInterface
             OpenUri(uri);
         }
 
-        protected abstract void DoOpen(Uri uri);
+        protected abstract void DoOpen(string url);
     }
 
     internal sealed class UriOpener : UriOpenerBase
     {
-        protected override void DoOpen(Uri uri)
+        protected override void DoOpen(string url)
         {
-            Process.Start(new ProcessStartInfo(uri.ToString()) {UseShellExecute = true});
+            Process.Start(new ProcessStartInfo(url) {UseShellExecute = true});
         }
     }
 
     internal sealed class UriOpenerDummy : UriOpenerBase
     {
-        protected override void DoOpen(Uri uri)
+        protected override void DoOpen(string url)
         {
             // Literally nothing.
         }

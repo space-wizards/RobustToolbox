@@ -48,6 +48,7 @@ END TEMPLATE-->
 ### Other
 
 * Updated SpaceWizards.NetSerializer to 1.2.0.
+* Graphics debugger groups now go through the render queue so that queued draws show up in the right group.
 
 ### Internal
 

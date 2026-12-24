@@ -43,7 +43,7 @@ END TEMPLATE-->
 
 ### Bugfixes
 
-*None yet*
+* `BaseButton.SetClickPressed` no longer plays the click sound if the button was already in the requested state.
 
 ### Other
 

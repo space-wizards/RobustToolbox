@@ -207,13 +207,7 @@ public abstract class BaseAudioSource : IAudioSource
     /// <inheritdoc />
     public float Gain
     {
-        get
-        {
-            _checkDisposed();
-            AL.GetSource(SourceHandle, ALSourcef.Gain, out var gain);
-            Master._checkAlError();
-            return gain;
-        }
+        get => _gain;
         set
         {
             if (float.IsNaN(value))
@@ -227,12 +221,21 @@ public abstract class BaseAudioSource : IAudioSource
     }
 
     /// <inheritdoc />
-    public float BaseGain
+    public float FinalGain
     {
         get
         {
-            return _baseGain;
+            _checkDisposed();
+            AL.GetSource(SourceHandle, ALSourcef.Gain, out var gain);
+            Master._checkAlError();
+            return gain;
         }
+    }
+
+    /// <inheritdoc />
+    public float BaseGain
+    {
+        get => _gain;
         set
         {
             if (float.IsNaN(value))

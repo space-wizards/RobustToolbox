@@ -66,6 +66,11 @@ public interface IAudioSource : IDisposable
     /// </summary>
     float BaseGain { get; set; }
 
+    /// <summary>
+    /// Current OpenAL gain. Сalculated by multiplying <see cref="Gain"/>, <see cref="BaseGain"/> and <see cref="Occlusion"/>.
+    /// </summary>
+    float FinalGain { get; }
+
     float MaxDistance { get; set; }
 
     float RolloffFactor { get; set; }

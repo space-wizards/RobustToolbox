@@ -225,6 +225,16 @@ public sealed partial class AudioComponent : Component, IAudioSource
     }
 
     /// <summary>
+    /// <see cref="IAudioSource.FinalGain"/>
+    /// </summary>
+    [ViewVariables]
+    [Access(Other = AccessPermissions.ReadExecute)]
+    public float FinalGain
+    {
+        get => Source.FinalGain;
+    }
+
+    /// <summary>
     /// <see cref="IAudioSource.Occlusion"/>
     /// </summary>
     [ViewVariables]

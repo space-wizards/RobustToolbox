@@ -65,6 +65,9 @@ internal partial class DummyAudioSource : IAudioSource
     public float BaseGain { get; set; }
 
     /// <inheritdoc />
+    public float FinalGain { get; }
+
+    /// <inheritdoc />
     [DataField]
     public float MaxDistance { get; set; }
 
@@ -84,6 +87,7 @@ internal partial class DummyAudioSource : IAudioSource
 
     /// <inheritdoc />
     public Vector2 Velocity { get; set; }
+
 
     public void SetAuxiliary(IAuxiliaryAudio? audio)
     {

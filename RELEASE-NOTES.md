@@ -35,7 +35,8 @@ END TEMPLATE-->
 
 ### Breaking changes
 
-*None yet*
+* Colors passed to `DrawPrimitives` and filled `DrawCircle` are no longer converted from sRGB twice, so they will look brighter. Remove any `Color.ToSrgb` calls that made up for it.
+* `DrawVertexUV2DColor.Color` is documented as sRGB and not linear which is how it was already being rendered. Remove any `Color.FromSrgb` calls for it.
 
 ### New features
 
@@ -43,7 +44,8 @@ END TEMPLATE-->
 
 ### Bugfixes
 
-*None yet*
+* Fixed `DrawPrimitives` and filled `DrawCircle` colors being too dark.
+* Fixed filled circles drawn with `DrawingHandleWorld.DrawCircle` ignoring `Modulate`.
 
 ### Other
 

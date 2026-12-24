@@ -678,13 +678,6 @@ namespace Robust.Client.Graphics.Clyde
 
                     var colorReal = color * Modulate;
 
-                    if (filled)
-                    {
-                        // Unfilled (using _renderHandle.DrawLine) does the linear conversion internally.
-                        // Filled meanwhile uses DrawPrimitives, so has to do it here.
-                        colorReal = Color.FromSrgb(color);
-                    }
-
                     Span<DrawVertexUV2DColor> filledTriangle = stackalloc DrawVertexUV2DColor[3];
 
                     // Draws a "circle", but its just a polygon with a bunch of sides

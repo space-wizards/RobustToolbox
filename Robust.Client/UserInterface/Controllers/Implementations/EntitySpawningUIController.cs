@@ -144,7 +144,7 @@ public sealed partial class EntitySpawningUIController : UIController, IOnSystem
             _window.SelectedButton = null;
         }
 
-        _placement.Clear();
+        _placement?.Clear();
     }
 
     private void ClearSelection(object? sender, EventArgs e)

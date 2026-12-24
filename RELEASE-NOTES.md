@@ -43,7 +43,7 @@ END TEMPLATE-->
 
 ### Bugfixes
 
-*None yet*
+* Fixed a client crash when disconnecting with the entity or tile spawn window open.
 
 ### Other
 

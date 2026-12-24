@@ -20,7 +20,7 @@ internal sealed partial class PvsSystem
     ///     Invoked when a client ack message is received. Queues up for processing in parallel prior to sending game
     ///     state data.
     /// </summary>
-    private void OnClientAck(ICommonSession session, GameTick ackedTick)
+    internal void OnClientAck(ICommonSession session, GameTick ackedTick)
     {
         DebugTools.Assert(ackedTick < _gameTiming.CurTick);
         if (!PlayerData.TryGetValue(session, out var sessionData))

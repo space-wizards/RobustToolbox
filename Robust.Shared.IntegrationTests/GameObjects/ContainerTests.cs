@@ -332,11 +332,11 @@ namespace Robust.UnitTesting.Shared.GameObjects
 
             await client.WaitAssertion(() =>
             {
+                // Contained entities stay in their containers when they leave PVS.
                 var container = GetClientContainer(cEntManager, cContainerSys, ownerNet);
-                Assert.That(container.ContainedEntities, Is.Empty);
-                Assert.That(container.PvsDetachedEntities, Has.Member(itemNet));
-                Assert.That(cContainerSys.PvsDetachedEntities.TryGetValue(itemNet, out var detachedContainer), Is.True);
-                Assert.That(detachedContainer, Is.SameAs(container));
+                Assert.That(container.ContainedEntities, Has.Member(cItem));
+                Assert.That(container.PvsDetachedEntities, Is.Empty);
+                Assert.That(cContainerSys.PvsDetachedEntities, Is.Empty);
                 Assert.That(cEntManager.GetComponent<MetaDataComponent>(cItem).Flags & MetaDataFlags.Detached, Is.EqualTo(MetaDataFlags.Detached));
             });
 

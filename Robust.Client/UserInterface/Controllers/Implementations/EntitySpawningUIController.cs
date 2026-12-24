@@ -19,10 +19,10 @@ using static Robust.Client.UserInterface.Controls.LineEdit;
 
 namespace Robust.Client.UserInterface.Controllers.Implementations;
 
-public sealed partial class EntitySpawningUIController : UIController
+public sealed partial class EntitySpawningUIController : UIController, IOnSystemChanged<PlacementSystem>
 {
     [Dependency] private IConfigurationManager _cfg = default!;
-    [Dependency] private IPlacementManager _placement = default!;
+    [UISystemDependency] private readonly PlacementSystem _placement = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
 
     private EntitySpawnWindow? _window;
@@ -33,9 +33,18 @@ public sealed partial class EntitySpawningUIController : UIController
     {
         DebugTools.Assert(_init == false);
         _init = true;
+    }
 
-        _placement.DirectionChanged += OnDirectionChanged;
-        _placement.PlacementChanged += ClearSelection;
+    public void OnSystemLoaded(PlacementSystem system)
+    {
+        system.DirectionChanged += OnDirectionChanged;
+        system.PlacementChanged += ClearSelection;
+    }
+
+    public void OnSystemUnloaded(PlacementSystem system)
+    {
+        system.DirectionChanged -= OnDirectionChanged;
+        system.PlacementChanged -= ClearSelection;
     }
 
     // The indices of the visible prototypes last time UpdateVisiblePrototypes was ran.
@@ -384,7 +393,7 @@ public sealed partial class EntitySpawningUIController : UIController
         var overrideMode = _placement.AllModeNames[_window.OverrideMenu.SelectedId];
         var newObjInfo = new PlacementInformation
         {
-            PlacementOption = overrideMode != IPlacementManager.DefaultModeName ? overrideMode : item.Prototype.PlacementMode,
+            PlacementOption = overrideMode != PlacementSystem.DefaultModeName ? overrideMode : item.Prototype.PlacementMode,
             EntityType = item.PrototypeID,
             Range = 2,
             IsTile = false

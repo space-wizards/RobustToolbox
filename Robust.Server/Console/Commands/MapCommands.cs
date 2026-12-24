@@ -14,9 +14,8 @@ using Robust.Shared.Utility;
 
 namespace Robust.Server.Console.Commands
 {
-    public sealed partial class SaveGridCommand : LocalizedCommands
+    public sealed partial class SaveGridCommand : LocalizedEntityCommands
     {
-        [Dependency] private IEntityManager _ent = default!;
         [Dependency] private IResourceManager _resource = default!;
 
         public override string Command => "savegrid";
@@ -35,16 +34,16 @@ namespace Robust.Server.Console.Commands
                 return;
             }
 
-            var uid = _ent.GetEntity(uidNet);
+            var uid = EntityManager.GetEntity(uidNet);
 
             // no saving default grid
-            if (!_ent.EntityExists(uid))
+            if (!EntityManager.EntityExists(uid))
             {
                 shell.WriteError("That grid does not exist.");
                 return;
             }
 
-            bool saveSuccess = _ent.System<MapLoaderSystem>().TrySaveGrid(uid, new ResPath(args[1]));
+            bool saveSuccess = EntityManager.System<MapLoaderSystem>().TrySaveGrid(uid, new ResPath(args[1]));
             if (saveSuccess)
             {
                 shell.WriteLine("Save successful. Look in the user data directory.");
@@ -60,7 +59,7 @@ namespace Robust.Server.Console.Commands
             switch (args.Length)
             {
                 case 1:
-                    return CompletionResult.FromHintOptions(CompletionHelper.Components<MapGridComponent>(args[0], _ent), Loc.GetString("cmd-hint-savebp-id"));
+                    return CompletionResult.FromHintOptions(CompletionHelper.Components<MapGridComponent>(args[0], EntityManager), Loc.GetString("cmd-hint-savebp-id"));
                 case 2:
                     var opts = CompletionHelper.UserFilePath(args[1], _resource.UserData);
                     return CompletionResult.FromHintOptions(opts, Loc.GetString("cmd-hint-savemap-path"));
@@ -69,7 +68,7 @@ namespace Robust.Server.Console.Commands
         }
     }
 
-    public sealed partial class LoadGridCommand : LocalizedCommands
+    public sealed partial class LoadGridCommand : LocalizedEntityCommands
     {
         [Dependency] private IEntitySystemManager _system = default!;
         [Dependency] private IResourceManager _resource = default!;
@@ -154,13 +153,15 @@ namespace Robust.Server.Console.Commands
 
         public override CompletionResult GetCompletion(IConsoleShell shell, string[] args)
         {
+            if (args.Length == 1)
+                return CompletionResult.FromHintOptions(CompletionHelper.MapIds(EntityManager), Loc.GetString("cmd-hint-savemap-id"));
+
             return LoadMap.GetCompletionResult(shell, args, _resource, Loc);
         }
     }
 
-    public sealed partial class SaveMap : LocalizedCommands
+    public sealed partial class SaveMap : LocalizedEntityCommands
     {
-        [Dependency] private IEntityManager _entManager = default!;
         [Dependency] private IEntitySystemManager _system = default!;
         [Dependency] private IResourceManager _resource = default!;
 
@@ -171,7 +172,7 @@ namespace Robust.Server.Console.Commands
             switch (args.Length)
             {
                 case 1:
-                    return CompletionResult.FromHintOptions(CompletionHelper.MapIds(_entManager), Loc.GetString("cmd-hint-savemap-id"));
+                    return CompletionResult.FromHintOptions(CompletionHelper.MapIds(EntityManager), Loc.GetString("cmd-hint-savemap-id"));
                 case 2:
                     var opts = CompletionHelper.UserFilePath(args[1], _resource.UserData);
                     return CompletionResult.FromHintOptions(opts, Loc.GetString("cmd-hint-savemap-path"));
@@ -260,6 +261,13 @@ namespace Robust.Server.Console.Commands
 
         public override CompletionResult GetCompletion(IConsoleShell shell, string[] args)
         {
+            // loadmap creates a new map so offer the next free id rather than existing ones.
+            if (args.Length == 1)
+            {
+                var nextId = _system.GetEntitySystem<SharedMapSystem>().GetNextMapId();
+                return CompletionResult.FromHintOptions([new CompletionOption($"{nextId}")], Loc.GetString("cmd-hint-savemap-id"));
+            }
+
             return GetCompletionResult(shell, args, _resource, Loc);
         }
 

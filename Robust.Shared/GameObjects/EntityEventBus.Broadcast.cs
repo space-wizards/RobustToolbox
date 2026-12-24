@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using JetBrains.Annotations;
@@ -273,7 +274,7 @@ namespace Robust.Shared.GameObjects
             if (source == EventSource.None)
                 throw new ArgumentOutOfRangeException(nameof(source));
 
-            ProcessSingleEvent(source, ref Unsafe.As<T, Unit>(ref toRaise), typeof(T));
+            ProcessSingleEvent(source, ref Unsafe.As<T, Unit>(ref toRaise), GetEventData(EventIdx.Of<T>()));
         }
 
         public void RaiseEvent<T>(EventSource source, ref T toRaise) where T : notnull
@@ -281,7 +282,7 @@ namespace Robust.Shared.GameObjects
             if (source == EventSource.None)
                 throw new ArgumentOutOfRangeException(nameof(source));
 
-            ProcessSingleEvent(source, ref Unsafe.As<T, Unit>(ref toRaise), typeof(T));
+            ProcessSingleEvent(source, ref Unsafe.As<T, Unit>(ref toRaise), GetEventData(EventIdx.Of<T>()));
         }
 
         /// <inheritdoc />
@@ -311,12 +312,18 @@ namespace Robust.Shared.GameObjects
 
         private void ProcessSingleEvent(EventSource source, ref Unit unitRef, Type eventType)
         {
-            if (!_eventData!.TryGetValue(eventType, out var subs))
+            ProcessSingleEvent(source, ref unitRef, _eventData!.GetValueOrDefault(eventType));
+        }
+
+        private void ProcessSingleEvent(EventSource source, ref Unit unitRef, EventData? subs)
+        {
+            if (subs == null)
                 return;
 
             if (subs.IsOrdered && !subs.OrderingUpToDate)
             {
-                UpdateOrderSeq(eventType, subs);
+                UpdateOrderSeq(subs.Type, subs);
+                subs.Archetypes = [];
 
                 // For ordered events, the Registrations list in the sub list is already sorted to be the correct order.
                 // This means ordered broadcast events have no overhead over non-ordered ones.

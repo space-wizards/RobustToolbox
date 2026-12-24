@@ -74,7 +74,7 @@ internal abstract partial class SharedReplayRecordingManager : IReplayRecordingM
         NetConf.OnValueChanged(CVars.ReplayMaxUncompressedSize, (v) => _maxUncompressedSize = SaturatingMultiplyKb(v), true);
         NetConf.OnValueChanged(CVars.ReplayServerGCSizeThreshold, (v) => _serverGCSizeThreshold = SaturatingMultiplyKb(v), true);
         NetConf.OnValueChanged(CVars.ReplayTickBatchSize, (v) => _tickBatchSize = Math.Min(v, MaxTickBatchSize) * 1024, true);
-        NetConf.OnValueChanged(CVars.NetPvsCompressLevel, OnCompressionChanged);
+        NetConf.OnValueChanged(CVars.ReplayCompressLevel, OnCompressionChanged);
     }
 
     public void Shutdown()
@@ -199,7 +199,7 @@ internal abstract partial class SharedReplayRecordingManager : IReplayRecordingM
         var zip = new ZipArchive(file, ZipArchiveMode.Create);
 
         var context = new ZStdCompressionContext();
-        context.SetParameter(ZSTD_cParameter.ZSTD_c_compressionLevel, NetConf.GetCVar(CVars.NetPvsCompressLevel));
+        context.SetParameter(ZSTD_cParameter.ZSTD_c_compressionLevel, NetConf.GetCVar(CVars.ReplayCompressLevel));
         var buffer = new MemoryStream(_tickBatchSize * 2);
 
         TimeSpan? recordingEnd = null;
@@ -315,6 +315,10 @@ internal abstract partial class SharedReplayRecordingManager : IReplayRecordingM
         // File stream & compression context is always disposed from the worker task.
         _recState.WriteCommandChannel.Complete();
         _recState.Done = true;
+
+        // Keep track of the worker task until it has finished writing out the remaining data, so that WaitWriteTasks()
+        // and IsWriting() actually wait for the replay file to be complete.
+        _finalizingWriteTasks.Add(_recState.WriteTask);
 
         _recState = null;
     }

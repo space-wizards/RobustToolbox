@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
@@ -20,7 +19,10 @@ namespace Robust.Shared.Prototypes;
 
 public partial class PrototypeManager
 {
-    private readonly StringInterner _prototypeStringInterner = new(8192, 128);
+    /// <summary>
+    /// Shares identical strings between the YAML nodes of prototypes being loaded.
+    /// </summary>
+    private readonly StringInterner _prototypeStringInterner = new(256_000, 128);
 
     /// <summary>
     ///     Which files to force all prototypes within to be abstract.
@@ -949,7 +951,7 @@ public partial class PrototypeManager
 
                     LogVerbose($"Sequence index {i} found mapping with key {key}, combining mapping nodes");
 
-                    var keyType = _compFactory.TryGetRegistration(key.Value, out var registration)
+                    var keyType = _factory.TryGetRegistration(key.Value, out var registration)
                         ? registration
                         : null;
                     CombineMapNode(keyType?.Type, existingMapping, dataNodeMap, out var fullDeleted);

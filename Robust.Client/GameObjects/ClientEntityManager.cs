@@ -109,7 +109,10 @@ namespace Robust.Client.GameObjects
             // 3. Networked entity, which we predict by detaching to nullspace and letting state handling restore it.
             if (!_gameTiming.ApplyingState && !meta.NetEntity.IsClientSide())
             {
-                if (meta.EntityLifeStage < EntityLifeStage.Terminating)
+                // A reliable PVS leave may have detached the entity after this predicted deletion was queued.
+                // The server state must not be turned into a predicted detachment, or prediction
+                // reset will immediately restore it to the map.
+                if (meta.EntityLifeStage < EntityLifeStage.Terminating && (meta.Flags & MetaDataFlags.Detached) == 0)
                     PredictedDetachNetworkedEntity(uid, xform, meta);
 
                 return;
@@ -144,7 +147,7 @@ namespace Robust.Client.GameObjects
                 base.DirtyField(uid, comp, fieldName, metadata);
         }
 
-        public override void DirtyFields<T>(EntityUid uid, T comp, MetaDataComponent? meta, params string[] fields)
+        internal override void DirtyFieldsInternal<T>(EntityUid uid, T comp, MetaDataComponent? meta, ReadOnlySpan<string> fields)
         {
             // TODO Prediction
             // does the client actually need to dirty the field?
@@ -152,7 +155,7 @@ namespace Robust.Client.GameObjects
 
             // Client only dirties during prediction
             if (_gameTiming.InPrediction)
-                base.DirtyFields(uid, comp, meta, fields);
+                base.DirtyFieldsInternal(uid, comp, meta, fields);
         }
 
         /// <inheritdoc />
@@ -182,7 +185,8 @@ namespace Robust.Client.GameObjects
             DebugTools.AssertNotNull(session);
 
             var sequence = _stateMan.SystemMessageDispatched(msg);
-            EntityNetManager?.SendSystemNetworkMessage(msg, sequence);
+            if (!RedundantEvent<T>.Enabled || !_stateMan.TrySendPredictiveEventUnreliable(msg, sequence))
+                EntityNetManager?.SendSystemNetworkMessage(msg, sequence);
 
             if (!_stateMan.IsPredictionEnabled && _client.RunLevel != ClientRunLevel.SinglePlayerGame)
                 return;
@@ -192,6 +196,11 @@ namespace Robust.Client.GameObjects
             var eventArgs = new EntitySessionEventArgs(session!);
             EventBus.RaiseEvent(EventSource.Local, msg);
             EventBus.RaiseEvent(EventSource.Local, new EntitySessionMessage<T>(eventArgs, msg));
+        }
+
+        private static class RedundantEvent<T>
+        {
+            public static readonly bool Enabled = typeof(T).IsDefined(typeof(RedundantPredictiveEventAttribute), false);
         }
 
         /// <inheritdoc />
@@ -226,6 +235,7 @@ namespace Robust.Client.GameObjects
         public void SetupNetworking()
         {
             _networkManager.RegisterNetMessage<MsgEntity>(HandleEntityNetworkMessage);
+            _networkManager.RegisterNetMessage<MsgInputCmds>();
         }
 
         public override void TickUpdate(float frameTime, bool noPredictions, Histogram? histogram)

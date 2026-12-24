@@ -56,6 +56,7 @@ namespace Robust.Client.GameStates
         private readonly List<(EntityUid, TransformComponent)> _queuedBroadphaseUpdates = new();
         private readonly HashSet<EntityUid> _sorted = new();
         private readonly List<NetEntity> _created = new();
+        private readonly List<EntityUid> _reenteredPvs = new();
         private readonly List<NetEntity> _detached = new();
         private readonly HashSet<EntityUid> _detachBatch = new();
         private readonly List<(NetEntity NetEntity, Entity<MetaDataComponent> Entity)> _detachEntities = new();
@@ -114,6 +115,12 @@ namespace Robust.Client.GameStates
         public int StateCount => _processor.StateCount;
 
         public bool IsPredictionEnabled { get; private set; }
+
+        /// <summary>
+        /// Inputs and predicted events the server hasn't acknowledged yet.
+        /// </summary>
+        internal int PendingInputCount => _pendingInputs.Count + _pendingSystemMessages.Count;
+
         public bool PredictionNeedsResetting { get; private set; }
 
         public int PredictTickBias { get; private set; }
@@ -122,6 +129,18 @@ namespace Robust.Client.GameStates
         public int StateBufferMergeThreshold { get; private set; }
 
         private uint _lastProcessedInput;
+
+        /// <summary>
+        /// Input commands sent with <see cref="SendInputCommandUnreliable"/> that the server hasn't acknowledged yet, oldest first.
+        /// </summary>
+        private readonly List<EntityEventArgs> _unackedInputs = new();
+
+        private bool _redundantInputs;
+
+        /// <summary>
+        /// Sequence of the last acknowledged command removed from <see cref="_unackedInputs"/>.
+        /// </summary>
+        private uint _lastAckedInputSequence;
 
         /// <summary>
         ///     Maximum number of entities that are sent to null-space each tick due to leaving PVS.
@@ -166,6 +185,7 @@ namespace Robust.Client.GameStates
             _config.OnValueChanged(CVars.NetBufferSize, i => _processor.BufferSize = i, true);
             _config.OnValueChanged(CVars.NetLogging, b => _processor.Logging = b, true);
             _config.OnValueChanged(CVars.NetPredict, b => IsPredictionEnabled = b, true);
+            _config.OnValueChanged(CVars.NetInputRedundant, b => _redundantInputs = b, true);
             _config.OnValueChanged(CVars.NetPredictTickBias, i => PredictTickBias = i, true);
             _config.OnValueChanged(CVars.NetPredictLagBias, i => PredictLagBias = i, true);
             _config.OnValueChanged(CVars.NetStateBufMergeThreshold, i => StateBufferMergeThreshold = i, true);
@@ -237,6 +257,11 @@ namespace Robust.Client.GameStates
             _timing.CurTick = GameTick.Zero;
             _timing.LastRealTick = GameTick.Zero;
             _lastProcessedInput = 0;
+            _nextInputCmdSeq = 1;
+            _pendingInputs.Clear();
+            _pendingSystemMessages.Clear();
+            _unackedInputs.Clear();
+            _lastAckedInputSequence = 0;
             _detachedChunkEntities.Clear();
         }
 
@@ -280,18 +305,65 @@ namespace Robust.Client.GameStates
 
         public void InputCommandDispatched(ClientFullInputCmdMessage clientMessage, FullInputCmdMessage message)
         {
+            message.InputSequence = _nextInputCmdSeq++;
+
             if (!IsPredictionEnabled)
             {
                 return;
             }
 
-            message.InputSequence = _nextInputCmdSeq;
             _pendingInputs.Enqueue(message);
 
             _inputManager.NetworkBindMap.TryGetKeyFunction(message.InputFunctionId, out var boundFunc);
             _sawmill.Debug(
-                $"CL> SENT tick={_timing.CurTick}, sub={_timing.TickFraction}, seq={_nextInputCmdSeq}, func={boundFunc.FunctionName}, state={message.State}");
-            _nextInputCmdSeq++;
+                $"CL> SENT tick={_timing.CurTick}, sub={_timing.TickFraction}, seq={message.InputSequence}, func={boundFunc.FunctionName}, state={message.State}");
+        }
+
+        public void SendInputCommandUnreliable(FullInputCmdMessage message)
+        {
+            _unackedInputs.Add(message);
+            SendUnacknowledgedInputCommands();
+        }
+
+        public bool TrySendPredictiveEventUnreliable(EntityEventArgs message, uint sequence)
+        {
+            // Sequence 0 means prediction is off so the server won't order it with inputs anyway.
+            if (!_redundantInputs || sequence == 0)
+                return false;
+
+            _unackedInputs.Add(new SequencedPredictiveEvent
+            {
+                Sequence = sequence,
+                Tick = _timing.CurTick,
+                Event = message,
+            });
+
+            SendUnacknowledgedInputCommands();
+            return true;
+        }
+
+        public void SendUnacknowledgedInputCommands()
+        {
+            var acked = 0;
+            while (acked < _unackedInputs.Count && MsgInputCmds.GetSequence(_unackedInputs[acked]) <= _lastProcessedInput)
+            {
+                _lastAckedInputSequence = MsgInputCmds.GetSequence(_unackedInputs[acked]);
+                acked++;
+            }
+
+            _unackedInputs.RemoveRange(0, acked);
+
+            if (_unackedInputs.Count == 0 || !_network.IsConnected)
+                return;
+
+            var msg = new MsgInputCmds { PreviousSequence = _lastAckedInputSequence };
+            var count = Math.Min(_unackedInputs.Count, MsgInputCmds.MaxCommands);
+            for (var i = 0; i < count; i++)
+            {
+                msg.Commands.Add(_unackedInputs[i]);
+            }
+
+            _network.ClientSendMessage(msg);
         }
 
         public uint SystemMessageDispatched<T>(T message) where T : EntityEventArgs
@@ -353,6 +425,18 @@ namespace Robust.Client.GameStates
         {
             _processor.ClearDetachQueue();
             _detachedChunkEntities.Clear();
+        }
+
+        /// <inheritdoc />
+        public void ResetOnPvsReentry(IEnumerable<NetEntity> entities)
+        {
+            foreach (var netEntity in entities)
+            {
+                if (!_processor.TryGetLastServerStates(netEntity, out var lastStates))
+                    continue;
+
+                _detachedDirtyComponents.GetOrNew(netEntity).UnionWith(lastStates.Keys);
+            }
         }
 
         /// <inheritdoc />
@@ -488,6 +572,15 @@ namespace Robust.Client.GameStates
                     _sawmill.Debug($"SV> RCV  tick={_timing.CurTick}, last processed ={_lastProcessedInput}");
                     _lastProcessedInput = curState.LastProcessedInput;
                 }
+            }
+
+            // PVS leaves are sent separately from game states. If the leave was the last network update, it used to
+            // remain queued until an unrelated future state arrived. Drain messages after the matching game-state
+            // tick has been applied, while preserving against dropped or delayed states.
+            if (_processor.HasPvsDetachMessages)
+            {
+                using var _ = _timing.StartStateApplicationArea();
+                ProcessPvsDeparture(_timing.LastRealTick);
             }
 
             // Slightly speed up or slow down the client tickrate based on the contents of the buffer.
@@ -949,9 +1042,9 @@ namespace Robust.Client.GameStates
             }
 
             // Detach entities to null space
-            var containerSys = _entitySystemManager.GetEntitySystem<ContainerSystem>();
             var lookupSys = _entitySystemManager.GetEntitySystem<EntityLookupSystem>();
-            ProcessPvsDeparture(curState.ToSequence, metas, xforms, xformSys, containerSys, lookupSys);
+            var containerSys = _entitySystemManager.GetEntitySystem<ContainerSystem>();
+            ProcessPvsDeparture(curState.ToSequence, metas, xforms, xformSys);
 
             // Check next state (AFTER having created new entities introduced in curstate)
             if (nextState != null)
@@ -1025,7 +1118,11 @@ namespace Robust.Client.GameStates
                 {
                     foreach (var (uid, xform) in _queuedBroadphaseUpdates)
                     {
-                        lookupSys.FindAndAddToEntityTree(uid, true, xform);
+                        // Contained entities aren't in lookup trees, but they were hidden while out of PVS.
+                        if (metas.TryGetComponent(uid, out var meta) && (meta.Flags & MetaDataFlags.InContainer) != 0)
+                            containerSys.QueueOcclusionUpdate(uid);
+                        else
+                            lookupSys.FindAndAddToEntityTree(uid, true, xform);
                     }
                 }
                 catch (Exception e)
@@ -1033,6 +1130,23 @@ namespace Robust.Client.GameStates
                     _runtimeLog.LogException(e, $"{nameof(ClientGameStateManager)}.{nameof(ApplyEntityStates)} caught exception while updating broadphase!");
                 }
             }
+
+            // Raised after all states and broadphase updates so handlers get the final entities.
+            var ev = new ReenteredPvsEvent();
+
+            foreach (var uid in _reenteredPvs)
+            {
+                try
+                {
+                    _entities.EventBus.RaiseLocalEvent(uid, ref ev);
+                }
+                catch (Exception e)
+                {
+                    _runtimeLog.LogException(e, $"{nameof(ClientGameStateManager)}.{nameof(ApplyEntityStates)} caught exception while raising {nameof(ReenteredPvsEvent)} on {_entities.ToPrettyString(uid)}!");
+                }
+            }
+
+            _reenteredPvs.Clear();
 
             var delSpan = curState.EntityDeletions.Span;
             if (delSpan.Length > 0)
@@ -1064,6 +1178,13 @@ namespace Robust.Client.GameStates
 
         private void ProcessStateError(EntityUid uid)
         {
+            _brokenEnts.Add(uid);
+
+            // Without a server (e.g., during replay playback) there is nobody to request a full state from, and
+            // raising OnStateError (which pops open the debug console) for every error while scrubbing is just noise.
+            if (!_network.IsConnected)
+                return;
+
             try
             {
                 OnStateError?.Invoke();
@@ -1073,7 +1194,6 @@ namespace Robust.Client.GameStates
                 _sawmill.Error($"Caught exception in a OnStateError handler for {uid}: {e}");
             }
 
-            _brokenEnts.Add(uid);
             RequestFullState();
         }
 
@@ -1117,12 +1237,18 @@ namespace Robust.Client.GameStates
             if (!data.EnteringPvs)
                 return;
 
+            _reenteredPvs.Add(data.Uid);
+
             // Now that things like collision data, fixtures, and positions have been updated, we queue a
             // broadphase update. However, if this entity is parented to some other entity also re-entering PVS,
             // we only need to update it's parent (as it recursively updates children anyways).
             var xform = _entities.TransformQuery.Comp(data.Uid);
-            DebugTools.Assert(xform.Broadphase == BroadphaseData.Invalid);
-            xform.Broadphase = null;
+
+            // Entities that left PVS inside of a container kept their broadphase data, which is already up to date if
+            // they were taken out of the container by this state.
+            if (xform.Broadphase == BroadphaseData.Invalid)
+                xform.Broadphase = null;
+
             if (!_toApply.TryGetValue(xform.ParentUid, out var parent) || !parent.EnteringPvs)
                 _queuedBroadphaseUpdates.Add((data.Uid, xform));
         }
@@ -1404,10 +1530,11 @@ namespace Robust.Client.GameStates
             GameTick toTick,
             EntityQuery<MetaDataComponent> metas,
             EntityQuery<TransformComponent> xforms,
-            SharedTransformSystem xformSys,
-            ContainerSystem containerSys,
-            EntityLookupSystem lookupSys)
+            SharedTransformSystem xformSys)
         {
+            if (!_processor.HasPvsDetachMessages)
+                return;
+
             var toDetach = _processor.GetEntitiesToDetach(toTick, _pvsDetachBudget);
 
             if (toDetach.Count == 0)
@@ -1418,6 +1545,8 @@ namespace Robust.Client.GameStates
             // things like container insertion and ejection.
 
             using var _ = _prof.Group("Leave PVS");
+            var containerSys = _entitySystemManager.GetEntitySystem<ContainerSystem>();
+            var lookupSys = _entitySystemManager.GetEntitySystem<EntityLookupSystem>();
 
             _detached.Clear();
             foreach (var (tick, ents) in toDetach)
@@ -1426,6 +1555,14 @@ namespace Robust.Client.GameStates
             }
 
             _prof.WriteValue("Count", ProfData.Int32(_detached.Count));
+        }
+
+        private void ProcessPvsDeparture(GameTick toTick)
+        {
+            var metas = _entities.GetEntityQuery<MetaDataComponent>();
+            var xforms = _entities.GetEntityQuery<TransformComponent>();
+            var xformSys = _entitySystemManager.GetEntitySystem<SharedTransformSystem>();
+            ProcessPvsDeparture(toTick, metas, xforms, xformSys);
         }
 
         private void Detach(GameTick maxTick,
@@ -1456,12 +1593,33 @@ namespace Robust.Client.GameStates
                 var uid = ent.Owner;
                 var metadata = ent.Comp;
 
+                // An authoritative PVS departure wins over a locally predicted deletion. Otherwise the queued
+                // predicted deletion immediately restores this entity from its last known state.
+                _entities.ClearPredictedDeletion(uid);
+
                 if (lastStateApplied.HasValue)
                     metadata.LastStateApplied = lastStateApplied.Value;
 
                 if (!xforms.TryComp(uid, out var xform))
                 {
                     _sawmill.Warning($"Server state said to detach entity {netEntity} / {_entities.ToPrettyString(uid, metadata)} but it had no transform");
+                    continue;
+                }
+
+                // Contained entities stay in their containers when they leave PVS, whether or not the container's
+                // owner leaves too. Removing them would make content react as if they had been taken out, and they
+                // would have to be put back on re-entry. Contained entities aren't in lookup trees, and the container system
+                // hides them until they re-enter, even if the container shows its contents.
+                if ((metadata.Flags & MetaDataFlags.InContainer) != 0)
+                {
+                    metadata._flags |= MetaDataFlags.Detached;
+                    metadata.PauseTime = TimeSpan.Zero;
+
+                    // If the owner also left then it's either in null-space or hides its contents along with itself.
+                    if ((metas.GetComponent(xform.ParentUid).Flags & MetaDataFlags.Detached) == 0)
+                        containerSys.QueueOcclusionUpdate(uid);
+
+                    _detached.Add(netEntity);
                     continue;
                 }
 
@@ -1478,18 +1636,6 @@ namespace Robust.Client.GameStates
                     }
 
                     xform.Broadphase = BroadphaseData.Invalid;
-
-                    // In some cursed scenarios an entity inside of a container can leave PVS without the container itself leaving PVS.
-                    // In those situations, we need to add the entity back to the list of expected entities after detaching.
-                    BaseContainer? container = null;
-                    if ((metadata.Flags & MetaDataFlags.InContainer) != 0 &&
-                        metas.TryGetComponent(xform.ParentUid, out var containerMeta) &&
-                        (containerMeta.Flags & MetaDataFlags.Detached) == 0 &&
-                        containerSys.TryGetContainingContainer(xform.ParentUid, uid, out container))
-                    {
-                        containerSys.Remove((uid, xform, metadata), container, false, true);
-                    }
-
                     metadata._flags |= MetaDataFlags.Detached;
                     xformSys.DetachEntity(uid, xform);
                     DebugTools.Assert((metadata.Flags & MetaDataFlags.InContainer) == 0);
@@ -1500,9 +1646,6 @@ namespace Robust.Client.GameStates
                     // getting networked anyway. And if its some client-side timer on a networked entity, the timer
                     // shouldn't actually be getting paused just because the entity has left the players view.
                     metadata.PauseTime = TimeSpan.Zero;
-
-                    if (container != null)
-                        containerSys.AddPvsDetachedEntity(netEntity, container);
                 }
 
                 _detached.Add(netEntity);
@@ -1531,7 +1674,11 @@ namespace Robust.Client.GameStates
                 return false;
             }
 
-            if ((meta.Flags & (MetaDataFlags.Detached | MetaDataFlags.Undetachable)) != 0)
+            if ((meta.Flags & MetaDataFlags.Undetachable) != 0)
+                return false;
+
+            // A locally predicted deletion also detaches a networked entity so let detach cancel the prediction instead of dropping the leave.
+            if ((meta.Flags & MetaDataFlags.Detached) != 0 && !_entities.IsPredictedDetached(uid.Value))
                 return false;
 
             ent = (uid.Value, meta);

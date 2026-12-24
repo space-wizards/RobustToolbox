@@ -11,19 +11,19 @@ namespace Robust.Client.Placement.Modes
         public override bool HasLineMode => true;
         public override bool HasGridMode => true;
 
-        public AlignTileEmpty(PlacementManager pMan) : base(pMan) { }
+        public AlignTileEmpty(PlacementSystem pMan) : base(pMan) { }
 
         public override void AlignPlacementMode(ScreenCoordinates mouseScreen)
         {
             MouseCoords = ScreenToCursorGrid(mouseScreen);
 
             var tileSize = 1f;
-            var gridIdOpt = pManager.EntityManager.System<SharedTransformSystem>().GetGrid(MouseCoords);
+            var gridIdOpt = EntityManager.System<SharedTransformSystem>().GetGrid(MouseCoords);
 
             if (gridIdOpt is { } gridId && gridId.IsValid())
             {
-                var mapGrid = pManager.EntityManager.GetComponent<MapGridComponent>(gridId);
-                CurrentTile = pManager.EntityManager.System<SharedMapSystem>().GetTileRef(gridId, mapGrid ,MouseCoords);
+                var mapGrid = EntityManager.GetComponent<MapGridComponent>(gridId);
+                CurrentTile = EntityManager.System<SharedMapSystem>().GetTileRef(gridId, mapGrid ,MouseCoords);
                 tileSize = mapGrid.TileSize; //convert from ushort to float
             }
 
@@ -49,12 +49,12 @@ namespace Robust.Client.Placement.Modes
                 return false;
             }
 
-            var map = pManager.EntityManager.System<SharedTransformSystem>().GetMapId(MouseCoords);
+            var map = EntityManager.System<SharedTransformSystem>().GetMapId(MouseCoords);
             var bottomLeft = new Vector2(CurrentTile.X, CurrentTile.Y);
             var topRight = new Vector2(CurrentTile.X + 0.99f, CurrentTile.Y + 0.99f);
             var box = new Box2(bottomLeft, topRight);
 
-            return !pManager.EntityManager.System<EntityLookupSystem>().AnyEntitiesIntersecting(map, box);
+            return !EntityManager.System<EntityLookupSystem>().AnyEntitiesIntersecting(map, box);
         }
     }
 }

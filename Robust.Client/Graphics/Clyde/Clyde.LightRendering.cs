@@ -300,8 +300,7 @@ namespace Robust.Client.Graphics.Clyde
 
             IsBlending = false;
 
-            GL.Enable(EnableCap.DepthTest);
-            CheckGlError();
+            IsDepthTesting = true;
             GL.DepthFunc(DepthFunction.Lequal);
             CheckGlError();
             GL.DepthMask(true);
@@ -344,8 +343,7 @@ namespace Robust.Client.Graphics.Clyde
 
             GL.DepthMask(false);
             CheckGlError();
-            GL.Disable(EnableCap.DepthTest);
-            CheckGlError();
+            IsDepthTesting = false;
 
             IsBlending = true;
         }
@@ -1681,7 +1679,10 @@ namespace Robust.Client.Graphics.Clyde
                 _occluderSystem.GetIntersectingTrees(map, boundaryBounds, ref _occluderTrees);
                 foreach (var (uid, comp) in _occluderTrees)
                 {
-                    var treeBounds = _transformSystem.GetInvWorldMatrix(uid, xforms).TransformBox(boundaryBounds);
+                    var (_, _, treeWorld, treeInvWorld) = _transformSystem.GetWorldPositionRotationMatrixWithInv(uid, xforms);
+                    var treeBounds = treeInvWorld.TransformBox(boundaryBounds);
+
+                    var treeUid = uid;
 
                     comp.Tree.QueryAabb((in ComponentTreeEntry<OccluderComponent> entry) =>
                     {
@@ -1693,7 +1694,7 @@ namespace Robust.Client.Graphics.Clyde
                         if (polygon.Length < 3)
                             return true;
 
-                        var worldTransform = _transformSystem.GetWorldMatrix(transform, xforms);
+                        var worldTransform = _transformSystem.GetWorldMatrix(transform, treeUid, treeWorld);
 
                         // Build source-dependent corner topology from the cached client-side shared edge mask.
                         AddOccluderBoundaryEdges(

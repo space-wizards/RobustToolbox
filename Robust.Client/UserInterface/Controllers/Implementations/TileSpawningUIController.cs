@@ -17,9 +17,9 @@ using static Robust.Client.UserInterface.Controls.BaseButton;
 
 namespace Robust.Client.UserInterface.Controllers.Implementations;
 
-public sealed partial class TileSpawningUIController : UIController
+public sealed partial class TileSpawningUIController : UIController, IOnSystemChanged<PlacementSystem>
 {
-    [Dependency] private IPlacementManager _placement = default!;
+    [UISystemDependency] private readonly PlacementSystem _placement = default!;
     [Dependency] private IResourceCache _resources = default!;
     [Dependency] private ITileDefinitionManager _tiles = default!;
 
@@ -44,9 +44,20 @@ public sealed partial class TileSpawningUIController : UIController
     {
         DebugTools.Assert(_init == false);
         _init = true;
-        _placement.PlacementChanged += OnPlacementChanged;
-        _placement.DirectionChanged += OnDirectionChanged;
-        _placement.MirroredChanged += OnMirroredChanged;
+    }
+
+    public void OnSystemLoaded(PlacementSystem system)
+    {
+        system.PlacementChanged += OnPlacementChanged;
+        system.DirectionChanged += OnDirectionChanged;
+        system.MirroredChanged += OnMirroredChanged;
+    }
+
+    public void OnSystemUnloaded(PlacementSystem system)
+    {
+        system.PlacementChanged -= OnPlacementChanged;
+        system.DirectionChanged -= OnDirectionChanged;
+        system.MirroredChanged -= OnMirroredChanged;
     }
 
     private void StartTilePlacement(int tileType)

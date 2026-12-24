@@ -9,7 +9,6 @@ using NFluidsynth;
 using Robust.Shared;
 using Robust.Shared.Asynchronous;
 using Robust.Shared.Audio.Midi;
-using Robust.Shared.Audio.Systems;
 using Robust.Shared.Collections;
 using Robust.Shared.Configuration;
 using Robust.Shared.ContentPack;
@@ -274,7 +273,7 @@ internal sealed partial class MidiManager : IMidiManager
 
             LoadSoundFontSetup(renderer);
 
-            renderer.Source.Volume = SharedAudioSystem.GainToVolume(_gain);
+            renderer.Source.Gain = _gain;
 
             lock (_renderers)
             {
@@ -345,7 +344,7 @@ internal sealed partial class MidiManager : IMidiManager
     {
         if (_entityManager.Deleted(renderer.TrackingEntity) || _entityManager.IsPaused(renderer.TrackingEntity))
         {
-            renderer.Source.Volume = 0f;
+            renderer.Source.Gain = 0f;
 
             return;
         }
@@ -355,7 +354,7 @@ internal sealed partial class MidiManager : IMidiManager
 
         if (mapCoords.MapId == MapId.Nullspace || mapCoords.MapId != listener.MapId)
         {
-            renderer.Source.Volume = 0f;
+            renderer.Source.Gain = 0f;
 
             return;
         }
@@ -366,7 +365,7 @@ internal sealed partial class MidiManager : IMidiManager
 
         if (listenerDeltaLength > renderer.Source.MaxDistance)
         {
-            renderer.Source.Volume = 0f;
+            renderer.Source.Gain = 0f;
 
             return;
         }
@@ -379,7 +378,7 @@ internal sealed partial class MidiManager : IMidiManager
         }
 
         if (_gainDirty || renderer.Source.Gain == 0f)
-            renderer.Source.Volume = Gain;
+            renderer.Source.Gain = Gain;
 
         renderer.Source.Position = mapPosition;
         renderer.Source.Velocity = _physics.GetMapLinearVelocity(renderer.TrackingEntity.Value);
@@ -390,7 +389,7 @@ internal sealed partial class MidiManager : IMidiManager
     private void UpdateGlobalRenderer(IMidiRenderer renderer)
     {
         if (_gainDirty)
-            renderer.Source.Volume = Gain;
+            renderer.Source.Gain = Gain;
     }
 
     /// <summary>

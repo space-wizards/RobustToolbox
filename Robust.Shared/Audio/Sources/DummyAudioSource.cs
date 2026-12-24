@@ -59,7 +59,7 @@ internal partial class DummyAudioSource : IAudioSource
     public float Volume { get; set; }
 
     /// <inheritdoc />
-    public float Gain { get; }
+    public float Gain { get; set; }
 
     /// <inheritdoc />
     public float BaseGain { get; set; }

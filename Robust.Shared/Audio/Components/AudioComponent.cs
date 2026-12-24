@@ -210,6 +210,7 @@ public sealed partial class AudioComponent : Component, IAudioSource
     public float Gain
     {
         get => Source.Gain;
+        set => Source.Gain = value;
     }
 
     /// <summary>

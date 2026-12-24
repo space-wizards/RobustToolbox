@@ -43,7 +43,7 @@ END TEMPLATE-->
 
 ### Bugfixes
 
-*None yet*
+* Fix ResPathSerializer letting some potentially invalid paths through.
 
 ### Other
 

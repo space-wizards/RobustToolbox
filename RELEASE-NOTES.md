@@ -45,7 +45,7 @@ END TEMPLATE-->
 
 ### Bugfixes
 
-*None yet*
+* Fix clients that join just after the server starts being sent a full game state every tick until their first ack arrives.
 
 ### Other
 

@@ -60,6 +60,7 @@ internal sealed partial class PvsSystem
             session.Deletions);
 
         session.ForceSendReliably = session.RequestedFull
+                                          || session.FromTick == GameTick.Zero
                                           || _gameTiming.CurTick > session.LastReceivedAck + (uint) ForceAckThreshold;
 
         return state;

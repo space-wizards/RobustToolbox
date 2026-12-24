@@ -67,12 +67,19 @@ public sealed class LightLevelSystemTests
         var mapSys = Sys<SharedMapSystem>(sim);
         var light = Sys<LightLevelSystem>(sim);
 
-        mapSys.SetAmbientLight(map.MapId, Color.Red);
+        var ambient = new Color(1f, 0.5f, 0f);
+        mapSys.SetAmbientLight(map.MapId, ambient);
 
         Assert.That(light.TryCalculateLightColor(new MapCoordinates(Vector2.Zero, map.MapId), out var color), Is.True);
-        Assert.That(color.R, Is.EqualTo(Color.Red.R).Within(0.001f));
-        Assert.That(color.G, Is.EqualTo(Color.Red.G).Within(0.001f));
-        Assert.That(color.B, Is.EqualTo(Color.Red.B).Within(0.001f));
+        Assert.That(color.R, Is.EqualTo(1f).Within(0.001f));
+        Assert.That(color.G, Is.EqualTo(0.5f).Within(0.001f));
+        Assert.That(color.B, Is.EqualTo(0f).Within(0.001f));
+
+        // Brightness is worked out in linear light.
+        Assert.That(light.TryCalculateLightLevel(new MapCoordinates(Vector2.Zero, map.MapId), out var level), Is.True);
+        Assert.That(level, Is.EqualTo(0.2126f + 0.7152f * 0.214f).Within(0.001f));
+        Assert.That(light.ColorToLevel(color), Is.EqualTo(level).Within(0.001f));
+    }
     }
 
     [Test]
@@ -85,7 +92,7 @@ public sealed class LightLevelSystemTests
         sim.Resolve<IEntityManager>().GetComponent<MapComponent>(map.Uid).LightingEnabled = false;
 
         Assert.That(light.TryCalculateLightColor(new MapCoordinates(Vector2.Zero, map.MapId), out var color), Is.True);
-        Assert.That(color, Is.EqualTo(Color.White));
+        Assert.That(MathHelper.CloseToPercent(color, Color.White));
         Assert.That(light.TryCalculateLightLevel(new MapCoordinates(Vector2.Zero, map.MapId), out var level), Is.True);
         Assert.That(level, Is.EqualTo(1f));
     }

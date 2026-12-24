@@ -9,5 +9,8 @@ namespace Robust.Client.Graphics;
 [ByRefEvent]
 public record struct GetClearColorEvent
 {
+    /// <summary>
+    /// Color to clear the light buffer with, in sRGB.
+    /// </summary>
     public Color? Color;
 }

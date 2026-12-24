@@ -35,16 +35,18 @@ END TEMPLATE-->
 
 ### Breaking changes
 
-*None yet*
+* `MapLightComponent.AmbientLightColor`, `SharedMapSystem.SetAmbientLight`, `GetClearColorEvent.Color` and `IClyde.GetClearColor` are now sRGB. Remove any `Color.FromSrgb` calls from values passed to them.
+* `LightLevelSystem` light colors are now sRGB instead of linear. Use `Color.ToLinear()` before doing any maths on them.
 
 ### New features
 
 * Replays now have their own compression level cvar, `replay.compress_level` (default 9) instead of using `net.pvs_compress_level` (default 3).
 * `MarkupNode` is now lazy-loaded and only allocates the attributes dictionary when accessed. To avoid the allocation use `node.TryGetAttribute`.
+* Added `LinearColor` for colors in linear light, and `Color.ToLinear()` to get one.
 
 ### Bugfixes
 
-*None yet*
+* `LightLevelSystem` now converts light colors to linear like the renderer does.
 
 ### Other
 

@@ -50,6 +50,7 @@ END TEMPLATE-->
 ### Other
 
 * The client now compiles NetSerializer's deserializers during startup rather than the first time each type is received.
+* Fluidsynth is now loaded during the loading screen, rather than when the first instrument starts playing.
 * Updated SpaceWizards.NetSerializer to 1.2.0.
 
 ### Internal

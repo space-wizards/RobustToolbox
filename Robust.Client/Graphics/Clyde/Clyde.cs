@@ -26,6 +26,7 @@ using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 using Robust.Shared.Utility;
 using TextureWrapMode = Robust.Shared.Graphics.TextureWrapMode;
+using SixLabors.ImageSharp.Memory;
 
 namespace Robust.Client.Graphics.Clyde
 {
@@ -97,6 +98,8 @@ namespace Robust.Client.Graphics.Clyde
             _currentBoundRenderTarget = default!;
             _currentRenderTarget = default!;
             SixLabors.ImageSharp.Configuration.Default.PreferContiguousImageBuffers = true;
+            // Content can keep spans to images after disposing them, so the memory must not be freed or reused.
+            SixLabors.ImageSharp.Configuration.Default.MemoryAllocator = new SimpleGcMemoryAllocator();
         }
 
         public bool InitializePreWindowing()

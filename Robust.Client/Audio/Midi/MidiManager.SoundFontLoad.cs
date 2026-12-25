@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using NFluidsynth;
 using Robust.Shared.ContentPack;
@@ -100,7 +101,15 @@ internal sealed partial class MidiManager
         {
             if (file.Extension != "sf2" && file.Extension != "dls" && file.Extension != "sf3") continue;
             _midiSawmill.Debug($"Loading content soundfont {file}");
-            renderer.LoadSoundfontResource(file);
+
+            try
+            {
+                renderer.LoadSoundfontResource(file);
+            }
+            catch (FluidSynthInteropException)
+            {
+                _midiSawmill.Error($"Failed to load content soundfont {file}");
+            }
         }
 
         // Load every soundfont from the user data directory last, since those may override any other soundfont.
@@ -131,6 +140,11 @@ internal sealed partial class MidiManager
     internal static bool IsValidPrefix(string prefix)
     {
         return prefix is PrefixLegacy or PrefixUser or PrefixResources;
+    }
+
+    internal static bool IsUserSoundfontPath(ResPath path)
+    {
+        return path.CanonPath.StartsWith("/soundfonts/", StringComparison.Ordinal) && !path.CanonPath.Contains("..");
     }
 
     /// <summary>
@@ -179,24 +193,56 @@ internal sealed partial class MidiManager
             if (!IsValidPrefix(prefix) || value == null)
                 return File.OpenRead(filename);
 
-            var resourceCache = _parent._resourceManager;
             var resourcePath = new ResPath(value);
 
             switch (prefix)
             {
                 case PrefixUser:
-                    return resourceCache.UserData.OpenRead(resourcePath);
+                    return OpenUser(resourcePath);
                 case PrefixResources:
-                    return resourceCache.ContentFileRead(resourcePath);
+                    if (TryOpenContent(resourcePath, out var contentStream))
+                        return contentStream;
+
+                    throw new FileNotFoundException($"Content soundfont not found: {resourcePath}");
                 case PrefixLegacy:
                     // Try resources first, then try user data.
-                    if (resourceCache.TryContentFileRead(resourcePath, out var stream))
+                    if (TryOpenContent(resourcePath, out var stream))
                         return stream;
 
-                    return resourceCache.UserData.OpenRead(resourcePath);
+                    return OpenUser(resourcePath);
                 default:
                     throw new UnreachableException("Invalid prefix specified!");
             }
+        }
+
+        private Stream OpenUser(ResPath path)
+        {
+            // Content can write to the rest of user data.
+            if (!IsUserSoundfontPath(path))
+                throw new InvalidOperationException($"User soundfonts must be in {CustomSoundfontDirectory}: {path}");
+
+            return _parent._resourceManager.UserData.OpenRead(path);
+        }
+
+        private bool TryOpenContent(ResPath path, [NotNullWhen(true)] out Stream? stream)
+        {
+            if (!_parent._resourceManager.TryContentFileRead(path, out var file))
+            {
+                stream = null;
+                return false;
+            }
+
+            byte[] data;
+            using (file)
+            {
+                data = file.CopyToArray();
+            }
+
+            if (!IsSafeSoundfont(data))
+                throw new InvalidOperationException($"Content soundfont is malformed: {path}");
+
+            stream = new MemoryStream(data, writable: false);
+            return true;
         }
 
         public override unsafe int Read(IntPtr buf, long count, IntPtr sfHandle)

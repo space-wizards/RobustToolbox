@@ -304,6 +304,9 @@ namespace Robust.Shared
         /// Maximum allowed delay between the current tick and a client's last acknowledged tick before we send the
         /// next game state reliably and simply force update the acked tick,
         /// </summary>
+        /// <remarks>
+        /// The server also remembers which entities it sent to each client for this many ticks.
+        /// </remarks>
         public static readonly CVarDef<int> NetForceAckThreshold =
             CVarDef.Create("net.force_ack_threshold", 60, CVar.ARCHIVE | CVar.SERVERONLY);
 
@@ -324,13 +327,25 @@ namespace Robust.Shared
             CVarDef.Create("net.pvs_enter_budget", 200, CVar.ARCHIVE | CVar.REPLICATED | CVar.CLIENT);
 
         /// <summary>
+        /// Most entering entities a client can have unacknowledged at once. Game states are unreliable, so an entering
+        /// entity is resent in every state until the client acks one containing it. Without a limit, a burst of entities
+        /// (e.g. a shuttle docking) makes every state carry roughly ping / tick length times the normal amount of entering
+        /// entities. This means high-ping clients load a burst in more slowly instead.
+        /// </summary>
+        /// <remarks>
+        /// Values below <see cref="NetPVSEntityEnterBudget"/> also lower that budget.
+        /// </remarks>
+        public static readonly CVarDef<int> NetPvsUnackedEnterBudget =
+            CVarDef.Create("net.pvs_unacked_enter_budget", 500, CVar.ARCHIVE | CVar.SERVERONLY);
+
+        /// <summary>
         /// The amount of pvs-exiting entities that a client will process in a single tick.
         /// </summary>
         public static readonly CVarDef<int> NetPVSEntityExitBudget =
             CVarDef.Create("net.pvs_exit_budget", 75, CVar.ARCHIVE | CVar.CLIENTONLY);
 
         /// <summary>
-        /// ZSTD compression level to use when compressing game states. Used by both networking and replays.
+        /// ZSTD compression level to use when compressing game states for PVS.
         /// </summary>
         public static readonly CVarDef<int> NetPvsCompressLevel =
             CVarDef.Create("net.pvs_compress_level", 3, CVar.ARCHIVE);
@@ -340,6 +355,13 @@ namespace Robust.Shared
         /// </summary>
         public static readonly CVarDef<bool> NetLogLateMsg =
             CVarDef.Create("net.log_late_msg", true);
+
+        /// <summary>
+        /// Send input commands unreliably, repeating every unacknowledged one each tick, instead of once over a
+        /// reliable channel. Can consume more bandwidth but more resilient to packet loss.
+        /// </summary>
+        public static readonly CVarDef<bool> NetInputRedundant =
+            CVarDef.Create("net.input_redundant", true, CVar.ARCHIVE | CVar.CLIENTONLY);
 
         /// <summary>
         /// Ticks per second on the server.
@@ -1967,10 +1989,21 @@ namespace Robust.Shared
         /// <summary>
         /// Uncompressed size of individual files created by the replay (in kilobytes), where each file contains data
         /// for one or more ticks. Actual files may be slightly larger, this is just a threshold for the file to get
-        /// written. After compressing, the files are generally ~30% of their uncompressed size.
+        /// written. After compressing the files are generally ~20% of their uncompressed size.
         /// </summary>
         public static readonly CVarDef<int> ReplayTickBatchSize = CVarDef.Create("replay.replay_tick_batchSize",
-            1024, CVar.ARCHIVE);
+            16 * 1024, CVar.ARCHIVE);
+
+        /// <summary>
+        /// ZSTD compression level used for replay files. Replays get compressed on a background thread and don't need
+        /// to be as fast as network game states (<see cref="NetPvsCompressLevel"/>).
+        /// </summary>
+        /// <remarks>
+        /// The actual bandwidth used by replays is very low but the higher compression levels will require more of a CPU core.
+        /// If you want replays slightly smaller consider going up to 19.
+        /// </remarks>
+        public static readonly CVarDef<int> ReplayCompressLevel = CVarDef.Create("replay.compress_level",
+            9, CVar.ARCHIVE);
 
         /// <summary>
         /// The max amount of pending write commands while recording replays.
@@ -2149,9 +2182,18 @@ namespace Robust.Shared
 
         /// <summary>
         ///     The max amount of prototype ids that can be sent to the client when autocompleting prototype ids.
+        ///     This also affects VV entity path auto-complete.
         /// </summary>
         public static readonly CVarDef<int> ToolshedPrototypesAutocompleteLimit =
             CVarDef.Create("toolshed.prototype_autocomplete_limit", 256, CVar.SERVER | CVar.REPLICATED);
+
+        /// <summary>
+        ///     The max length (in characters) of a toolshed command or autocomplete request sent by a player.
+        ///     Longer input is rejected without being parsed. Does not apply to the server console or to commands
+        ///     invoked without a session. 0 or less disables the limit.
+        /// </summary>
+        public static readonly CVarDef<int> ToolshedMaxInputLength =
+            CVarDef.Create("toolshed.max_input_length", 4096, CVar.SERVER);
 
         /*
          * Localization

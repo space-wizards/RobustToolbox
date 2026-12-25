@@ -274,7 +274,7 @@ namespace Robust.Client.WebView.Cef
 
                     var mouseEvent = new CefMouseEvent(
                         guiRawEvent.MouseRelative.X, guiRawEvent.MouseRelative.Y,
-                        CefEventFlags.None);
+                        CalcMouseModifiers());
 
                     // Logger.Debug($"MOUSE: {guiRawEvent.Action} {guiRawEvent.Key} {guiRawEvent.ScanCode} {key}");
 

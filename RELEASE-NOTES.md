@@ -39,19 +39,92 @@ END TEMPLATE-->
 
 ### New features
 
-*None yet*
+* `replay_load` opens the FileDialogManager if no args are supplied.
+* Replays now have their own compression level cvar, `replay.compress_level` (default 9) instead of using `net.pvs_compress_level` (default 3).
+* `MarkupNode` is now lazy-loaded and only allocates the attributes dictionary when accessed. To avoid the allocation use `node.TryGetAttribute`.
 
 ### Bugfixes
 
-*None yet*
+* Fix clients that join just after the server starts being sent a full game state every tick until their first ack arrives.
 
 ### Other
 
 * Fluidsynth is now loaded during the loading screen, rather than when the first instrument starts playing.
+* Updated SpaceWizards.NetSerializer to 1.2.0.
 
 ### Internal
 
-*None yet*
+* Game states are now serialized into a `MemoryStream` again that each PVS session reuses.
+* Disable pooling for ImageSharp while preloading images, saving a significant amount of memory for a running game.
+
+
+## 299.3.0
+
+### New features
+
+* `CompletionHelper` for directories now adds a trailing separator.
+* All of the map commands now have `CompletionHelpers`.
+
+### Bugfixes
+
+* Fix RichTextEntry causing exceptions in some instances.
+* PVS no longer resends every visible entity each tick to clients whose acks take more than 20 ticks to arrive.
+
+### Other
+
+* Contained entities no longer implicitly detach when leaving PVS range, only when containers re-enter and the contained entities are no longer present in the state. This is both a clientside optimization and an indirect bugfix.
+* Game states now only include entity deletions the player hasn't acked yet instead of every deletion since the highest ping player's last ack. Full states also no longer include deletions.
+* `DirtyFields` no longer allocates when dirtying up to 8 fields.
+* Update lidgren to 5c62ba0f57f5f4216b7287654dfb972a3fe7ea66
+
+
+## 299.2.2
+
+### New features
+
+* Added the `toolshed.max_input_length` CVar (default 4096) to limit the length of Toolshed commands and autocomplete requests sent by players. The server console and session-less invocations are not limited.
+
+### Bugfixes
+
+* Fixed deeply nested Toolshed expressions overflowing the stack and crashing the server, and nested block commands like `map` taking exponential time to parse. The parser now limits nesting depth and total parse work.
+
+
+## 299.2.1
+
+### Bugfixes
+
+* Increased unreliable input buffer to avoid any getting stalled in the roundtrip.
+
+
+## 299.2.0
+
+### Bugfixes
+
+* Fixed reconnecting without restarting the game leaving the client replaying stale inputs from the old connection.
+* Mouse clicks in web views now carry the Shift, Ctrl and Alt keys, so pages see `shiftKey`, `ctrlKey` and `altKey` on them.
+* Fix SplitContainer not measuring properly.
+
+### Other
+
+* Raised the default `net.pvs_unacked_enter_budget` from 250 to 500. This should cover up to 330ms ping with the same pop-in rate as before unreliable states.
+
+
+## 299.1.0
+
+### New features
+
+* Input commands are now sent unreliably with every command the server hasn't acknowledged repeated each tick, instead of once over a reliable channel. A lost packet now costs one tick instead of a resend round trip which stops your own character rubber-banding on lossy connections. Set `net.input_redundant` to false to go back to reliable inputs.
+* Predictive events can opt into the same treatment with `[RedundantPredictiveEvent]`; they are sent with the input commands and repeated until acknowledged. Meant for events raised every tick like, inputs.
+* Added `net.pvs_unacked_enter_budget` (default 250): the most entering entities a client can queue while waiting for an ack in high load / ping situations.
+
+### Bugfixes
+
+* The server now only acknowledges a client message sequence once every earlier one has been processed.
+* Cache soundfonts to avoid re-parsing packaged ones and stalling the game thread.
+
+### Internal
+
+* Reduce PVS lock-contention over `RobustSerializer` stats.
 
 
 ## 299.0.0
@@ -87,6 +160,7 @@ END TEMPLATE-->
 ### Other
 
 * Test pairs now also fail on errors logged while starting up.
+* `replay.replay_tick_batchSize` (default 1MB) is now set to 16MB to further increase compression of replays.
 
 ### Internal
 

@@ -49,6 +49,7 @@ END TEMPLATE-->
 
 ### Other
 
+* The client now compiles NetSerializer's deserializers during startup rather than the first time each type is received.
 * Updated SpaceWizards.NetSerializer to 1.2.0.
 
 ### Internal

@@ -2,11 +2,13 @@ using NetSerializer;
 using Robust.Shared.IoC;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Reflection;
 using System.Threading;
+using System.Threading.Tasks;
 using Robust.Shared.Log;
 using Robust.Shared.Maths;
 using Robust.Shared.Reflection;
@@ -136,6 +138,27 @@ namespace Robust.Shared.Serialization
             _serializer = new Serializer(types, settings);
             _serializableTypes = new HashSet<Type>(_serializer.GetTypeMap().Keys);
             LogSzr.Info($"Serializer Types Hash: {_serializer.GetSHA256()}");
+        }
+
+        /// <summary>
+        /// Compiles the deserializers of every type on a background thread.
+        /// This avoids the initial stutter whenever new types come in via networking.
+        /// </summary>
+        internal void WarmupNetReaders()
+        {
+            Task.Run(() =>
+            {
+                try
+                {
+                    var sw = Stopwatch.StartNew();
+                    _serializer.WarmUpReaders();
+                    LogSzr.Info($"Warmed up deserializers in {sw.Elapsed}");
+                }
+                catch (Exception e)
+                {
+                    LogSzr.Error($"Failed to warm up deserializers: {e}");
+                }
+            });
         }
 
         public byte[] GetSerializableTypesHash() => Convert.FromHexString(_serializer.GetSHA256());

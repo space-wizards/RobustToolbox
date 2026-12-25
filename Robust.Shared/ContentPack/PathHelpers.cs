@@ -70,7 +70,7 @@ namespace Robust.Shared.ContentPack
             // This also blocks files like "..foo.yml". But whatever, I CBF fixing that.
             if (relSysPath.Contains("\\..")
                 || relSysPath.Contains("/..")
-                || relSysPath.StartsWith(".."))
+                || relSysPath.StartsWith("..", StringComparison.Ordinal))
             {
                 // Hard cap on any exploit smuggling a .. in there.
                 // Since that could allow leaving sandbox.
@@ -79,7 +79,7 @@ namespace Robust.Shared.ContentPack
 
             var retPath = Path.GetFullPath(Path.Join(baseDir, relSysPath));
             // better safe than sorry check
-            if (!retPath.StartsWith(baseDir))
+            if (!retPath.StartsWith(baseDir, StringComparison.Ordinal))
             {
                 // Allow path to match if it's just missing the directory separator at the end.
                 if (retPath != baseDir.TrimEnd(Path.DirectorySeparatorChar))

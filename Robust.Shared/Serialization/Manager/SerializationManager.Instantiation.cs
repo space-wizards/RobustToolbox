@@ -94,6 +94,9 @@ public partial class SerializationManager
 
         var type = actualType ?? typeof(T);
 
+        if (type.IsAssignableTo(typeof(Delegate)))
+            throw new ArgumentException($"Cannot instantiate delegate type {type}.");
+
         return (ISerializationManager.InstantiationDelegate<T>)_instantiators.GetOrAdd(type, static (type, isRecord) =>
         {
             var method = new DynamicMethod(

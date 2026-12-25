@@ -47,7 +47,7 @@ END TEMPLATE-->
 
 ### Other
 
-*None yet*
+* Fluidsynth is now loaded during the loading screen, rather than when the first instrument starts playing.
 
 ### Internal
 

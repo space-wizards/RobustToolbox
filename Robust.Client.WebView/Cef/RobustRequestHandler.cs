@@ -7,6 +7,10 @@ namespace Robust.Client.WebView.Cef
 {
     internal sealed class RobustRequestHandler : CefRequestHandler
     {
+        // Anything else (file, chrome, view-source, etc...) is denied.
+        private static readonly HashSet<string> AllowedSchemes =
+            ["http", "https", "ws", "wss", "data", "blob", "about", "res", "usr"];
+
         private readonly ISawmill _sawmill;
         private readonly List<Action<IRequestHandlerContext>> _resourceRequestHandlers = new();
         private readonly List<Action<IBeforeBrowseContext>> _beforeBrowseHandlers = new();
@@ -57,10 +61,8 @@ namespace Robust.Client.WebView.Cef
             string requestInitiator,
             ref bool disableDefaultHandling)
         {
-            var url = new Uri(request.Url);
-            if (url.Scheme == "file")
+            if (!IsUrlAllowed(request.Url))
             {
-                // Deny file:// access.
                 disableDefaultHandling = true;
                 return null;
             }
@@ -89,8 +91,16 @@ namespace Robust.Client.WebView.Cef
             return null;
         }
 
+        private static bool IsUrlAllowed(string url)
+        {
+            return Uri.TryCreate(url, UriKind.Absolute, out var uri) && AllowedSchemes.Contains(uri.Scheme);
+        }
+
         protected override bool OnBeforeBrowse(CefBrowser browser, CefFrame frame, CefRequest request, bool userGesture, bool isRedirect)
         {
+            if (!IsUrlAllowed(request.Url))
+                return true;
+
             lock (_beforeBrowseHandlers)
             {
                 var context = new CefBeforeBrowseContext(isRedirect, userGesture, request);

@@ -35,7 +35,13 @@ END TEMPLATE-->
 
 ### Breaking changes
 
-*None yet*
+* Content can no longer define ref fields, or write to readonly fields of other assemblies.
+* Content can no longer write through readonly references, such as `in` parameters and `ref readonly` returns.
+* `ControlRenderArguments.Total` and `ControlRenderArguments.CoordinateTransform` are now internal.
+* `IDynamicTypeFactory` and `ISandboxHelper` can no longer create delegates.
+* Content on the client can only write files with known safe extensions to user data, and can no longer modify the client config or `/soundfonts`.
+* Malformed soundfonts from content are now rejected. User soundfonts can only be loaded from `/soundfonts`.
+* MIDI NRPN events are now ignored.
 
 ### New features
 
@@ -46,11 +52,15 @@ END TEMPLATE-->
 ### Bugfixes
 
 * Fix clients that join just after the server starts being sent a full game state every tick until their first ack arrives.
+* Fix zstd streams and WebView reading out of bounds with misbehaving streams.
+* Fix `IFileDialogManager.SaveFile` being able to save outside of the folder the user picked when appending an extension.
 * Closing a secondary window no longer leaks its OpenGL context, and frees its render texture right away instead of waiting for the GC.
 
 ### Other
 
+* Fluidsynth is now loaded during the loading screen, rather than when the first instrument starts playing.
 * Updated SpaceWizards.NetSerializer to 1.2.0.
+* Exceptions from the client's user data directory no longer contain the real path on disk.
 
 ### Internal
 

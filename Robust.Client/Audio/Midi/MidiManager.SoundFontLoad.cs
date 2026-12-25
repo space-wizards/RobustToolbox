@@ -101,7 +101,15 @@ internal sealed partial class MidiManager
         {
             if (file.Extension != "sf2" && file.Extension != "dls" && file.Extension != "sf3") continue;
             _midiSawmill.Debug($"Loading content soundfont {file}");
-            renderer.LoadSoundfontResource(file);
+
+            try
+            {
+                renderer.LoadSoundfontResource(file);
+            }
+            catch (FluidSynthInteropException)
+            {
+                _midiSawmill.Error($"Failed to load content soundfont {file}");
+            }
         }
 
         // Load every soundfont from the user data directory last, since those may override any other soundfont.
@@ -132,6 +140,11 @@ internal sealed partial class MidiManager
     internal static bool IsValidPrefix(string prefix)
     {
         return prefix is PrefixLegacy or PrefixUser or PrefixResources;
+    }
+
+    internal static bool IsUserSoundfontPath(ResPath path)
+    {
+        return path.CanonPath.StartsWith("/soundfonts/", StringComparison.Ordinal) && !path.CanonPath.Contains("..");
     }
 
     /// <summary>
@@ -190,7 +203,7 @@ internal sealed partial class MidiManager
             switch (prefix)
             {
                 case PrefixUser:
-                    return resourceCache.UserData.OpenRead(resourcePath);
+                    return OpenUser(resourcePath);
                 case PrefixResources:
                     if (TryOpenContent(resourcePath, out var contentStream))
                         return contentStream;
@@ -201,10 +214,19 @@ internal sealed partial class MidiManager
                     if (TryOpenContent(resourcePath, out var stream))
                         return stream;
 
-                    return resourceCache.UserData.OpenRead(resourcePath);
+                    return OpenUser(resourcePath);
                 default:
                     throw new UnreachableException("Invalid prefix specified!");
             }
+        }
+
+        private Stream OpenUser(ResPath path)
+        {
+            // Content can write to the rest of user data.
+            if (!IsUserSoundfontPath(path))
+                throw new InvalidOperationException($"User soundfonts must be in {CustomSoundfontDirectory}: {path}");
+
+            return _parent._resourceManager.UserData.OpenRead(path);
         }
 
         private bool TryOpenContent(ResPath path, [NotNullWhen(true)] out Stream? stream)
@@ -226,6 +248,9 @@ internal sealed partial class MidiManager
                     {
                         data = file.CopyToArray();
                     }
+
+                    if (!IsSafeSoundfont(data))
+                        throw new InvalidOperationException($"Content soundfont is malformed: {path}");
 
                     _contentCache[path] = data;
                 }

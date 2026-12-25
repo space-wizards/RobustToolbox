@@ -181,7 +181,7 @@ namespace Robust.Client.Graphics.Clyde
                 {
                     foreach (var window in _windowData.Values)
                     {
-                        if (window.Reg.IsMainWindow)
+                        if (window.Reg.IsMainWindow || !window.Reg.IsVisible)
                             continue;
 
                         window.BlitDoneEvent!.Reset();
@@ -194,7 +194,7 @@ namespace Robust.Client.Graphics.Clyde
                 {
                     foreach (var window in _windowData.Values)
                     {
-                        if (window.Reg.IsMainWindow)
+                        if (window.Reg.IsMainWindow || !window.Reg.IsVisible)
                             continue;
 
                         Clyde._windowing!.GLMakeContextCurrent(window.Reg);

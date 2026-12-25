@@ -656,6 +656,11 @@ namespace Robust.Client.Graphics.Clyde
                     throw new DataException("Texture not found");
                 }
 
+                ArgumentOutOfRangeException.ThrowIfNegative(x);
+                ArgumentOutOfRangeException.ThrowIfNegative(y);
+                ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(x, loaded.Size.X);
+                ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(y, loaded.Size.Y);
+
                 var curTexture2D = GL.GetInteger(GetPName.TextureBinding2D);
                 var bufSize = 4 * loaded.Size.X * loaded.Size.Y;
                 var buffer = ArrayPool<byte>.Shared.Rent(bufSize);

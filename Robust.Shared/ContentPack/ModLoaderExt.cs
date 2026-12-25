@@ -14,6 +14,10 @@ namespace Robust.Shared.ContentPack
 
         public static bool IsContentTypeAccessAllowed(this IModLoader modLoader, Type type)
         {
+            // Delegate constructors take a raw function pointer.
+            if (type.IsAssignableTo(typeof(Delegate)))
+                return false;
+
             return modLoader.IsContentType(type) || type.GetCustomAttribute(typeof(ContentAccessAllowedAttribute)) != null;
         }
     }

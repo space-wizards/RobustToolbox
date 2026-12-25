@@ -166,7 +166,8 @@ namespace Robust.Shared.ContentPack
                 {
                     // If possible, load from disk path instead.
                     // This probably improves performance or something and makes debugging etc more reliable.
-                    if (_res.TryGetDiskFilePath(path, out var diskPath))
+                    // Not when sandboxing, the file could have changed since it was checked.
+                    if (!_sandboxingEnabled && _res.TryGetDiskFilePath(path, out var diskPath))
                     {
                         LoadGameAssembly(diskPath, skipVerify: true);
                     }
@@ -258,6 +259,14 @@ namespace Robust.Shared.ContentPack
 
         public void LoadGameAssembly(string diskPath, bool skipVerify = false)
         {
+            if (!skipVerify && _sandboxingEnabled)
+            {
+                // Make sure to load the same data that gets checked.
+                using var data = new MemoryStream(File.ReadAllBytes(diskPath));
+                LoadGameAssembly(data);
+                return;
+            }
+
             if (!skipVerify && !MakeTypeChecker().CheckAssembly(diskPath))
             {
                 throw new TypeCheckFailedException();

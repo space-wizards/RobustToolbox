@@ -52,7 +52,7 @@ public sealed partial class UploadFolderCommand : IConsoleCommand
         var files = new List<(ResPath Relative, byte[] Data)>();
         foreach (var filepath in _resourceManager.UserData.Find($"{folderPath.ToRelativePath()}/").files)
         {
-            await using var filestream = _resourceManager.UserData.Open(filepath, FileMode.Open);
+            await using var filestream = _resourceManager.UserData.OpenRead(filepath);
             {
                 var sizeLimit = _configManager.GetCVar(CVars.ResourceUploadingLimitMb);
                 if (sizeLimit > 0f && filestream.Length * SharedNetworkResourceManager.BytesToMegabytes > sizeLimit)

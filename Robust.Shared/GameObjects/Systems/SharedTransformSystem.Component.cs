@@ -1002,7 +1002,9 @@ public abstract partial class SharedTransformSystem
         MapId newMapId,
         bool? paused)
     {
-        if (paused is { } p)
+        // Contained entities stay in their containers on the client when they leave PVS. They need to stay paused until
+        // they re-enter, even if their container gets moved to another map in the meantime.
+        if (paused is { } p && (ent.Comp2.Flags & MetaDataFlags.Detached) == 0)
         {
             _metaData.SetEntityPaused(ent.Owner, p, ent.Comp2);
         }

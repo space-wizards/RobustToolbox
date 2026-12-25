@@ -152,9 +152,32 @@ internal sealed class PvsSession(ICommonSession session, ResizableMemoryRegion<P
     public uint LastInput;
 
     /// <summary>
-    /// The serialized game state object.
+    /// The serialized game state object. Null if there is no state waiting to be sent.
     /// </summary>
     public MemoryStream? StateStream;
+
+    /// <summary>
+    /// <see cref="_stateBuffer"/> gets replaced once states fit in this many bytes again. This is to stop temporary large states inflating memory forever.
+    /// </summary>
+    internal const int MaxIdleStateBuffer = 256 * 1024;
+
+    /// <summary>
+    /// Backing stream for <see cref="StateStream"/>, reused for every state sent to this player.
+    /// </summary>
+    private MemoryStream _stateBuffer = new();
+
+    /// <summary>
+    /// Get an empty stream to serialize the next state into. The previous state must have been sent already.
+    /// </summary>
+    public MemoryStream GetStateBuffer()
+    {
+        // Get a new one so we don't inflate memory forever.
+        if (_stateBuffer.Capacity > MaxIdleStateBuffer && _stateBuffer.Length <= MaxIdleStateBuffer)
+            _stateBuffer = new MemoryStream();
+
+        _stateBuffer.SetLength(0);
+        return _stateBuffer;
+    }
 
     /// <summary>
     /// Whether we should force reliable sending of the <see cref="MsgState"/>.

@@ -9,6 +9,7 @@ using Robust.Shared.Log;
 using Robust.Shared.Maths;
 using Robust.Shared.Utility;
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats;
 using SixLabors.ImageSharp.PixelFormats;
 using YamlDotNet.RepresentationModel;
 
@@ -44,7 +45,7 @@ namespace Robust.Client.ResourceManagement
             var data = new LoadStepData {Path = path};
 
             LoadTextureParameters(dependencies.Resolve<IResourceManager>(), data);
-            LoadPreTextureData(dependencies.Resolve<IResourceManager>(), data);
+            LoadPreTextureData(dependencies.Resolve<IResourceManager>(), data, SixLabors.ImageSharp.Configuration.Default);
             LoadTexture(dependencies.Resolve<IClyde>(), data);
             LoadFinish(dependencies.Resolve<IResourceCache>(), data);
         }
@@ -58,11 +59,11 @@ namespace Robust.Client.ResourceManagement
             return dir.Filename.EndsWith(".rsi");
         }
 
-        internal static void LoadPreTextureData(IResourceManager cache, LoadStepData data)
+        internal static void LoadPreTextureData(IResourceManager cache, LoadStepData data, SixLabors.ImageSharp.Configuration configuration)
         {
             using (var stream = cache.ContentFileRead(data.Path))
             {
-                data.Image = Image.Load<Rgba32>(stream);
+                data.Image = Image.Load<Rgba32>(new DecoderOptions { Configuration = configuration }, stream);
             }
         }
 
@@ -134,7 +135,7 @@ namespace Robust.Client.ResourceManagement
             var data = new LoadStepData {Path = path};
 
             LoadTextureParameters(dependencies.Resolve<IResourceManager>(), data);
-            LoadPreTextureData(dependencies.Resolve<IResourceManager>(), data);
+            LoadPreTextureData(dependencies.Resolve<IResourceManager>(), data, SixLabors.ImageSharp.Configuration.Default);
 
             if (data.Image.Width == _texture.Width && data.Image.Height == _texture.Height)
             {

@@ -37,22 +37,56 @@ END TEMPLATE-->
 
 * SpawnNextToOrDrop methods have been changed to take `EntProtoId?, Entity<TransformComponent?>, Vector2 = default` instead of `string?, EntityUid, TransformComponent? null`. Because of this, some `Entity<T>`s will need to first be explicity converted into `EntityUid`s.
 * DropNextTo and anything using it will now inherit the rotation of the target instead of the target's parent.
+* Content can no longer define ref fields, or write to readonly fields of other assemblies.
+* Content can no longer write through readonly references, such as `in` parameters and `ref readonly` returns.
+* `ControlRenderArguments.Total` and `ControlRenderArguments.CoordinateTransform` are now internal.
+* `IDynamicTypeFactory` and `ISandboxHelper` can no longer create delegates.
+* Content on the client can only write files with known safe extensions to user data, and can no longer modify the client config or `/soundfonts`.
+* Malformed soundfonts from content are now rejected. User soundfonts can only be loaded from `/soundfonts`.
+* MIDI NRPN events are now ignored.
 
 ### New features
 
+* `replay_load` opens the FileDialogManager if no args are supplied.
+* Replays now have their own compression level cvar, `replay.compress_level` (default 9) instead of using `net.pvs_compress_level` (default 3).
+* `MarkupNode` is now lazy-loaded and only allocates the attributes dictionary when accessed. To avoid the allocation use `node.TryGetAttribute`.
+
+### Bugfixes
+
+* Fix clients that join just after the server starts being sent a full game state every tick until their first ack arrives.
+* Fix zstd streams and WebView reading out of bounds with misbehaving streams.
+* Fix `IFileDialogManager.SaveFile` being able to save outside of the folder the user picked when appending an extension.
+
+### Other
+
+* Fluidsynth is now loaded during the loading screen, rather than when the first instrument starts playing.
+* Updated SpaceWizards.NetSerializer to 1.2.0.
+* Exceptions from the client's user data directory no longer contain the real path on disk.
+
+### Internal
+
+* Game states are now serialized into a `MemoryStream` again that each PVS session reuses.
+* Disable pooling for ImageSharp while preloading images, saving a significant amount of memory for a running game.
+
+
+## 299.3.0
+
+### New features
+
+* `CompletionHelper` for directories now adds a trailing separator.
 * All of the map commands now have `CompletionHelpers`.
 
 ### Bugfixes
 
+* Fix RichTextEntry causing exceptions in some instances.
 * PVS no longer resends every visible entity each tick to clients whose acks take more than 20 ticks to arrive.
 
 ### Other
 
+* Contained entities no longer implicitly detach when leaving PVS range, only when containers re-enter and the contained entities are no longer present in the state. This is both a clientside optimization and an indirect bugfix.
 * Game states now only include entity deletions the player hasn't acked yet instead of every deletion since the highest ping player's last ack. Full states also no longer include deletions.
-
-### Internal
-
-*None yet*
+* `DirtyFields` no longer allocates when dirtying up to 8 fields.
+* Update lidgren to 5c62ba0f57f5f4216b7287654dfb972a3fe7ea66
 
 
 ## 299.2.2
@@ -137,6 +171,7 @@ END TEMPLATE-->
 ### Other
 
 * Test pairs now also fail on errors logged while starting up.
+* `replay.replay_tick_batchSize` (default 1MB) is now set to 16MB to further increase compression of replays.
 
 ### Internal
 

@@ -1111,8 +1111,8 @@ namespace Robust.Shared.Physics
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private Proxy BalanceStep(Proxy iA)
         {
-            ref var baseRef = ref _nodes[0];
-            ref var a = ref Unsafe.Add(ref baseRef, iA);
+            var nodes = _nodes;
+            ref var a = ref nodes[iA];
 
             if (a.IsLeaf || a.Height < 2)
             {
@@ -1125,8 +1125,8 @@ namespace Robust.Shared.Physics
             Assert(iA != iC);
             Assert(iB != iC);
 
-            ref var b = ref Unsafe.Add(ref baseRef, iB);
-            ref var c = ref Unsafe.Add(ref baseRef, iC);
+            ref var b = ref nodes[iB];
+            ref var c = ref nodes[iC];
 
             var balance = c.Height - b.Height;
 
@@ -1139,8 +1139,8 @@ namespace Robust.Shared.Physics
                 Assert(iC != iG);
                 Assert(iF != iG);
 
-                ref var f = ref Unsafe.Add(ref baseRef, iF);
-                ref var g = ref Unsafe.Add(ref baseRef, iG);
+                ref var f = ref nodes[iF];
+                ref var g = ref nodes[iG];
 
                 // A <> C
 
@@ -1155,7 +1155,7 @@ namespace Robust.Shared.Physics
                 }
                 else
                 {
-                    ref var cParent = ref Unsafe.Add(ref baseRef, c.Parent);
+                    ref var cParent = ref nodes[c.Parent];
                     if (cParent.Child1 == iA)
                     {
                         cParent.Child1 = iC;
@@ -1203,8 +1203,8 @@ namespace Robust.Shared.Physics
                 Assert(iB != iE);
                 Assert(iD != iE);
 
-                ref var d = ref Unsafe.Add(ref baseRef, iD);
-                ref var e = ref Unsafe.Add(ref baseRef, iE);
+                ref var d = ref nodes[iD];
+                ref var e = ref nodes[iE];
 
                 // A <> B
 
@@ -1219,7 +1219,7 @@ namespace Robust.Shared.Physics
                 }
                 else
                 {
-                    ref var bParent = ref Unsafe.Add(ref baseRef, b.Parent);
+                    ref var bParent = ref nodes[b.Parent];
                     if (bParent.Child1 == iA)
                     {
                         bParent.Child1 = iB;
@@ -1383,7 +1383,7 @@ namespace Robust.Shared.Physics
         {
             var stack = new GrowableStack<Proxy>(stackalloc Proxy[TreeStackSize]);
             stack.Push(_root);
-            ref var baseRef = ref _nodes[0];
+            var nodes = _nodes;
 
             while (stack.GetCount() > 0)
             {
@@ -1393,7 +1393,7 @@ namespace Robust.Shared.Physics
                     continue;
                 }
 
-                ref var node = ref Unsafe.Add(ref baseRef, nodeId);
+                ref var node = ref nodes[nodeId];
 
                 if (node.Aabb.Intersects(aabb) && (node.CategoryBits & maskBits) != 0)
                 {
@@ -1431,13 +1431,13 @@ namespace Robust.Shared.Physics
             }
 
             // erin: todo SIMD?
-            ref var firstCenter = ref centers[0];
+            var firstCenter = centers[0];
             var lowerBound = firstCenter;
             var upperBound = firstCenter;
 
             for (var i = 1; i < count; ++i)
             {
-                var offsetCenter = Unsafe.Add(ref firstCenter, i);
+                var offsetCenter = centers[i];
                 lowerBound = Vector2.Min(lowerBound, offsetCenter);
                 upperBound = Vector2.Max(upperBound, offsetCenter);
             }
@@ -1899,8 +1899,8 @@ namespace Robust.Shared.Physics
 	        var stack = new GrowableStack<Proxy>(stackalloc Proxy[TreeStackSize]);
 
 	        var nodeIndex = _root;
-            ref var baseRef = ref _nodes[0];
-	        ref var node = ref Unsafe.Add(ref baseRef, nodeIndex);
+            var nodes = _nodes;
+	        ref var node = ref nodes[nodeIndex];
 
 	        // These are the nodes that get sorted to rebuild the tree.
 	        // I'm using indices because the node pool may grow during the build.
@@ -1945,7 +1945,7 @@ namespace Robust.Shared.Physics
                         stack.Push(node.Child2);
 			        }
 
-                    node = ref Unsafe.Add(ref baseRef, nodeIndex);
+                    node = ref nodes[nodeIndex];
 
 			        // Remove doomed node
 			        FreeNode(doomedNodeIndex);
@@ -1959,7 +1959,7 @@ namespace Robust.Shared.Physics
 		        }
 
                 nodeIndex = stack.Pop();
-		        node = ref Unsafe.Add(ref baseRef, nodeIndex);
+		        node = ref nodes[nodeIndex];
 	        }
 
         #if B2_VALIDATE
@@ -1997,7 +1997,7 @@ namespace Robust.Shared.Physics
             var stack = new GrowableStack<Proxy>(stackalloc Proxy[256]);
             stack.Push(_root);
 
-            ref var baseRef = ref _nodes[0];
+            var nodes = _nodes;
             while (stack.GetCount() != 0)
             {
                 var nodeId = stack.Pop();
@@ -2006,8 +2006,7 @@ namespace Robust.Shared.Physics
                     continue;
                 }
 
-                // Skip bounds check with Unsafe.Add().
-                ref var node = ref Unsafe.Add(ref baseRef, nodeId);
+                ref var node = ref nodes[nodeId];
                 if (node.Aabb.Intersects(aabb))
                 {
                     if (node.IsLeaf)
@@ -2032,15 +2031,14 @@ namespace Robust.Shared.Physics
             var stack = new GrowableStack<Proxy>(stackalloc Proxy[256]);
             stack.Push(_root);
 
-            ref var baseRef = ref _nodes[0];
+            var nodes = _nodes;
             while (stack.GetCount() != 0)
             {
                 var nodeId = stack.Pop();
                 if (nodeId == Proxy.Free)
                     continue;
 
-                // Skip bounds check with Unsafe.Add().
-                ref var node = ref Unsafe.Add(ref baseRef, nodeId);
+                ref var node = ref nodes[nodeId];
                 if (!node.Aabb.Contains(point))
                     continue;
 
@@ -2064,7 +2062,7 @@ namespace Robust.Shared.Physics
             var stack = new GrowableStack<Proxy>(stackalloc Proxy[256]);
             stack.Push(_root);
 
-            ref var baseRef = ref _nodes[0];
+            var nodes = _nodes;
             while (stack.GetCount() != 0)
             {
                 var nodeId = stack.Pop();
@@ -2073,8 +2071,7 @@ namespace Robust.Shared.Physics
                     continue;
                 }
 
-                // Skip bounds check with Unsafe.Add().
-                ref var node = ref Unsafe.Add(ref baseRef, nodeId);
+                ref var node = ref nodes[nodeId];
                 ref var nodeAabb = ref node.Aabb;
                 if (nodeAabb.Intersects(aabb))
                 {
@@ -2121,7 +2118,7 @@ namespace Robust.Shared.Physics
 	        var segmentAABB = new Box2(Vector2.Min(p1, p2), Vector2.Max(p1, p2));
 
 	        var stack = new GrowableStack<Proxy>(stackalloc Proxy[TreeStackSize]);
-            ref var baseRef = ref _nodes[0];
+            var nodes = _nodes;
 	        stack.Push(_root);
 
 	        var subInput = input;
@@ -2135,7 +2132,7 @@ namespace Robust.Shared.Physics
 			        continue;
 		        }
 
-		        var node = Unsafe.Add(ref baseRef, nodeId);
+		        var node = nodes[nodeId];
 
 		        if (!node.Aabb.Intersects(segmentAABB))// || ( node->categoryBits & maskBits ) == 0 )
 		        {
@@ -2235,7 +2232,7 @@ namespace Robust.Shared.Physics
 
 	        var subInput = input;
 
-            ref var baseRef = ref _nodes[0];
+            var nodes = _nodes;
             var stack = new GrowableStack<Proxy>(stackalloc Proxy[TreeStackSize]);
 	        stack.Push(_root);
 
@@ -2248,7 +2245,7 @@ namespace Robust.Shared.Physics
 			        continue;
 		        }
 
-                var node = Unsafe.Add(ref baseRef, nodeId);
+                var node = nodes[nodeId];
 		        if (!node.Aabb.Intersects(totalAABB))// || ( node->categoryBits & maskBits ) == 0 )
 		        {
 			        continue;
@@ -2310,7 +2307,7 @@ namespace Robust.Shared.Physics
 
             stack.Push(_root);
 
-            ref var baseRef = ref _nodes[0];
+            var nodes = _nodes;
             while (stack.GetCount() > 0)
             {
                 var proxy = stack.Pop();
@@ -2320,7 +2317,7 @@ namespace Robust.Shared.Physics
                     continue;
                 }
 
-                ref var node = ref Unsafe.Add(ref baseRef, proxy);
+                ref var node = ref nodes[proxy];
 
                 if (!input.Intersects(node.Aabb, out var dist, out var hit))
                 {

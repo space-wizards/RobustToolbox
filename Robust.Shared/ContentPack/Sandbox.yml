@@ -19,8 +19,6 @@ AllowedVerifierErrors:
 - Constrained
 
 # EVERYTHING in these namespaces is allowed.
-# Note that, due to a historical bug in the sandbox, any namespace _prefixed_ with one of these
-# is also allowed. (For instance, RobustBats.X, or ContentFarm.Y)
 WhitelistedNamespaces:
 - Robust
 - Content
@@ -60,12 +58,38 @@ BlockedMembers:
       - "void Register(System.Type, System.Type, Robust.Shared.IoC.DependencyFactoryDelegate`1<object>, bool)"
       - "void RegisterInstance(System.Type, object, bool)"
       - "void RegisterBaseGenericLazy(System.Type, Robust.Shared.IoC.DependencyFactoryBaseGenericLazyDelegate`1<object>)"
+      - "void Clear()"
+      - "Robust.Shared.IoC.IDependencyCollection Create()"
   Robust.Shared.Reflection:
     ReflectionManager:
       Methods:
       # Content subclasses would implement [NotContentImplementable] IReflectionManager via the base class,
       # which the NotContentImplementable check deliberately exempts. The constructor stays protected
       # because unsandboxed test assemblies (e.g. SS14's Content.Tests) subclass it.
+      - "void .ctor()"
+  Robust.Shared.ContentPack:
+    IResourceManager:
+      Methods:
+      - "void AddRoot(Robust.Shared.Utility.ResPath, Robust.Shared.ContentPack.IContentRoot)"
+  Robust.Shared.Console:
+    ConsoleHost:
+      Methods:
+      - "void .ctor(bool)"
+  Robust.Shared.GameObjects:
+    EntityManager:
+      Methods:
+      - "void .ctor()"
+  Robust.Shared.Log:
+    LogManager:
+      Methods:
+      - "void .ctor()"
+  Robust.Shared.Timing:
+    GameTiming:
+      Methods:
+      - "void .ctor()"
+  Robust.Shared.Upload:
+    SharedPrototypeLoadManager:
+      Methods:
       - "void .ctor()"
 
 # The type whitelist does NOT care about which assembly types come from.
@@ -1761,9 +1785,7 @@ Types:
     IComparable: { All: True }
     IComparable`1: { All: True }
     IDisposable: { All: True }
-    IEquatable`1:
-      Methods:
-      - "bool Equals(!0)"
+    IEquatable`1: { All: True }
     IFormatProvider: { All: True }
     IFormattable: { All: True }
     ISpanFormattable: { All: True }

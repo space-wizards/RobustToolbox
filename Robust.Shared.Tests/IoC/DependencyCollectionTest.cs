@@ -1,8 +1,11 @@
 ﻿using System;
 using System.Collections;
 using System.Reflection;
+using Moq;
 using NUnit.Framework;
+using Robust.Shared.ContentPack;
 using Robust.Shared.IoC;
+using Robust.Shared.IoC.Exceptions;
 
 namespace Robust.Shared.Tests.IoC;
 
@@ -65,6 +68,37 @@ internal sealed class DependencyCollectionTest
 
         Assert.That(deps.Resolve<IDependencyCollection>(), Is.SameAs(overrideCollection));
         Assert.That(deps.ResolveType(typeof(IDependencyCollection)), Is.SameAs(overrideCollection));
+    }
+
+    [Test]
+    public void TestRegisterBlocksNonContentTypeWhenSandboxed()
+    {
+        var modLoader = new Mock<IModLoaderInternal>();
+        modLoader.SetupGet(m => m.IsSandboxed).Returns(true);
+        modLoader.Setup(m => m.IsContentAssembly(typeof(C).Assembly)).Returns(false);
+
+        var deps = new DependencyCollection();
+        deps.RegisterInstance<IModLoaderInternal>(modLoader.Object);
+        deps.BuildGraph();
+
+        Assert.That(() => deps.Register<IA, C>(), Throws.TypeOf<SandboxArgumentException>());
+    }
+
+    [Test]
+    public void TestRegisterAllowsContentTypeWhenSandboxed()
+    {
+        var modLoader = new Mock<IModLoaderInternal>();
+        modLoader.SetupGet(m => m.IsSandboxed).Returns(true);
+        modLoader.Setup(m => m.IsContentAssembly(typeof(C).Assembly)).Returns(true);
+
+        var deps = new DependencyCollection();
+        deps.RegisterInstance<IModLoaderInternal>(modLoader.Object);
+        deps.BuildGraph();
+
+        deps.Register<IA, C>();
+        deps.BuildGraph();
+
+        Assert.That(deps.Resolve<IA>(), Is.InstanceOf<C>());
     }
 
     private interface IA

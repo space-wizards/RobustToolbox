@@ -2,6 +2,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
+using Robust.Shared.Analyzers;
 using Robust.Shared.Utility;
 
 namespace Robust.Shared.ContentPack
@@ -9,6 +10,7 @@ namespace Robust.Shared.ContentPack
     /// <summary>
     ///     Common interface for mounting various things in the VFS.
     /// </summary>
+    [NotContentImplementable]
     public interface IContentRoot
     {
         /// <summary>

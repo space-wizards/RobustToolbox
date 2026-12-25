@@ -33,6 +33,18 @@ internal sealed partial class MidiManager
     internal const string PrefixUser = PrefixCommon + "USER";
     internal const string PrefixResources = PrefixCommon + "RES";
 
+    private readonly HashSet<string> _allowedDiskSoundfonts = new();
+
+    private void LoadAllowedDiskSoundfont(MidiRenderer renderer, string path)
+    {
+        lock (_allowedDiskSoundfonts)
+        {
+            _allowedDiskSoundfonts.Add(path);
+        }
+
+        renderer.LoadSoundfontDisk(path);
+    }
+
     private void LoadSoundFontSetup(MidiRenderer renderer)
     {
         _midiSawmill.Debug($"Loading fallback soundfont {FallbackSoundfont}");
@@ -50,7 +62,7 @@ internal sealed partial class MidiManager
                 try
                 {
                     _midiSawmill.Debug($"Loading OS soundfont {filepath}");
-                    renderer.LoadSoundfontDisk(filepath);
+                    LoadAllowedDiskSoundfont(renderer, filepath);
                 }
                 catch (Exception)
                 {
@@ -65,7 +77,7 @@ internal sealed partial class MidiManager
             if (File.Exists(OsxSoundfont) && SoundFont.IsSoundFont(OsxSoundfont))
             {
                 _midiSawmill.Debug($"Loading OS soundfont {OsxSoundfont}");
-                renderer.LoadSoundfontDisk(OsxSoundfont);
+                LoadAllowedDiskSoundfont(renderer, OsxSoundfont);
             }
         }
         else if (OperatingSystem.IsWindows())
@@ -73,7 +85,7 @@ internal sealed partial class MidiManager
             if (File.Exists(WindowsSoundfont) && SoundFont.IsSoundFont(WindowsSoundfont))
             {
                 _midiSawmill.Debug($"Loading OS soundfont {WindowsSoundfont}");
-                renderer.LoadSoundfontDisk(WindowsSoundfont);
+                LoadAllowedDiskSoundfont(renderer, WindowsSoundfont);
             }
         }
 
@@ -91,7 +103,7 @@ internal sealed partial class MidiManager
             else if (File.Exists(soundfontOverride) && SoundFont.IsSoundFont(soundfontOverride))
             {
                 _midiSawmill.Debug($"Loading environment variable soundfont {soundfontOverride}");
-                renderer.LoadSoundfontDisk(soundfontOverride);
+                LoadAllowedDiskSoundfont(renderer, soundfontOverride);
             }
         }
 
@@ -182,7 +194,18 @@ internal sealed partial class MidiManager
             var (prefix, value) = SplitPrefix(filename);
 
             if (!IsValidPrefix(prefix) || value == null)
+            {
+                bool allowed;
+                lock (_parent._allowedDiskSoundfonts)
+                {
+                    allowed = _parent._allowedDiskSoundfonts.Contains(filename);
+                }
+
+                if (!allowed)
+                    throw new UnauthorizedAccessException($"Loading arbitrary disk soundfont is not allowed: {filename}");
+
                 return File.OpenRead(filename);
+            }
 
             var resourceCache = _parent._resourceManager;
             var resourcePath = new ResPath(value);

@@ -10,7 +10,9 @@ namespace Robust.Shared.ContentPack
     /// <inheritdoc />
     internal sealed class WritableDirProvider : IWritableDirProvider
     {
+        private const long OpenOsWindowCooldownMs = 2000;
         private readonly bool _hideRootDir;
+        private long _lastOpenOsWindowTick = -OpenOsWindowCooldownMs;
 
         public string RootDir { get; }
 
@@ -61,8 +63,8 @@ namespace Robust.Shared.ContentPack
         /// <inheritdoc />
         public (IEnumerable<ResPath> files, IEnumerable<ResPath> directories) Find(string pattern, bool recursive = true)
         {
-            if (pattern.Contains(".."))
-                throw new InvalidOperationException($"Pattern may not contain '..'. Pattern: {pattern}.");
+            if (pattern.Contains("..") || Path.IsPathRooted(pattern))
+                throw new InvalidOperationException($"Invalid search pattern: {pattern}.");
 
             var rootLen = RootDir.Length - 1;
             var option = recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly;
@@ -78,12 +80,18 @@ namespace Robust.Shared.ContentPack
                 if (file.Contains("\\..") || file.Contains("/.."))
                     continue;
 
+                if (!Path.GetFullPath(file).StartsWith(RootDir, StringComparison.Ordinal))
+                    continue;
+
                 resFiles.Add(ResPath.FromRelativeSystemPath(file.Substring(rootLen)).ToRootedPath());
             }
 
             foreach (var dir in dirs)
             {
                 if (dir.Contains("\\..") || dir.Contains("/.."))
+                    continue;
+
+                if (!Path.GetFullPath(dir).StartsWith(RootDir, StringComparison.Ordinal))
                     continue;
 
                 resDirs.Add(ResPath.FromRelativeSystemPath(dir.Substring(rootLen)).ToRootedPath());
@@ -137,6 +145,14 @@ namespace Robust.Shared.ContentPack
 
         public void OpenOsWindow(ResPath path)
         {
+            var now = Environment.TickCount64;
+            var last = Interlocked.Read(ref _lastOpenOsWindowTick);
+            if (now - last < OpenOsWindowCooldownMs)
+                return;
+
+            if (Interlocked.CompareExchange(ref _lastOpenOsWindowTick, now, last) != last)
+                return;
+
             if (!IsDir(path))
                 path = path.Directory;
 

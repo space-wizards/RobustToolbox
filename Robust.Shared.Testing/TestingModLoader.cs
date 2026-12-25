@@ -48,6 +48,8 @@ namespace Robust.Shared.Testing
             // Nada.
         }
 
+        public bool IsSandboxed => false;
+
         public Func<string, Stream?>? VerifierExtraLoadHandler { get; set; }
 
         public void AddEngineModuleDirectory(string dir)

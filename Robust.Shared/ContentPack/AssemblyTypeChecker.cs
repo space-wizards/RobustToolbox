@@ -436,7 +436,7 @@ namespace Robust.Shared.ContentPack
                     // "" is the global namespace, not a prefix
                     var matches = allowedNamespace.Length == 0
                         ? ns.Length == 0
-                        : ns.StartsWith(allowedNamespace, StringComparison.Ordinal);
+                        : MatchesNamespacePrefix(ns, allowedNamespace);
 
                     if (matches)
                     {
@@ -603,14 +603,14 @@ namespace Robust.Shared.ContentPack
 
         private void CheckInheritance(
             SandboxConfig sandboxConfig,
-            List<(MType type, MType parent, ArraySegment<MType> interfaceImpls)> inherited,
+            List<(MType type, MType? parent, ArraySegment<MType> interfaceImpls)> inherited,
             ConcurrentBag<SandboxError> errors)
         {
             // This inheritance whitelisting primarily serves to avoid content doing funny stuff
             // by e.g. inheriting Type.
             foreach (var (type, baseType, interfaces) in inherited)
             {
-                if (!CanInherit(baseType))
+                if (baseType != null && !CanInherit(baseType))
                 {
                     errors.Add(new SandboxError($"Inheriting of type not allowed: {baseType} (by {type})"));
                 }
@@ -681,7 +681,7 @@ namespace Robust.Shared.ContentPack
             // Check if in whitelisted namespaces.
             foreach (var whNamespace in sandboxConfig.WhitelistedNamespaces)
             {
-                if (type.Namespace.StartsWith(whNamespace))
+                if (MatchesNamespacePrefix(type.Namespace, whNamespace))
                 {
                     cfg = TypeConfig.DefaultAll;
                     return true;
@@ -819,20 +819,29 @@ namespace Robust.Shared.ContentPack
                 .ToList()!;
         }
 
-        private List<(MType type, MType parent, ArraySegment<MType> interfaceImpls)> GetExternalInheritedTypes(
+        internal static bool MatchesNamespacePrefix(string ns, string prefix)
+        {
+            return ns.Equals(prefix, StringComparison.Ordinal) ||
+                   (ns.StartsWith(prefix, StringComparison.Ordinal) &&
+                    ns.Length > prefix.Length &&
+                    ns[prefix.Length] == '.');
+        }
+
+        private List<(MType type, MType? parent, ArraySegment<MType> interfaceImpls)> GetExternalInheritedTypes(
             MetadataReader reader,
             ConcurrentBag<SandboxError> errors)
         {
-            var list = new List<(MType, MType, ArraySegment<MType>)>();
+            var list = new List<(MType, MType?, ArraySegment<MType>)>();
             foreach (var typeDefHandle in reader.TypeDefinitions)
             {
                 var typeDef = reader.GetTypeDefinition(typeDefHandle);
                 ArraySegment<MType> interfaceImpls;
                 MTypeDefined type = GetTypeFromDefinition(reader, typeDefHandle);
 
-                if (!ParseInheritType(type, typeDef.BaseType, out var parent))
+                MType? parent = null;
+                if (!typeDef.BaseType.IsNil)
                 {
-                    continue;
+                    ParseInheritType(type, typeDef.BaseType, out parent);
                 }
 
                 var interfaceImplsCollection = typeDef.GetInterfaceImplementations();
@@ -857,7 +866,10 @@ namespace Robust.Shared.ContentPack
                     interfaceImpls = interfaceImpls[..i];
                 }
 
-                list.Add((type, parent, interfaceImpls));
+                if (parent != null || interfaceImpls.Count > 0)
+                {
+                    list.Add((type, parent, interfaceImpls));
+                }
             }
 
             return list;
@@ -896,19 +908,17 @@ namespace Robust.Shared.ContentPack
                         {
                             // Ensure this isn't a self-defined type.
                             // This can happen due to generics.
+                            type = default;
                             return false;
                         }
 
-                        break;
+                        return true;
 
                     default:
                         errors.Add(new SandboxError(
                             $"Unsupported BaseType of kind {handle.Kind} on type {ownerType}"));
                         return false;
                 }
-
-                type = default!;
-                return false;
             }
         }
 

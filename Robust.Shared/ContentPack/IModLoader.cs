@@ -77,6 +77,7 @@ namespace Robust.Shared.ContentPack
 
         void SetUseLoadContext(bool useLoadContext);
         void SetEnableSandboxing(bool sandboxing);
+        bool IsSandboxed { get; }
 
         Func<string, Stream?>? VerifierExtraLoadHandler { get; set; }
 

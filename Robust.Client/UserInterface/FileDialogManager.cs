@@ -91,7 +91,7 @@ internal sealed class FileDialogManager(IClydeInternal clyde) : IFileDialogManag
         }
     }
 
-    private static string AppendExtension(string name, FileDialogFilters? filters, int filterIndex)
+    internal static string AppendExtension(string name, FileDialogFilters? filters, int filterIndex)
     {
         if (filters == null || filterIndex < 0 || filterIndex >= filters.Groups.Count)
             return name;
@@ -113,7 +113,14 @@ internal sealed class FileDialogManager(IClydeInternal clyde) : IFileDialogManag
         if (File.Exists(name))
             return name;
 
-        var appended = $"{name}.{group.Extensions[0]}";
+        var defaultExt = group.Extensions[0];
+        if (!FileDialogFilters.IsValidExtension(defaultExt))
+            return name;
+
+        var appended = $"{name}.{defaultExt}";
+        if (Path.GetDirectoryName(Path.GetFullPath(appended)) != Path.GetDirectoryName(Path.GetFullPath(name)))
+            return name;
+
         return File.Exists(appended) ? name : appended;
     }
 }

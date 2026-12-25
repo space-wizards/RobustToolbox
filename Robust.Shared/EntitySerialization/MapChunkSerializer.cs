@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using Robust.Shared.GameObjects;
@@ -72,7 +72,42 @@ internal sealed class MapChunkSerializer : ITypeSerializer<MapChunk, MappingData
         var version = ((ValueDataNode?) versionNode)?.AsInt() ?? 1;
 
         // Old map files will throw an error if they do not have a rotation/mirror byte stored.
-        if (version >= 7)
+        if (version >= 8)
+        {
+            for (ushort y = 0; y < chunk.ChunkSize; y++)
+            {
+                for (ushort x = 0; x < chunk.ChunkSize; x++)
+                {
+                    TileLayerData ReadLayer()
+                    {
+                        var lid = reader.ReadInt32();
+                        var lflags = reader.ReadByte();
+                        var lvariant = reader.ReadByte();
+                        var lrot = reader.ReadByte();
+                        var lalpha = reader.ReadByte();
+                        if (lid == 0)
+                            return new TileLayerData(Tile.Empty, lalpha == 0 ? (byte)255 : lalpha);
+                        var lName = tileMap[lid];
+                        lid = tileDefinitionManager[lName].TileId;
+                        return new TileLayerData(lid, lflags, lvariant, lrot, lalpha);
+                    }
+
+                    // Sirius v8: surface + lower + onsurface + roof (8 bytes each).
+                    var surface = ReadLayer();
+                    var lower = ReadLayer();
+                    var onSurface = ReadLayer();
+                    var roof = ReadLayer();
+                    chunk.TrySetTile(x, y, surface.ToTile(), out _, out _, lower, onSurface, roof);
+                    // Sirius: restore surface alpha.
+                    if (surface.Alpha != 255 && !surface.IsEmpty)
+                    {
+                        // Set via layer API path to store alpha.
+                        chunk.TrySetTileLayer(x, y, TileLayer.Surface, surface, out _);
+                    }
+                }
+            }
+        }
+        else if (version >= 7)
         {
             for (ushort y = 0; y < chunk.ChunkSize; y++)
             {
@@ -128,7 +163,7 @@ internal sealed class MapChunkSerializer : ITypeSerializer<MapChunk, MappingData
         var gridNode = new ValueDataNode();
         root.Add("tiles", gridNode);
 
-        root.Add("version", new ValueDataNode("7"));
+        root.Add("version", new ValueDataNode("8"));
 
         gridNode.Value = SerializeTiles(value, context as EntitySerializer);
 
@@ -137,8 +172,9 @@ internal sealed class MapChunkSerializer : ITypeSerializer<MapChunk, MappingData
 
     private static string SerializeTiles(MapChunk chunk, EntitySerializer? serializer)
     {
-        // number of bytes written per tile, because sizeof(Tile) is useless.
-        const int structSize = 7;
+        // Sirius: v8 stores surface + Lower + OnSurface + Roof. 8 bytes per layer, 4 layers.
+        const int layerSize = 8; // int32 tileId + flags + variant + rotationMirroring + alpha
+        const int structSize = layerSize * 4;
 
         var nTiles = chunk.ChunkSize * chunk.ChunkSize * structSize;
         var barr = new byte[nTiles];
@@ -146,37 +182,32 @@ internal sealed class MapChunkSerializer : ITypeSerializer<MapChunk, MappingData
         using (var stream = new MemoryStream(barr))
         using (var writer = new BinaryWriter(stream))
         {
-            if (serializer == null)
+            void WriteLayer(TileLayerData layer)
             {
-                for (ushort y = 0; y < chunk.ChunkSize; y++)
+                if (serializer == null)
                 {
-                    for (ushort x = 0; x < chunk.ChunkSize; x++)
-                    {
-                        var tile = chunk.GetTile(x, y);
-                        writer.Write(tile.TypeId);
-                        writer.Write((byte) tile.Flags);
-                        writer.Write(tile.Variant);
-                        writer.Write(tile.RotationMirroring);
-                    }
+                    writer.Write(layer.TypeId);
                 }
-                return Convert.ToBase64String(barr);
+                else
+                {
+                    writer.Write(layer.IsEmpty ? 0 : serializer.GetYamlTileId(layer.TypeId));
+                }
+                writer.Write((byte) layer.Flags);
+                writer.Write(layer.Variant);
+                writer.Write(layer.RotationMirroring);
+                writer.Write(layer.Alpha);
             }
 
-            var lastTile = -1;
-            var yamlId = -1;
             for (ushort y = 0; y < chunk.ChunkSize; y++)
             {
                 for (ushort x = 0; x < chunk.ChunkSize; x++)
                 {
                     var tile = chunk.GetTile(x, y);
-                    if (tile.TypeId != lastTile)
-                        yamlId = serializer.GetYamlTileId(tile.TypeId);
-
-                    lastTile = tile.TypeId;
-                    writer.Write(yamlId);
-                    writer.Write((byte) tile.Flags);
-                    writer.Write(tile.Variant);
-                    writer.Write(tile.RotationMirroring);
+                    // Sirius: preserve surface alpha (stored separately in MapChunk).
+                    WriteLayer(chunk.GetTileLayer(x, y, TileLayer.Surface));
+                    WriteLayer(chunk.GetLower(x, y));
+                    WriteLayer(chunk.GetOnSurface(x, y));
+                    WriteLayer(chunk.GetRoof(x, y));
                 }
             }
         }
@@ -202,7 +233,12 @@ internal sealed class MapChunkSerializer : ITypeSerializer<MapChunk, MappingData
         {
             for (ushort x = 0; x < chunk.ChunkSize; x++)
             {
-                chunk.TrySetTile(x, y, source.GetTile(x, y), out _, out _);
+                chunk.TrySetTile(x, y, source.GetTile(x, y), out _, out _,
+                    source.GetLower(x, y), source.GetOnSurface(x, y), source.GetRoof(x, y));
+                // Sirius: preserve surface alpha in copy path.
+                var surface = source.GetTileLayer(x, y, TileLayer.Surface);
+                if (surface.Alpha != 255)
+                    chunk.SetSurfaceAlpha(x, y, surface.Alpha);
             }
         }
 

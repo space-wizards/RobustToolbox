@@ -62,7 +62,8 @@ public struct GridTileEnumerator : IEnumerable<TileRef>, IEnumerator<TileRef>
             var tile = chunk.GetTile(x, y);
             _index++;
 
-            if (_ignoreEmpty && tile.IsEmpty)
+            // Sirius: a cell may have lower/onSurface/roof data even with empty surface.
+            if (_ignoreEmpty && tile.IsEmpty && !chunk.HasAnyTileData(x, y))
                 continue;
 
             var gridX = x + chunkOrigin.X * _chunkSize;

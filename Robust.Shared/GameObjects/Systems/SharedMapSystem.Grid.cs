@@ -373,7 +373,7 @@ public abstract partial class SharedMapSystem
             {
                 for (ushort y = 0; y < component.ChunkSize; y++)
                 {
-                    if (!deletedChunk.TrySetTile(x, y, Tile.Empty, out var oldTile, out _))
+                    if (!deletedChunk.TrySetTile(x, y, Tile.Empty, out var oldTile, out _, default, default, default))
                         continue;
 
                     var gridIndices = deletedChunk.ChunkTileToGridTile((x, y));
@@ -392,7 +392,10 @@ public abstract partial class SharedMapSystem
         chunk.Fixtures.UnionWith(data.Fixtures);
 
         chunk.SuppressCollisionRegeneration = true;
-        DebugTools.Assert(data.TileData.Any(x => !x.IsEmpty));
+        DebugTools.Assert(data.TileData.Any(x => !x.IsEmpty) ||
+                          (data.LowerData != null && data.LowerData.Any(x => !x.IsEmpty)) ||
+                          (data.OnSurfaceData != null && data.OnSurfaceData.Any(x => !x.IsEmpty)) ||
+                          (data.RoofData != null && data.RoofData.Any(x => !x.IsEmpty)));
         DebugTools.Assert(data.TileData.Length == component.ChunkSize * component.ChunkSize);
         var changedEntry = new ValueList<TileChangedEntry>();
 
@@ -400,10 +403,19 @@ public abstract partial class SharedMapSystem
         {
             for (ushort y = 0; y < component.ChunkSize; y++)
             {
-                var tile = data.TileData[counter++];
-                if (!chunk.TrySetTile(x, y, tile, out var oldTile, out _))
+                var tile = data.TileData[counter];
+                var alpha = data.SurfaceAlphaData != null && counter < data.SurfaceAlphaData.Length
+                    ? data.SurfaceAlphaData[counter]
+                    : (byte) 255;
+                var lower = data.LowerData != null && counter < data.LowerData.Length ? data.LowerData[counter] : default;
+                var onSurface = data.OnSurfaceData != null && counter < data.OnSurfaceData.Length ? data.OnSurfaceData[counter] : default;
+                var roof = data.RoofData != null && counter < data.RoofData.Length ? data.RoofData[counter] : default;
+                counter++;
+                // Sirius: apply surface + optional layers.
+                var tileChanged = chunk.TrySetTile(x, y, tile, out var oldTile, out _, lower, onSurface, roof);
+                var alphaChanged = chunk.SetSurfaceAlpha(x, y, alpha);
+                if (!tileChanged && !alphaChanged)
                     continue;
-
 
                 var chunkIndex = new Vector2i(x, y);
                 var gridIndices = chunk.ChunkTileToGridTile(chunkIndex);
@@ -463,6 +475,14 @@ public abstract partial class SharedMapSystem
                     continue;
 
                 var tileBuffer = new Tile[component.ChunkSize * (uint) component.ChunkSize];
+                byte[]? surfaceAlpha = null;
+                TileLayerData[]? lower = null;
+                TileLayerData[]? onSurface = null;
+                TileLayerData[]? roof = null;
+                if (chunk.HasLayerData(TileLayer.Surface)) surfaceAlpha = new byte[component.ChunkSize * (uint) component.ChunkSize];
+                if (chunk.HasLayerData(TileLayer.Lower)) lower = new TileLayerData[component.ChunkSize * (uint) component.ChunkSize];
+                if (chunk.HasLayerData(TileLayer.OnSurface)) onSurface = new TileLayerData[component.ChunkSize * (uint) component.ChunkSize];
+                if (chunk.HasLayerData(TileLayer.Roof)) roof = new TileLayerData[component.ChunkSize * (uint) component.ChunkSize];
 
                 // Flatten the tile array.
                 // NetSerializer doesn't do multi-dimensional arrays.
@@ -471,7 +491,12 @@ public abstract partial class SharedMapSystem
                 {
                     for (var y = 0; y < component.ChunkSize; y++)
                     {
-                        tileBuffer[x * component.ChunkSize + y] = chunk.GetTile((ushort)x, (ushort)y);
+                        var i = x * component.ChunkSize + y;
+                        tileBuffer[i] = chunk.GetTile((ushort)x, (ushort)y);
+                        if (surfaceAlpha != null) surfaceAlpha[i] = chunk.GetTileLayer((ushort)x, (ushort)y, TileLayer.Surface).Alpha;
+                        if (lower != null) lower[i] = chunk.GetLower((ushort)x, (ushort)y);
+                        if (onSurface != null) onSurface[i] = chunk.GetOnSurface((ushort)x, (ushort)y);
+                        if (roof != null) roof[i] = chunk.GetRoof((ushort)x, (ushort)y);
                     }
                 }
 
@@ -482,7 +507,7 @@ public abstract partial class SharedMapSystem
                 if (_netManager.IsClient)
                     fixtures = new(fixtures);
 
-                chunkData.Add(index, ChunkDatum.CreateModified(tileBuffer, fixtures, chunk.CachedBounds));
+                chunkData.Add(index, ChunkDatum.CreateModified(tileBuffer, fixtures, chunk.CachedBounds, surfaceAlpha, lower, onSurface, roof));
             }
         }
 
@@ -511,12 +536,25 @@ public abstract partial class SharedMapSystem
         foreach (var (index, chunk) in GetMapChunks(uid, component))
         {
             var tileBuffer = new Tile[component.ChunkSize * (uint)component.ChunkSize];
+            byte[]? surfaceAlpha = null;
+            TileLayerData[]? lower = null;
+            TileLayerData[]? onSurface = null;
+            TileLayerData[]? roof = null;
+            if (chunk.HasLayerData(TileLayer.Surface)) surfaceAlpha = new byte[component.ChunkSize * (uint) component.ChunkSize];
+            if (chunk.HasLayerData(TileLayer.Lower)) lower = new TileLayerData[component.ChunkSize * (uint) component.ChunkSize];
+            if (chunk.HasLayerData(TileLayer.OnSurface)) onSurface = new TileLayerData[component.ChunkSize * (uint) component.ChunkSize];
+            if (chunk.HasLayerData(TileLayer.Roof)) roof = new TileLayerData[component.ChunkSize * (uint) component.ChunkSize];
 
             for (var x = 0; x < component.ChunkSize; x++)
             {
                 for (var y = 0; y < component.ChunkSize; y++)
                 {
-                    tileBuffer[x * component.ChunkSize + y] = chunk.GetTile((ushort)x, (ushort)y);
+                    var i = x * component.ChunkSize + y;
+                    tileBuffer[i] = chunk.GetTile((ushort)x, (ushort)y);
+                    if (surfaceAlpha != null) surfaceAlpha[i] = chunk.GetTileLayer((ushort)x, (ushort)y, TileLayer.Surface).Alpha;
+                    if (lower != null) lower[i] = chunk.GetLower((ushort)x, (ushort)y);
+                    if (onSurface != null) onSurface[i] = chunk.GetOnSurface((ushort)x, (ushort)y);
+                    if (roof != null) roof[i] = chunk.GetRoof((ushort)x, (ushort)y);
                 }
             }
 
@@ -527,7 +565,7 @@ public abstract partial class SharedMapSystem
             if (_netManager.IsClient)
                 fixtures = new(fixtures);
 
-            chunkData.Add(index, ChunkDatum.CreateModified(tileBuffer, fixtures, chunk.CachedBounds));
+            chunkData.Add(index, ChunkDatum.CreateModified(tileBuffer, fixtures, chunk.CachedBounds, surfaceAlpha, lower, onSurface, roof));
         }
 
         args.State = new MapGridComponentState(component.ChunkSize, chunkData, component.LastTileModifiedTick);
@@ -902,6 +940,63 @@ public abstract partial class SharedMapSystem
 
         var offset = chunk.GridTileToChunkTile(gridIndices);
         SetChunkTile(uid, grid, chunk, (ushort)offset.X, (ushort)offset.Y, tile, out _);
+    }
+
+    // Sirius: layered tile access.
+    public TileLayerData GetTileLayer(EntityUid uid, MapGridComponent grid, Vector2i gridIndices, TileLayer layer)
+    {
+        var chunkIndices = GridTileToChunkIndices(uid, grid, gridIndices);
+        if (!grid.Chunks.TryGetValue(chunkIndices, out var chunk))
+            return layer == TileLayer.Surface ? TileLayerData.Empty : TileLayerData.Empty;
+
+        var chunkTile = chunk.GridTileToChunkTile(gridIndices);
+        return chunk.GetTileLayer((ushort) chunkTile.X, (ushort) chunkTile.Y, layer);
+    }
+
+    public bool TryGetTileLayer(EntityUid uid, MapGridComponent grid, Vector2i gridIndices, TileLayer layer, out TileLayerData data)
+    {
+        var chunkIndices = GridTileToChunkIndices(uid, grid, gridIndices);
+        if (!grid.Chunks.TryGetValue(chunkIndices, out var chunk))
+        {
+            data = TileLayerData.Empty;
+            return false;
+        }
+
+        var chunkTile = chunk.GridTileToChunkTile(gridIndices);
+        data = chunk.GetTileLayer((ushort) chunkTile.X, (ushort) chunkTile.Y, layer);
+        return true;
+    }
+
+    /// <summary>
+    /// Sirius: returns the topmost existing non-roof layer data in a cell (OnSurface &gt; Surface &gt; Lower).
+    /// Used for shared cell atmosphere and collision semantics.
+    /// </summary>
+    public TileLayerData GetTopNonRoofLayer(EntityUid uid, MapGridComponent grid, Vector2i gridIndices)
+    {
+        var chunkIndices = GridTileToChunkIndices(uid, grid, gridIndices);
+        if (!grid.Chunks.TryGetValue(chunkIndices, out var chunk))
+            return TileLayerData.Empty;
+
+        var chunkTile = chunk.GridTileToChunkTile(gridIndices);
+        return chunk.GetCollisionTileData((ushort) chunkTile.X, (ushort) chunkTile.Y);
+    }
+
+    public void SetTileLayer(EntityUid uid, MapGridComponent grid, Vector2i gridIndices, TileLayer layer, TileLayerData data)
+    {
+        var chunkIndex = GridTileToChunkIndices(uid, grid, gridIndices);
+        if (!grid.Chunks.TryGetValue(chunkIndex, out var chunk))
+        {
+            if (data.IsEmpty)
+                return;
+
+            grid.Chunks[chunkIndex] = chunk = new MapChunk(chunkIndex.X, chunkIndex.Y, grid.ChunkSize)
+            {
+                LastTileModifiedTick = _timing.CurTick
+            };
+        }
+
+        var offset = chunk.GridTileToChunkTile(gridIndices);
+        SetChunkTileLayer(uid, grid, chunk, (ushort) offset.X, (ushort) offset.Y, layer, data, out _, out _);
     }
 
     public void SetTiles(EntityUid uid, MapGridComponent grid, List<(Vector2i GridIndices, Tile Tile)> tiles)
@@ -1928,7 +2023,9 @@ public abstract partial class SharedMapSystem
                     var chunkTile = chunk.GridTileToChunkTile(gridTile);
                     tile = _mapSystem.GetTileRef(_uid, _grid, chunk, (ushort)chunkTile.X, (ushort)chunkTile.Y);
 
-                    if (_ignoreEmpty && tile.Tile.IsEmpty)
+                    // Sirius: a cell may have lower/onSurface/roof data even with empty surface.
+                    if (_ignoreEmpty && tile.Tile.IsEmpty &&
+                        !chunk.HasAnyTileData((ushort) chunkTile.X, (ushort) chunkTile.Y))
                         continue;
 
                     if (_predicate == null || _predicate(tile))

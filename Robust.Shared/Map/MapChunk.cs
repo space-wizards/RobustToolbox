@@ -27,6 +27,12 @@ namespace Robust.Shared.Map
         [ViewVariables] internal readonly Tile[,] Tiles;
         private readonly SnapGridCell[,] _snapGrid;
 
+        // Sirius: optional per-cell overlay layers. Surface remains in Tiles for compatibility.
+        private byte[,]? _surfaceAlpha;
+        private TileLayerData[,]? _lowerLayer;
+        private TileLayerData[,]? _onSurfaceLayer;
+        private TileLayerData[,]? _roofLayer;
+
         /// <summary>
         /// Keeps a running count of the number of filled tiles in this chunk.
         /// </summary>
@@ -222,51 +228,330 @@ namespace Robust.Shared.Map
         /// </summary>
         internal bool TrySetTile(ushort xIndex, ushort yIndex, Tile tile, out Tile oldTile, out bool shapeChanged)
         {
-            if (xIndex >= Tiles.Length)
+            // Sirius: legacy surface-only writes preserve overlay layers and reset surface alpha to opaque.
+            var changed = TrySetTile(xIndex, yIndex, tile, out oldTile, out shapeChanged,
+                GetLower(xIndex, yIndex), GetOnSurface(xIndex, yIndex), GetRoof(xIndex, yIndex));
+            if (changed && _surfaceAlpha != null && _surfaceAlpha[xIndex, yIndex] != 255)
+            {
+                _surfaceAlpha[xIndex, yIndex] = 255;
+                CompactSurfaceAlpha();
+            }
+
+            return changed;
+        }
+
+        /// <summary>
+        /// Sirius: sets the surface tile and optional overlay layers without callbacks.
+        /// Collision/shape is driven by the topmost non-roof layer (OnSurface > Surface > Lower).
+        /// Chunk lifetime is driven by any data on any layer (including Roof).
+        /// </summary>
+        internal bool TrySetTile(ushort xIndex, ushort yIndex, Tile tile, out Tile oldTile, out bool shapeChanged,
+            TileLayerData lower, TileLayerData onSurface, TileLayerData roof)
+        {
+            if (xIndex >= ChunkSize)
                 throw new ArgumentOutOfRangeException(nameof(xIndex), "Tile indices out of bounds.");
 
-            if (yIndex >= Tiles.Length)
+            if (yIndex >= ChunkSize)
                 throw new ArgumentOutOfRangeException(nameof(yIndex), "Tile indices out of bounds.");
 
             shapeChanged = false;
 
             ref var tileRef = ref Tiles[xIndex, yIndex];
-            if (tileRef == tile)
+            var oldLower = GetLower(xIndex, yIndex);
+            var oldOnSurface = GetOnSurface(xIndex, yIndex);
+            var oldRoof = GetRoof(xIndex, yIndex);
+
+            var oldCollision = GetCollisionTileData(tileRef, oldLower, oldOnSurface);
+            var newCollision = GetCollisionTileData(tile, lower, onSurface);
+            var oldHasAny = !tileRef.IsEmpty || !oldLower.IsEmpty || !oldOnSurface.IsEmpty || !oldRoof.IsEmpty;
+            var newHasAny = !tile.IsEmpty || !lower.IsEmpty || !onSurface.IsEmpty || !roof.IsEmpty;
+
+            var layersChanged = !oldLower.Equals(lower) || !oldOnSurface.Equals(onSurface) || !oldRoof.Equals(roof);
+            if (tileRef == tile && !layersChanged)
             {
                 oldTile = default;
                 return false;
             }
 
-            if (tileRef.IsEmpty)
-            {
-                if (!tile.IsEmpty)
-                {
-                    FilledTiles += 1;
-                    shapeChanged = true;
-                }
-            }
-            else if (tile.IsEmpty)
-            {
-                FilledTiles -= 1;
+            if (oldHasAny != newHasAny)
+                FilledTiles += newHasAny ? 1 : -1;
+
+            if (oldCollision.IsEmpty != newCollision.IsEmpty)
                 shapeChanged = true;
-            }
 
             DebugTools.Assert(FilledTiles >= 0);
 
             oldTile = tileRef;
             tileRef = tile;
+            TrySetLayerDataInternal(xIndex, yIndex, lower, onSurface, roof);
             ValidateChunk();
             return true;
+        }
+
+        internal static TileLayerData GetCollisionTileData(Tile surface, TileLayerData lower, TileLayerData onSurface)
+        {
+            if (!onSurface.IsEmpty)
+                return onSurface;
+            if (!surface.IsEmpty)
+                return new TileLayerData(surface, 255);
+            return lower;
+        }
+
+        internal TileLayerData GetCollisionTileData(ushort xIndex, ushort yIndex)
+        {
+            return GetCollisionTileData(Tiles[xIndex, yIndex], GetLower(xIndex, yIndex), GetOnSurface(xIndex, yIndex));
+        }
+
+        internal bool HasAnyTileData(ushort xIndex, ushort yIndex)
+        {
+            return !Tiles[xIndex, yIndex].IsEmpty || !GetLower(xIndex, yIndex).IsEmpty ||
+                   !GetOnSurface(xIndex, yIndex).IsEmpty || !GetRoof(xIndex, yIndex).IsEmpty;
+        }
+
+        internal bool TrySetTileLayer(ushort xIndex, ushort yIndex, TileLayer layer, TileLayerData data, out TileLayerData oldData)
+        {
+            if (xIndex >= ChunkSize)
+                throw new ArgumentOutOfRangeException(nameof(xIndex), "Tile indices out of bounds.");
+
+            if (yIndex >= ChunkSize)
+                throw new ArgumentOutOfRangeException(nameof(yIndex), "Tile indices out of bounds.");
+
+            if (layer == TileLayer.Surface)
+            {
+                var oldTile = Tiles[xIndex, yIndex];
+                oldData = new TileLayerData(oldTile, _surfaceAlpha == null ? (byte)255 : _surfaceAlpha[xIndex, yIndex]);
+                var changed = TrySetTile(xIndex, yIndex, data.ToTile(), out _, out _,
+                    GetLower(xIndex, yIndex), GetOnSurface(xIndex, yIndex), GetRoof(xIndex, yIndex));
+                // Sirius: store surface alpha separately (Tile has no alpha field).
+                var newAlpha = data.IsEmpty ? (byte)255 : data.Alpha;
+                if (_surfaceAlpha == null && newAlpha != 255)
+                {
+                    _surfaceAlpha = new byte[ChunkSize, ChunkSize];
+                    // Default byte[,] is zero-filled; 0 would make all other surface tiles fully transparent.
+                    for (ushort ax = 0; ax < ChunkSize; ax++)
+                    for (ushort ay = 0; ay < ChunkSize; ay++)
+                        _surfaceAlpha[ax, ay] = 255;
+                }
+                if (_surfaceAlpha != null)
+                {
+                    if (_surfaceAlpha[xIndex, yIndex] != newAlpha)
+                    {
+                        _surfaceAlpha[xIndex, yIndex] = newAlpha;
+                        changed = true;
+                    }
+                    CompactSurfaceAlpha();
+                }
+                return changed;
+            }
+
+            var arr = GetLayerArray(layer);
+            var oldHadAny = HasAnyTileData(xIndex, yIndex);
+            if (arr == null)
+            {
+                oldData = TileLayerData.Empty;
+                if (data.IsEmpty)
+                    return false;
+
+                arr = new TileLayerData[ChunkSize, ChunkSize];
+                SetLayerArray(layer, arr);
+                arr[xIndex, yIndex] = data;
+                var newHadAny = HasAnyTileData(xIndex, yIndex);
+                if (oldHadAny != newHadAny)
+                    FilledTiles += newHadAny ? 1 : -1;
+                DebugTools.Assert(FilledTiles >= 0);
+                return true;
+            }
+
+            oldData = arr[xIndex, yIndex];
+            if (oldData == data)
+                return false;
+
+            arr[xIndex, yIndex] = data;
+            CompactLayers();
+            var nowHasAny = HasAnyTileData(xIndex, yIndex);
+            if (oldHadAny != nowHasAny)
+                FilledTiles += nowHasAny ? 1 : -1;
+            DebugTools.Assert(FilledTiles >= 0);
+            return true;
+        }
+
+        private void CompactSurfaceAlpha()
+        {
+            if (_surfaceAlpha == null)
+                return;
+            foreach (var a in _surfaceAlpha)
+            {
+                if (a != 255)
+                    return;
+            }
+            _surfaceAlpha = null;
+        }
+
+        internal TileLayerData GetTileLayer(ushort xIndex, ushort yIndex, TileLayer layer)
+        {
+            if (xIndex >= ChunkSize)
+                throw new ArgumentOutOfRangeException(nameof(xIndex), "Tile indices out of bounds.");
+
+            if (yIndex >= ChunkSize)
+                throw new ArgumentOutOfRangeException(nameof(yIndex), "Tile indices out of bounds.");
+
+            if (layer == TileLayer.Surface)
+                return new TileLayerData(Tiles[xIndex, yIndex], _surfaceAlpha == null ? (byte)255 : _surfaceAlpha[xIndex, yIndex]);
+
+            var arr = GetLayerArray(layer);
+            return arr == null ? TileLayerData.Empty : arr[xIndex, yIndex];
+        }
+
+        internal TileLayerData GetLower(ushort xIndex, ushort yIndex) => GetTileLayer(xIndex, yIndex, TileLayer.Lower);
+        internal TileLayerData GetOnSurface(ushort xIndex, ushort yIndex) => GetTileLayer(xIndex, yIndex, TileLayer.OnSurface);
+        internal TileLayerData GetRoof(ushort xIndex, ushort yIndex) => GetTileLayer(xIndex, yIndex, TileLayer.Roof);
+
+        internal bool HasLayerData(TileLayer layer)
+        {
+            // Sirius: surface alpha lives in its own sparse array.
+            return layer == TileLayer.Surface ? _surfaceAlpha != null : GetLayerArray(layer) != null;
+        }
+
+        // Sirius: used when applying authoritative chunk state over the network.
+        internal bool SetSurfaceAlpha(ushort xIndex, ushort yIndex, byte alpha)
+        {
+            if (alpha == 255 && _surfaceAlpha == null)
+                return false;
+
+            if (_surfaceAlpha == null)
+            {
+                _surfaceAlpha = new byte[ChunkSize, ChunkSize];
+                for (ushort ax = 0; ax < ChunkSize; ax++)
+                for (ushort ay = 0; ay < ChunkSize; ay++)
+                    _surfaceAlpha[ax, ay] = 255;
+            }
+
+            if (_surfaceAlpha[xIndex, yIndex] == alpha)
+                return false;
+
+            _surfaceAlpha[xIndex, yIndex] = alpha;
+            CompactSurfaceAlpha();
+            return true;
+        }
+
+        private TileLayerData[,]? GetLayerArray(TileLayer layer)
+        {
+            return layer switch
+            {
+                TileLayer.Lower => _lowerLayer,
+                TileLayer.OnSurface => _onSurfaceLayer,
+                TileLayer.Roof => _roofLayer,
+                _ => null
+            };
+        }
+
+        private ref TileLayerData GetLayerRef(TileLayer layer, ushort xIndex, ushort yIndex, bool create)
+        {
+            switch (layer)
+            {
+                case TileLayer.Lower:
+                    _lowerLayer ??= create ? new TileLayerData[ChunkSize, ChunkSize] : _lowerLayer;
+                    if (_lowerLayer == null)
+                        return ref TileLayerDataEmptyRef();
+                    return ref _lowerLayer[xIndex, yIndex];
+                case TileLayer.OnSurface:
+                    _onSurfaceLayer ??= create ? new TileLayerData[ChunkSize, ChunkSize] : _onSurfaceLayer;
+                    if (_onSurfaceLayer == null)
+                        return ref TileLayerDataEmptyRef();
+                    return ref _onSurfaceLayer[xIndex, yIndex];
+                case TileLayer.Roof:
+                    _roofLayer ??= create ? new TileLayerData[ChunkSize, ChunkSize] : _roofLayer;
+                    if (_roofLayer == null)
+                        return ref TileLayerDataEmptyRef();
+                    return ref _roofLayer[xIndex, yIndex];
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(layer), layer, "Unknown tile layer.");
+            }
+        }
+
+        private static TileLayerData _emptyLayerData = TileLayerData.Empty;
+        private static ref TileLayerData TileLayerDataEmptyRef() => ref _emptyLayerData;
+
+        private bool TrySetLayerDataInternal(ushort xIndex, ushort yIndex, TileLayerData lower, TileLayerData onSurface, TileLayerData roof)
+        {
+            var changed = false;
+            changed |= SetLayerValue(TileLayer.Lower, xIndex, yIndex, lower);
+            changed |= SetLayerValue(TileLayer.OnSurface, xIndex, yIndex, onSurface);
+            changed |= SetLayerValue(TileLayer.Roof, xIndex, yIndex, roof);
+            CompactLayers();
+            return changed;
+        }
+
+        private bool SetLayerValue(TileLayer layer, ushort xIndex, ushort yIndex, TileLayerData value)
+        {
+            var arr = GetLayerArray(layer);
+            if (arr == null)
+            {
+                if (value.IsEmpty)
+                    return false;
+
+                arr = new TileLayerData[ChunkSize, ChunkSize];
+                SetLayerArray(layer, arr);
+                arr[xIndex, yIndex] = value;
+                return true;
+            }
+
+            if (arr[xIndex, yIndex] == value)
+                return false;
+
+            arr[xIndex, yIndex] = value;
+            return true;
+        }
+
+        private void SetLayerArray(TileLayer layer, TileLayerData[,]? value)
+        {
+            switch (layer)
+            {
+                case TileLayer.Lower:
+                    _lowerLayer = value;
+                    break;
+                case TileLayer.OnSurface:
+                    _onSurfaceLayer = value;
+                    break;
+                case TileLayer.Roof:
+                    _roofLayer = value;
+                    break;
+            }
+        }
+
+        private void CompactLayers()
+        {
+            CompactLayer(TileLayer.Lower);
+            CompactLayer(TileLayer.OnSurface);
+            CompactLayer(TileLayer.Roof);
+        }
+
+        private void CompactLayer(TileLayer layer)
+        {
+            var arr = GetLayerArray(layer);
+            if (arr == null)
+                return;
+
+            foreach (var t in arr)
+            {
+                if (!t.IsEmpty)
+                    return;
+            }
+
+            SetLayerArray(layer, null);
         }
 
         [Conditional("DEBUG")]
         public void ValidateChunk()
         {
             var totalFilled = 0;
-            foreach (var t in Tiles)
+            for (ushort x = 0; x < ChunkSize; x++)
             {
-                if (!t.IsEmpty)
-                    totalFilled += 1;
+                for (ushort y = 0; y < ChunkSize; y++)
+                {
+                    if (!GetCollisionTileData(x, y).IsEmpty)
+                        totalFilled += 1;
+                }
             }
             DebugTools.Assert(totalFilled == FilledTiles);
         }

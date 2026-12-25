@@ -28,7 +28,8 @@ namespace Robust.Shared.Map
 
                 for (ushort x = 0; x < chunk.ChunkSize; x++)
                 {
-                    if (!chunk.GetTile(x, y).IsEmpty)
+                    // Sirius: collision is driven by topmost non-roof layer.
+                    if (!chunk.GetCollisionTileData(x, y).IsEmpty)
                     {
                         running = true;
                         continue;

@@ -60,6 +60,10 @@ public sealed partial class TileSpawningUIController : UIController, IOnSystemCh
         system.MirroredChanged -= OnMirroredChanged;
     }
 
+    // Sirius
+    private byte _selectedLayer = 1;
+    private byte _selectedAlpha = 255;
+
     private void StartTilePlacement(int tileType)
     {
         if (_window == null || _window.Disposed)
@@ -70,7 +74,10 @@ public sealed partial class TileSpawningUIController : UIController, IOnSystemCh
             PlacementOption = nameof(AlignTileAny),
             TileType = tileType,
             Range = 400,
-            IsTile = true
+            IsTile = true,
+            // Sirius
+            TileLayer = _selectedLayer,
+            TileAlpha = _selectedAlpha,
         };
 
         _currentTileType = tileType;
@@ -151,6 +158,32 @@ public sealed partial class TileSpawningUIController : UIController, IOnSystemCh
         _window.RotationLabel.FontColorOverride = _mirrorableTile ? Color.White : Color.Gray;
         _window.MirroredButton.Pressed = _mirroredTile;
         _window.MirroredButton.OnToggled += OnTileMirroredToggled;
+
+        // Sirius: layer selector + alpha slider.
+        _window.LayerButton.Clear();
+        _window.LayerButton.AddItem("Нижний (Lower)", 0);
+        _window.LayerButton.AddItem("Поверхность (Surface)", 1);
+        _window.LayerButton.AddItem("На поверхности (OnSurface)", 2);
+        _window.LayerButton.AddItem("Крыша (Roof)", 3);
+        _window.LayerButton.SelectId((int)_selectedLayer);
+        _window.LayerButton.OnItemSelected += args =>
+        {
+            _selectedLayer = (byte) args.Id;
+            _window.LayerButton.SelectId(args.Id);
+            if (_currentTileType != null)
+                StartTilePlacement(_currentTileType.Value);
+        };
+
+        _window.AlphaSlider.Value = _selectedAlpha;
+        _window.AlphaLabel.Text = _selectedAlpha.ToString();
+        _window.AlphaSlider.OnValueChanged += args =>
+        {
+            _selectedAlpha = (byte) Math.Clamp((int) args.Value, 0, 255);
+            _window.AlphaLabel.Text = _selectedAlpha.ToString();
+            if (_currentTileType != null)
+                StartTilePlacement(_currentTileType.Value);
+        };
+
         BuildTileList();
     }
 

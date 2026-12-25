@@ -783,6 +783,9 @@ namespace Robust.Client.Placement
                     CreateGrid = CreateGrid,
                     ContinueDrag = continueDrag,
                     Coordinates = netCoordinates,
+                    // Sirius
+                    TileLayer = CurrentPermission.TileLayer,
+                    TileAlpha = CurrentPermission.TileAlpha,
                 });
             }
             else

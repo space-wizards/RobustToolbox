@@ -109,7 +109,7 @@ internal abstract class TransferImplWebSocket : BaseTransferImpl
     {
         while (!cancel.IsCancellationRequested)
         {
-            var buf = ArrayPool<byte>.Shared.Rent(BufferSize);
+            var buf = new byte[BufferSize];
             var result = await ws.ReceiveAsync(buf.AsMemory(), cancel).ConfigureAwait(false);
 
             BaseTransferManager.ReceivedDataMetrics.Inc(result.Count);

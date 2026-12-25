@@ -521,7 +521,7 @@ internal sealed partial class MidiRenderer : IMidiRenderer
                 {
                     var value = state.Controllers.AsSpan[channel].AsSpan[controller];
 
-                    if (value == _synth.GetCC(channel, controller))
+                    if (IsNrpnSelect(controller) || value == _synth.GetCC(channel, controller))
                         continue;
 
                     try
@@ -551,6 +551,15 @@ internal sealed partial class MidiRenderer : IMidiRenderer
             // Sorry PJB, I have to copy it.
             _rendererState = state;
         }
+    }
+
+    /// <summary>
+    ///     NRPNs can make Fluidsynth read samples out of bounds.
+    /// </summary>
+    // TODO: Remove once Fluidsynth is at least 2.6.4.
+    internal static bool IsNrpnSelect(int controller)
+    {
+        return controller is 98 or 99;
     }
 
     private void SendMidiEvent(RobustMidiEvent midiEvent)
@@ -606,6 +615,9 @@ internal sealed partial class MidiRenderer : IMidiRenderer
                     case RobustMidiCommand.ControlChange:
                         // CC0 is bank selection
                         if (midiEvent.Control == 0x0 && DisableProgramChangeEvent)
+                            break;
+
+                        if (IsNrpnSelect(midiEvent.Control))
                             break;
 
                         _rendererState.Controllers.AsSpan[midiEvent.Channel].AsSpan[midiEvent.Control] = midiEvent.Value;

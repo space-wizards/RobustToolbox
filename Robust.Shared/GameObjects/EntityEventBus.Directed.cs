@@ -215,10 +215,13 @@ namespace Robust.Shared.GameObjects
 
         public void RaiseLocalEvent(EntityUid uid, ref object args, bool broadcast = false)
         {
-            var type = args.GetType();
-            ref var unitRef = ref ExtractUnitRef(ref args, type);
+            // Handlers could replace the caller's object with another type mid-dispatch, so raise on a copy.
+            var copy = args;
+            var type = copy.GetType();
+            ref var unitRef = ref ExtractUnitRef(ref copy, type);
 
             RaiseLocalEventCore(uid, ref unitRef, type, broadcast);
+            args = copy;
         }
 
         private void RaiseLocalEventCore(EntityUid uid, ref Unit unitRef, Type type, bool broadcast)

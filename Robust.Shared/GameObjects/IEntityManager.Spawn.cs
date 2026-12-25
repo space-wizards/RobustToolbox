@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -62,7 +63,7 @@ public partial interface IEntityManager
 
     /// <summary>
     /// Attempts to spawn an entity inside of a container. If it fails to insert into the container, it will
-    /// instead drop the entity next to the target (see <see cref="SpawnNextToOrDrop"/>).
+    /// instead drop the entity next to the target (see <see cref="SpawnNextToOrDrop(EntProtoId?,Entity{TransformComponent?},Vector2,ComponentRegistry)"/>).
     /// </summary>
     EntityUid SpawnInContainerOrDrop(
         string? protoName,
@@ -85,12 +86,20 @@ public partial interface IEntityManager
     /// <summary>
     /// Attempts to spawn an entity adjacent to some other target entity. If the target entity is in
     /// a container, this will attempt to insert the spawned entity into the same container. If the insertion fails,
-    /// the entity is deleted. If the entity is not in a container, this behaves like <see cref="SpawnNextToOrDrop"/>.
+    /// the entity is deleted. If the entity is not in a container, this behaves like <see cref="SpawnNextToOrDrop(EntProtoId?,Entity{TransformComponent?},Vector2,ComponentRegistry)"/>.
     /// </summary>
     bool TrySpawnNextTo(
         string? protoName,
         EntityUid target,
         [NotNullWhen(true)] out EntityUid? uid,
+        TransformComponent? xform = null,
+        ComponentRegistry? overrides = null);
+
+    /// <inheritdoc cref="SpawnNextToOrDrop(EntProtoId?,Entity{TransformComponent?},Vector2,ComponentRegistry)"/>
+    [Obsolete($"Call version with {nameof(EntProtoId)}, {nameof(Entity<>)}<{nameof(TransformComponent)}?>, and {nameof(Vector2)}. Some cases of this warning may be correctly converted when this method is removed.")]
+    EntityUid SpawnNextToOrDrop(
+        string? protoName,
+        EntityUid target,
         TransformComponent? xform = null,
         ComponentRegistry? overrides = null);
 
@@ -100,8 +109,8 @@ public partial interface IEntityManager
     /// instead attempt to spawn the entity next to the target's parent.
     /// </summary>
     EntityUid SpawnNextToOrDrop(
-        string? protoName,
-        EntityUid target,
-        TransformComponent? xform = null,
+        EntProtoId? protoName,
+        Entity<TransformComponent?> target,
+        Vector2 offset = default,
         ComponentRegistry? overrides = null);
 }

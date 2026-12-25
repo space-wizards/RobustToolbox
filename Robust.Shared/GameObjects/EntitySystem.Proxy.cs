@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using JetBrains.Annotations;
 using Robust.Shared.Containers;
@@ -8,7 +9,6 @@ using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
-using Robust.Shared.Utility;
 
 namespace Robust.Shared.GameObjects;
 
@@ -1309,7 +1309,8 @@ public partial class EntitySystem
         return EntityManager.TrySpawnNextTo(protoName, target, out uid, xform, overrides);
     }
 
-    /// <inheritdoc cref="IEntityManager.SpawnNextToOrDrop" />
+    /// <inheritdoc cref="IEntityManager.SpawnNextToOrDrop(string?,EntityUid,TransformComponent?,ComponentRegistry?)" />
+    [Obsolete($"Call version with {nameof(EntProtoId)}, {nameof(Entity<>)}<{nameof(TransformComponent)}?>, and {nameof(Vector2)}. Some cases of this warning may be correctly converted when this method is removed.")]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     [ProxyFor(typeof(EntityManager))]
     protected EntityUid SpawnNextToOrDrop(
@@ -1319,6 +1320,18 @@ public partial class EntitySystem
         ComponentRegistry? overrides = null)
     {
         return EntityManager.SpawnNextToOrDrop(protoName, target, xform, overrides);
+    }
+
+    /// <inheritdoc cref="IEntityManager.SpawnNextToOrDrop(EntProtoId?,Entity{TransformComponent?},Vector2,ComponentRegistry)" />
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [ProxyFor(typeof(EntityManager))]
+    protected EntityUid SpawnNextToOrDrop(
+        EntProtoId? protoName,
+        Entity<TransformComponent?> target,
+        Vector2 offset = default,
+        ComponentRegistry? overrides = null)
+    {
+        return EntityManager.SpawnNextToOrDrop(protoName, target, offset, overrides);
     }
 
     /// <inheritdoc cref="IEntityManager.SpawnInContainerOrDrop" />
@@ -1402,7 +1415,8 @@ public partial class EntitySystem
         return EntityManager.PredictedTrySpawnNextTo(protoName, target, out uid, xform, overrides);
     }
 
-    /// <inheritdoc cref="IEntityManager.SpawnNextToOrDrop" />
+    /// <inheritdoc cref="IEntityManager.SpawnNextToOrDrop(string?,EntityUid,TransformComponent?,ComponentRegistry?)" />
+    [Obsolete($"Call version with {nameof(EntProtoId)}, {nameof(Entity<>)}<{nameof(TransformComponent)}?>, and {nameof(Vector2)}. Some cases of this warning may be correctly converted when this method is removed.")]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     [ProxyFor(typeof(EntityManager))]
     protected EntityUid PredictedSpawnNextToOrDrop(
@@ -1412,6 +1426,18 @@ public partial class EntitySystem
         ComponentRegistry? overrides = null)
     {
         return EntityManager.PredictedSpawnNextToOrDrop(protoName, target, xform, overrides);
+    }
+
+    /// <inheritdoc cref="IEntityManager.SpawnNextToOrDrop(EntProtoId?,Entity{TransformComponent?},Vector2,ComponentRegistry)" />
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [ProxyFor(typeof(EntityManager))]
+    protected EntityUid PredictedSpawnNextToOrDrop(
+        EntProtoId? protoName,
+        Entity<TransformComponent?> target,
+        Vector2 offset = default,
+        ComponentRegistry? overrides = null)
+    {
+        return EntityManager.PredictedSpawnNextToOrDrop(protoName, target, offset, overrides);
     }
 
     /// <inheritdoc cref="IEntityManager.SpawnInContainerOrDrop" />

@@ -2,9 +2,9 @@
     <Import Project="..\MSBuild\Robust.Engine.props" />
 
     <PropertyGroup>
-      <TargetFramework>net10.0</TargetFramework>
+      <TargetFramework>net11.0</TargetFramework>
       <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
-      <LangVersion>8.0</LangVersion>
+      <LangVersion>15</LangVersion>
       <Nullable>enable</Nullable>
     </PropertyGroup>
 

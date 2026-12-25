@@ -19,7 +19,8 @@ namespace Robust.Shared.ContentPack
         {
             "", ".bak", ".bin", ".bmp", ".csv", ".dat", ".dls", ".flac", ".ftl", ".gif", ".jpeg", ".jpg", ".json",
             ".log", ".md", ".mid", ".midi", ".mp3", ".ogg", ".old", ".png", ".rsi", ".sav", ".sf2", ".sf3", ".swsl",
-            ".tga", ".tmp", ".toml", ".txt", ".wav", ".webp", ".yaml", ".yml", ".zip", ".zst", ".zstd"
+            ".tga", ".tmp", ".toml", ".txt", ".wav", ".webp", ".yaml", ".yml", ".zip", ".zst", ".zstd",
+            ".asc", ".sig", ".gpg", ".pgp", ".age"
         };
 
         // Matches 8.3 names, which are aliases for other files on Windows.

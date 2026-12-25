@@ -49,6 +49,7 @@ END TEMPLATE-->
 
 ### Other
 
+* Fluidsynth is now loaded during the loading screen, rather than when the first instrument starts playing.
 * Updated SpaceWizards.NetSerializer to 1.2.0.
 
 ### Internal

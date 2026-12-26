@@ -237,6 +237,7 @@ namespace Robust.Shared.GameObjects
         : EntityEventArgs
     {
         public readonly NetEntity Entity = entity;
+        [NetValidate]
         public readonly BoundUserInterfaceMessage Message = message;
         public readonly Enum UiKey = uiKey;
     }

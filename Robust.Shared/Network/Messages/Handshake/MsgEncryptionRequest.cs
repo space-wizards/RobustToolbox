@@ -18,8 +18,10 @@ namespace Robust.Shared.Network.Messages.Handshake
         public override void ReadFromBuffer(NetIncomingMessage buffer, IRobustSerializer serializer)
         {
             var tokenLength = buffer.ReadVariableInt32();
+            buffer.AssertAtLeastSize(tokenLength);
             VerifyToken = buffer.ReadBytes(tokenLength);
             var keyLength = buffer.ReadVariableInt32();
+            buffer.AssertAtLeastSize(keyLength);
             PublicKey = buffer.ReadBytes(keyLength);
             WantHwid = buffer.ReadBoolean();
         }

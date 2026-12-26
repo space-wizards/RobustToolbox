@@ -1,12 +1,16 @@
 using NetSerializer;
 using Robust.Shared.IoC;
 using System;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Reflection;
+using Robust.Shared.Configuration;
+using Robust.Shared.GameObjects;
 using System.Threading;
 using System.Threading.Tasks;
 using Robust.Shared.Log;
@@ -19,8 +23,11 @@ namespace Robust.Shared.Serialization
     internal abstract partial class RobustSerializer : IRobustSerializerInternal
     {
         [Dependency] private IReflectionManager _reflectionManager = default!;
+        [Dependency] private IConfigurationManager _configuration = default!;
         [Dependency] protected IRobustMappedStringSerializer MappedStringSerializer = default!;
         [Dependency] private ILogManager _logManager = default!;
+        [Dependency] private INetValidationManager _netValidation = default!;
+        [Dependency] private IEntityManager _entityManager = default!;
 
         private readonly Dictionary<Type, Dictionary<string, Type?>> _cachedSerialized = new();
 
@@ -30,8 +37,11 @@ namespace Robust.Shared.Serialization
         private Serializer _serializer = default!;
 
         private HashSet<Type> _serializableTypes = default!;
+        private FrozenDictionary<uint, Type> _serializedTypeIds = FrozenDictionary<uint, Type>.Empty;
         private bool _initialized;
         private SerializerFloatFlags _floatFlags;
+
+        public IEntityManager EntityManager => _entityManager;
 
         private static Type[] AlwaysNetSerializable => new[]
         {
@@ -114,6 +124,7 @@ namespace Robust.Shared.Serialization
 
             var settings = new Settings
             {
+                MaxCollectionLength = Math.Max(0, _configuration.GetCVar(CVars.NetSerializerMaxCollectionLength)),
                 CustomTypeSerializers = new[]
                 {
                     MappedStringSerializer.TypeSerializer,
@@ -136,7 +147,10 @@ namespace Robust.Shared.Serialization
             }
 
             _serializer = new Serializer(types, settings);
-            _serializableTypes = new HashSet<Type>(_serializer.GetTypeMap().Keys);
+            var typeMap = _serializer.GetTypeMap();
+            _serializableTypes = new HashSet<Type>(typeMap.Keys);
+            _serializedTypeIds = typeMap.ToFrozenDictionary(pair => pair.Value, pair => pair.Key);
+            _netValidation.RegisterTypes(_serializableTypes);
             LogSzr.Info($"Serializer Types Hash: {_serializer.GetSHA256()}");
         }
 
@@ -177,6 +191,7 @@ namespace Robust.Shared.Serialization
         {
             var start = StartMeasureStats(stream);
             _serializer.Serialize(stream, toSerialize);
+            ValidateSerialized(stream, start, toSerialize);
             EndMeasureSerialize(stream, start, toSerialize.GetType());
         }
 
@@ -197,6 +212,7 @@ namespace Robust.Shared.Serialization
         {
             var start = StartMeasureStats(stream);
             _serializer.DeserializeDirect(stream, out value);
+            _netValidation.ValidateObject(value);
             EndMeasureDeserialize(stream, start, typeof(T));
         }
 
@@ -204,9 +220,33 @@ namespace Robust.Shared.Serialization
         {
             var start = StartMeasureStats(stream);
             var result = _serializer.Deserialize(stream);
+            ValidateSerialized(stream, start, result);
             EndMeasureDeserialize(stream, start, result.GetType());
 
             return result;
+        }
+
+        public bool TryGetSerializedType(Stream stream, [NotNullWhen(true)] out Type? type)
+        {
+            if (!stream.CanSeek)
+                throw new ArgumentException("Stream must be seekable.", nameof(stream));
+
+            var position = stream.Position;
+
+            try
+            {
+                Primitives.ReadPrimitive(stream, out uint id);
+                return _serializedTypeIds.TryGetValue(id, out type);
+            }
+            finally
+            {
+                stream.Position = position;
+            }
+        }
+
+        public void ValidateSerializedSize(Type type, int bytes)
+        {
+            _netValidation.ValidateSerializedSize(type, bytes);
         }
 
         public bool CanSerialize(Type type)
@@ -226,6 +266,14 @@ namespace Robust.Shared.Serialization
 
             assigned[serializedTypeName] = null;
             return null;
+        }
+
+        private void ValidateSerialized(Stream stream, long start, object value)
+        {
+            if (stream.CanSeek)
+                _netValidation.ValidateObject(value, (int) (stream.Position - start));
+            else
+                _netValidation.ValidateObject(value);
         }
 
         private static long StartMeasureStats(Stream stream)

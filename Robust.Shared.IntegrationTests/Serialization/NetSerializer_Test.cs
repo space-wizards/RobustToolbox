@@ -16,6 +16,54 @@ namespace Robust.UnitTesting.Shared.Serialization
     [Parallelizable(ParallelScope.All)]
     internal sealed class NetSerializer_Test
     {
+        [Serializable]
+        private sealed class LengthLimitedPayload
+        {
+            [NetMaxLength(2)]
+            public string Value = string.Empty;
+        }
+
+        // Takes no space in the stream, so the length of a list of these can only be checked against the limit.
+        [Serializable]
+        private struct EmptyPayload
+        {
+        }
+
+        [Serializable]
+        [NetMaxSize(2)]
+        private sealed class SizeLimitedPayload
+        {
+        }
+
+        [Serializable]
+        private sealed class CollectionsPayload
+        {
+            [NetMaxLength(2)]
+            public HashSet<int>? Set;
+
+            [NetMaxLength(2)]
+            public Dictionary<int, int>? Dictionary;
+
+            [NetMaxLength(2)]
+            public IReadOnlyList<int>? Interface;
+        }
+
+        [Serializable]
+        private sealed class NoLengthPayload
+        {
+            [NetMaxLength(2)]
+            public int Value;
+        }
+
+        [Serializable]
+        private sealed class WrapperPayload
+        {
+            [NetValidate]
+            public object? Nested;
+
+            public object? Unchecked;
+        }
+
         public static readonly List<int>?[] ListValues =
         {
             null,
@@ -40,6 +88,23 @@ namespace Robust.UnitTesting.Shared.Serialization
             {
                 Assert.That(deserialized, Is.EquivalentTo(list));
             }
+        }
+
+        [Test]
+        public void TestListDeserializationRejectsTooManyElements()
+        {
+            var serializer = new Serializer(new[] {typeof(List<EmptyPayload>)}, new Settings
+            {
+                MaxCollectionLength = 2
+            });
+
+            var stream = new MemoryStream();
+            Primitives.WritePrimitive(stream, 4u);
+            stream.Position = 0;
+
+            Assert.That(
+                () => serializer.DeserializeDirect<List<EmptyPayload>?>(stream, out _),
+                Throws.TypeOf<InvalidDataException>());
         }
 
         public static readonly Dictionary<string, int>?[] DictionaryValues =
@@ -247,6 +312,83 @@ namespace Robust.UnitTesting.Shared.Serialization
 
             Primitives.ReadPrimitive(stream, out string? deserialized);
             Assert.That(deserialized, Is.EqualTo(str));
+        }
+
+        [Test]
+        public void TestInvalidObjectTypeIdThrowsInvalidData()
+        {
+            var serializer = new Serializer([typeof(string)]);
+            var stream = new MemoryStream();
+            Primitives.WritePrimitive(stream, uint.MaxValue);
+            stream.Position = 0;
+
+            Assert.That(() => serializer.Deserialize(stream), Throws.TypeOf<InvalidDataException>());
+        }
+
+        [Test]
+        public void TestNetMaxLengthAttributeRejectsTooManyElements()
+        {
+            var validation = new NetValidationManager();
+            validation.RegisterType(typeof(LengthLimitedPayload));
+            var payload = new LengthLimitedPayload {Value = "ABC"};
+
+            Assert.That(() => validation.ValidateObject(payload), Throws.TypeOf<InvalidDataException>());
+        }
+
+        [Test]
+        public void TestNetMaxLengthAttributeCollections()
+        {
+            var validation = new NetValidationManager();
+            validation.RegisterType(typeof(CollectionsPayload));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(() => validation.ValidateObject(new CollectionsPayload()), Throws.Nothing);
+                Assert.That(
+                    () => validation.ValidateObject(new CollectionsPayload
+                    {
+                        Set = [1, 2],
+                        Dictionary = new() {{1, 1}, {2, 2}},
+                        Interface = [1, 2],
+                    }),
+                    Throws.Nothing);
+                Assert.That(() => validation.ValidateObject(new CollectionsPayload {Set = [1, 2, 3]}), Throws.TypeOf<InvalidDataException>());
+                Assert.That(
+                    () => validation.ValidateObject(new CollectionsPayload {Dictionary = new() {{1, 1}, {2, 2}, {3, 3}}}),
+                    Throws.TypeOf<InvalidDataException>());
+                Assert.That(() => validation.ValidateObject(new CollectionsPayload {Interface = [1, 2, 3]}), Throws.TypeOf<InvalidDataException>());
+                Assert.That(() => validation.RegisterType(typeof(NoLengthPayload)), Throws.InvalidOperationException);
+            });
+        }
+
+        [Test]
+        public void TestNetMaxSerializedSizeAttributeRejectsTooManyBytes()
+        {
+            var validation = new NetValidationManager();
+            validation.RegisterType(typeof(SizeLimitedPayload));
+
+            Assert.That(
+                () => validation.ValidateSerializedSize(typeof(SizeLimitedPayload), 3),
+                Throws.TypeOf<InvalidDataException>());
+        }
+
+        [Test]
+        public void TestNetValidateAttributeAppliesNestedLimits()
+        {
+            var validation = new NetValidationManager();
+            validation.RegisterTypes([typeof(LengthLimitedPayload), typeof(SizeLimitedPayload), typeof(WrapperPayload)]);
+
+            var tooLong = new LengthLimitedPayload {Value = "ABC"};
+            var sized = new WrapperPayload {Nested = new WrapperPayload {Nested = new SizeLimitedPayload()}};
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(() => validation.ValidateObject(new WrapperPayload {Nested = tooLong}), Throws.TypeOf<InvalidDataException>());
+                Assert.That(() => validation.ValidateObject(new WrapperPayload {Unchecked = tooLong}), Throws.Nothing);
+                Assert.That(() => validation.ValidateObject(sized, 3), Throws.TypeOf<InvalidDataException>());
+                Assert.That(() => validation.ValidateObject(sized, 2), Throws.Nothing);
+                Assert.That(() => validation.ValidateObject(new WrapperPayload()), Throws.Nothing);
+            });
         }
 
         [Test]

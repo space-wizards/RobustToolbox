@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using Robust.Shared.Collections;
 
@@ -11,6 +12,9 @@ namespace Robust.Shared.Serialization;
 /// <summary>
 /// Rejects serialized network payloads for this type above the specified byte size.
 /// </summary>
+/// <remarks>
+/// For a type sent inside a <see cref="NetValidateAttribute"/> member the size includes the outer object.
+/// </remarks>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct, Inherited = true)]
 public sealed class NetMaxSizeAttribute(int bytes) : Attribute
 {
@@ -26,6 +30,13 @@ public sealed class NetMaxLengthAttribute(int length) : Attribute
     public int Length { get; } = length;
 }
 
+/// <summary>
+/// Also applies the limits of the value stored in this field or property when validating its owner.
+/// Without this only the outermost network object is validated.
+/// </summary>
+[AttributeUsage(AttributeTargets.Field | AttributeTargets.Property, Inherited = true)]
+public sealed class NetValidateAttribute : Attribute;
+
 public interface INetValidationManager
 {
     void RegisterTypes(IEnumerable<Type> types);
@@ -34,13 +45,18 @@ public interface INetValidationManager
     void ValidateSerializedSize<T>(int bytes);
     void ValidateSerializedSize(Type type, int bytes);
     void ValidateObject<T>(T? value);
+
+    /// <summary>
+    /// Validates the lengths of a value along with the size it serialized to, including any nested values.
+    /// </summary>
+    void ValidateObject<T>(T? value, int bytes);
 }
 
 public sealed class NetValidationManager : INetValidationManager
 {
-    private sealed record LengthMember(MemberInfo Member, int MaxLength);
+    private sealed record LengthMember(MemberInfo Member, int MaxLength, PropertyInfo? Count);
 
-    private sealed record ValidationData(LengthMember[] LengthMembers, int? SerializedSizeLimit);
+    private sealed record ValidationData(LengthMember[] LengthMembers, MemberInfo[] NestedMembers, int? SerializedSizeLimit);
 
     private FrozenDictionary<Type, ValidationData> _registeredTypes =
         new Dictionary<Type, ValidationData>().ToFrozenDictionary();
@@ -91,6 +107,16 @@ public sealed class NetValidationManager : INetValidationManager
 
     public void ValidateObject<T>(T? value)
     {
+        ValidateObject(value, null);
+    }
+
+    public void ValidateObject<T>(T? value, int bytes)
+    {
+        ValidateObject(value, (int?) bytes);
+    }
+
+    private void ValidateObject(object? value, int? bytes)
+    {
         if (value == null)
             return;
 
@@ -98,15 +124,24 @@ public sealed class NetValidationManager : INetValidationManager
         if (!_registeredTypes.TryGetValue(type, out var data))
             return;
 
+        if (bytes > data.SerializedSizeLimit)
+            throw new InvalidDataException($"{type.Name} serialized size {bytes} exceeds maximum {data.SerializedSizeLimit}.");
+
         foreach (var member in data.LengthMembers)
         {
-            ValidateLength(type, member.Member, GetMemberValue(member.Member, value), member.MaxLength);
+            ValidateLength(type, member, GetMemberValue(member.Member, value));
+        }
+
+        foreach (var member in data.NestedMembers)
+        {
+            ValidateObject(GetMemberValue(member, value), bytes);
         }
     }
 
     private static ValidationData BuildValidationData(Type type)
         => new(
             BuildLengthMembers(type),
+            BuildNestedMembers(type),
             type.GetCustomAttribute<NetMaxSizeAttribute>(true)?.Bytes);
 
     private static LengthMember[] BuildLengthMembers(Type type)
@@ -119,7 +154,7 @@ public sealed class NetValidationManager : INetValidationManager
             if (attr == null)
                 continue;
 
-            members.Add(new LengthMember(field, attr.Length));
+            members.Add(new LengthMember(field, attr.Length, GetCountProperty(type, field, field.FieldType)));
         }
 
         foreach (var property in GetProperties(type))
@@ -128,7 +163,26 @@ public sealed class NetValidationManager : INetValidationManager
             if (attr == null || property.GetIndexParameters().Length != 0)
                 continue;
 
-            members.Add(new LengthMember(property, attr.Length));
+            members.Add(new LengthMember(property, attr.Length, GetCountProperty(type, property, property.PropertyType)));
+        }
+
+        return members.ToArray();
+    }
+
+    private static MemberInfo[] BuildNestedMembers(Type type)
+    {
+        var members = new ValueList<MemberInfo>();
+
+        foreach (var field in GetFields(type))
+        {
+            if (field.IsDefined(typeof(NetValidateAttribute), true))
+                members.Add(field);
+        }
+
+        foreach (var property in GetProperties(type))
+        {
+            if (property.IsDefined(typeof(NetValidateAttribute), true) && property.GetIndexParameters().Length == 0)
+                members.Add(property);
         }
 
         return members.ToArray();
@@ -166,15 +220,39 @@ public sealed class NetValidationManager : INetValidationManager
         }
     }
 
-    private static void ValidateLength(Type owner, MemberInfo member, object? value, int maxLength)
+    /// <summary>
+    /// Gets the count for types such as <see cref="HashSet{T}"/> that only implement the generic collection interfaces.
+    /// </summary>
+    /// <remarks>
+    /// Throws for types without a length so that it gets noticed on startup and not when it disconnects someone.
+    /// </remarks>
+    private static PropertyInfo? GetCountProperty(Type owner, MemberInfo member, Type type)
     {
-        var length = GetLength(owner, member.Name, value);
+        if (type == typeof(string) || typeof(ICollection).IsAssignableFrom(type))
+            return null;
 
-        if (length > maxLength)
-            throw new InvalidDataException($"{owner.Name}.{member.Name} length {length} exceeds maximum {maxLength}.");
+        foreach (var iface in type.GetInterfaces().Append(type))
+        {
+            if (!iface.IsInterface || !iface.IsGenericType)
+                continue;
+
+            var definition = iface.GetGenericTypeDefinition();
+            if (definition == typeof(ICollection<>) || definition == typeof(IReadOnlyCollection<>))
+                return iface.GetProperty(nameof(ICollection.Count));
+        }
+
+        throw new InvalidOperationException($"{owner}.{member.Name} has {nameof(NetMaxLengthAttribute)} but {type} has no length.");
     }
 
-    private static int? GetLength(Type owner, string member, object? value)
+    private static void ValidateLength(Type owner, LengthMember member, object? value)
+    {
+        var length = GetLength(value, member.Count);
+
+        if (length > member.MaxLength)
+            throw new InvalidDataException($"{owner.Name}.{member.Member.Name} length {length} exceeds maximum {member.MaxLength}.");
+    }
+
+    private static int? GetLength(object? value, PropertyInfo? count)
     {
         return value switch
         {
@@ -182,7 +260,7 @@ public sealed class NetValidationManager : INetValidationManager
             string str => str.Length,
             Array array => array.Length,
             ICollection collection => collection.Count,
-            _ => throw new InvalidDataException($"{owner.Name}.{member} has {nameof(NetMaxLengthAttribute)} but is not a supported length-bearing type.")
+            _ => (int?) count!.GetValue(value)
         };
     }
 }

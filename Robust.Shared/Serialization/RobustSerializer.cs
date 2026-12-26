@@ -191,6 +191,7 @@ namespace Robust.Shared.Serialization
         {
             var start = StartMeasureStats(stream);
             _serializer.Serialize(stream, toSerialize);
+            ValidateSerialized(stream, start, toSerialize);
             EndMeasureSerialize(stream, start, toSerialize.GetType());
         }
 
@@ -219,7 +220,7 @@ namespace Robust.Shared.Serialization
         {
             var start = StartMeasureStats(stream);
             var result = _serializer.Deserialize(stream);
-            _netValidation.ValidateObject(result);
+            ValidateSerialized(stream, start, result);
             EndMeasureDeserialize(stream, start, result.GetType());
 
             return result;
@@ -265,6 +266,14 @@ namespace Robust.Shared.Serialization
 
             assigned[serializedTypeName] = null;
             return null;
+        }
+
+        private void ValidateSerialized(Stream stream, long start, object value)
+        {
+            if (stream.CanSeek)
+                _netValidation.ValidateObject(value, (int) (stream.Position - start));
+            else
+                _netValidation.ValidateObject(value);
         }
 
         private static long StartMeasureStats(Stream stream)

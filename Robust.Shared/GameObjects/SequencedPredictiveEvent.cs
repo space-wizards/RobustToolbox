@@ -21,5 +21,6 @@ public sealed class SequencedPredictiveEvent : EntityEventArgs
     /// </summary>
     public GameTick Tick;
 
+    [NetValidate]
     public EntityEventArgs Event = default!;
 }

@@ -1125,6 +1125,9 @@ namespace Robust.Shared.CompNetworkGenerator
                         if (attribute == null)
                             continue;
 
+                        if (typeSymbol.IsAbstract)
+                            continue;
+
                         var msg = "Field is marked with [AutoNetworkedField], but its class has no [AutoGenerateComponentState] attribute.";
                         context.ReportDiagnostic(
                             Diagnostic.Create(

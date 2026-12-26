@@ -10,11 +10,6 @@ namespace Robust.Shared.GameObjects
     public interface IEntityNetworkManager
     {
         /// <summary>
-        /// This event is raised when a system message comes in from the network.
-        /// </summary>
-        event EventHandler<object> ReceivedSystemMessage;
-
-        /// <summary>
         /// Initializes networking for this manager. This should only be called once.
         /// </summary>
         void SetupNetworking();

@@ -23,6 +23,12 @@ internal sealed partial class EntityEventBus : IEventBus
     private FrozenDictionary<Type, EventData> _eventData = FrozenDictionary<Type, EventData>.Empty;
     private readonly Dictionary<Type, EventData> _eventDataUnfrozen = new();
 
+    /// <summary>
+    /// Events with network handlers, along with the data for their <see cref="EntitySessionMessage{T}"/>.
+    /// </summary>
+    private FrozenDictionary<Type, (EventData? Event, EventData? Session)> _networkEvents =
+        FrozenDictionary<Type, (EventData?, EventData?)>.Empty;
+
     // Inverse subscriptions to be able to unsubscribe an IEntityEventSubscriber.
     private readonly Dictionary<IEntityEventSubscriber, Dictionary<Type, BroadcastRegistration>> _inverseEventSubscriptions
         = new();

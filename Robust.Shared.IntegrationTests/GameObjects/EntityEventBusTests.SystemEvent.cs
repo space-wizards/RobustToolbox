@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Generic;
+using Moq;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Player;
 using Robust.UnitTesting.Server;
 
 namespace Robust.UnitTesting.Shared.GameObjects
@@ -488,6 +491,56 @@ namespace Robust.UnitTesting.Shared.GameObjects
             Assert.That(c, Is.True, "C did not fire");
         }
 
+        [Test]
+        public void RaiseNetworkEvent()
+        {
+            var bus = BusFactory();
+            var session = new Mock<ICommonSession>().Object;
+            var ev = new TestEventArgs();
+            var calls = new List<string>();
+
+            bus.SubscribeEvent<TestEventArgs>(EventSource.Network, new SubA(), msg =>
+            {
+                Assert.That(msg, Is.SameAs(ev));
+                calls.Add("event");
+            });
+            bus.SubscribeSessionEvent<TestEventArgs>(EventSource.All, new SubA(), (msg, args) =>
+            {
+                Assert.That(msg, Is.SameAs(ev));
+                Assert.That(args.SenderSession, Is.SameAs(session));
+                calls.Add("session");
+            });
+            bus.SubscribeSessionEvent<TestEventArgs>(EventSource.Local, new SubA(), (_, _) => calls.Add("local"));
+            bus.SubscribeSessionEvent<TestEventTwoArgs>(EventSource.Network, new SubA(), (_, _) => calls.Add("two"));
+            bus.LockSubscriptions();
+
+            bus.RaiseNetworkEvent(ev, new EntitySessionEventArgs(session));
+            Assert.That(calls, Is.EqualTo(new[] {"event", "session"}));
+
+            calls.Clear();
+            bus.RaiseNetworkEvent(new TestEventTwoArgs(), new EntitySessionEventArgs(session));
+            Assert.That(calls, Is.EqualTo(new[] {"two"}));
+
+            calls.Clear();
+            bus.RaiseNetworkEvent(new TestEventThreeArgs(), new EntitySessionEventArgs(session));
+            Assert.That(calls, Is.Empty);
+        }
+
+        [Test]
+        public void RaiseNetworkEvent_SessionOrdered()
+        {
+            var bus = BusFactory();
+            var session = new Mock<ICommonSession>().Object;
+            var calls = new List<string>();
+
+            bus.SubscribeSessionEvent<TestEventArgs>(EventSource.Network, new SubB(), (_, _) => calls.Add("B"), typeof(SubB), after: [typeof(SubA)]);
+            bus.SubscribeSessionEvent<TestEventArgs>(EventSource.Network, new SubA(), (_, _) => calls.Add("A"), typeof(SubA));
+            bus.LockSubscriptions();
+
+            bus.RaiseNetworkEvent(new TestEventArgs(), new EntitySessionEventArgs(session));
+            Assert.That(calls, Is.EqualTo(new[] {"A", "B"}));
+        }
+
         internal sealed class SubA : IEntityEventSubscriber
         {
         }
@@ -505,4 +558,5 @@ namespace Robust.UnitTesting.Shared.GameObjects
 
     internal sealed class TestEventArgs : EntityEventArgs { }
     internal sealed class TestEventTwoArgs : EntityEventArgs { }
+    internal sealed class TestEventThreeArgs : EntityEventArgs { }
 }

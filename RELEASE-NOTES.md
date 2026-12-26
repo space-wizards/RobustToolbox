@@ -42,6 +42,7 @@ END TEMPLATE-->
 * Content on the client can only write files with known safe extensions to user data, and can no longer modify the client config or `/soundfonts`.
 * Malformed soundfonts from content are now rejected. User soundfonts can only be loaded from `/soundfonts`.
 * MIDI NRPN events are now ignored.
+* Removed the C# event `IEntityNetworkManager.ReceivedSystemMessage`. Subscribe to the network event instead.
 
 ### New features
 
@@ -57,6 +58,7 @@ END TEMPLATE-->
 
 ### Other
 
+* Received network events no longer use reflection when being dispatched.
 * The client now compiles NetSerializer's deserializers during startup rather than the first time each type is received.
 * Fluidsynth is now loaded during the loading screen, rather than when the first instrument starts playing.
 * Updated SpaceWizards.NetSerializer to 1.2.0.

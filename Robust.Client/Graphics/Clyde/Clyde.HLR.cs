@@ -62,6 +62,7 @@ namespace Robust.Client.Graphics.Clyde
             // This should make the renderer more robust
             // in case an exception got thrown during rendering of the previous frame.
             ClearRenderState();
+            ResetDebugGroups();
 
             _debugStats.Reset();
 
@@ -78,8 +79,12 @@ namespace Robust.Client.Graphics.Clyde
             // Short path to render only the splash.
             if (_drawingLoadingScreen)
             {
-                DrawLoadingScreen(_renderHandle);
-                FlushRenderQueue();
+                using (DebugGroup("Loading screen"))
+                {
+                    DrawLoadingScreen(_renderHandle);
+                    FlushRenderQueue();
+                }
+
                 SwapAllBuffers();
                 return;
             }
@@ -125,6 +130,8 @@ namespace Robust.Client.Graphics.Clyde
         {
             ClearRenderState();
 
+            using var _ = DebugGroup(nameof(RenderNow));
+
             _renderHandle.RenderInRenderTarget(
                 renderTarget,
                 () =>
@@ -147,6 +154,8 @@ namespace Robust.Client.Graphics.Clyde
 
             ResetOverlayDrawState();
 
+            using var _ = DebugGroupDeferred(overlay.GetType().Name);
+
             try
             {
                 if (!overlay.BeforeDraw(args))
@@ -159,7 +168,10 @@ namespace Robust.Client.Graphics.Clyde
                 }
 
                 if (overlay.OverwriteTargetFrameBuffer)
-                    ClearFramebuffer(default);
+                {
+                    using (DebugGroupImmediate("Clear"))
+                        ClearFramebuffer(default);
+                }
 
                 overlay.Draw(args);
             }
@@ -191,15 +203,15 @@ namespace Robust.Client.Graphics.Clyde
         private void RenderOverlays(Viewport vp, OverlaySpace space, in Box2 worldBox, in Box2Rotated worldBounds)
         {
             DebugTools.Assert(space != OverlaySpace.ScreenSpaceBelowWorld && space != OverlaySpace.ScreenSpace);
-            using (DebugGroup($"Overlays: {space}"))
+            using (DebugGroupDeferred("Overlays", space))
             {
                 foreach (var overlay in GetOverlaysForSpace(space))
                 {
                     RenderSingleWorldOverlay(overlay, vp, space, worldBox, worldBounds);
                 }
-
-                FlushRenderQueue();
             }
+
+            FlushRenderQueue();
         }
 
         private void RenderOverlaysDirect(
@@ -210,6 +222,7 @@ namespace Robust.Client.Graphics.Clyde
             in UIBox2i bounds)
         {
             using var _ = _prof.Group($"Overlays SS {space}");
+            using var _d = DebugGroupDeferred("Overlays", space);
 
             var list = GetOverlaysForSpace(space);
 
@@ -232,6 +245,8 @@ namespace Robust.Client.Graphics.Clyde
             {
                 ResetOverlayDrawState(handle.DrawingHandleScreen);
 
+                using var _o = DebugGroupDeferred(overlay.GetType().Name);
+
                 try
                 {
                     if (!overlay.BeforeDraw(args))
@@ -244,7 +259,10 @@ namespace Robust.Client.Graphics.Clyde
                     }
 
                     if (overlay.OverwriteTargetFrameBuffer)
-                        ClearFramebuffer(default);
+                    {
+                        using (DebugGroupImmediate("Clear"))
+                            ClearFramebuffer(default);
+                    }
 
                     overlay.Draw(args);
                 }
@@ -293,6 +311,8 @@ namespace Robust.Client.Graphics.Clyde
             if (ScreenBufferTexture == null)
                 return null;
 
+            using var _ = DebugGroupImmediate(nameof(CopyScreenTexture));
+
             if (lastFrameSize != texture.Size)
             {
                 GL.BindTexture(TextureTarget.Texture2D, screenBufferHandle.Handle);
@@ -328,38 +348,42 @@ namespace Robust.Client.Graphics.Clyde
 
             bool flushed = false;
             using var _drawZone = _prof.Group("Draw");
-            for (var i = 0; i < _drawingSpriteList.Count; i++)
+
+            using (DebugGroupDeferred("Sprites"))
             {
-                ref var entry = ref _drawingSpriteList[indexList[i]];
-                var postShaders = spriteSystem.GetPostShaders(entry.Sprite);
-
-                for (; overlayIndex < worldOverlays.Count; overlayIndex++)
+                for (var i = 0; i < _drawingSpriteList.Count; i++)
                 {
-                    var overlay = worldOverlays[overlayIndex];
+                    ref var entry = ref _drawingSpriteList[indexList[i]];
+                    var postShaders = spriteSystem.GetPostShaders(entry.Sprite);
 
-                    if (overlay.ZIndex > entry.Sprite.DrawDepth)
+                    for (; overlayIndex < worldOverlays.Count; overlayIndex++)
                     {
-                        flushed = false;
-                        break;
+                        var overlay = worldOverlays[overlayIndex];
+
+                        if (overlay.ZIndex > entry.Sprite.DrawDepth)
+                        {
+                            flushed = false;
+                            break;
+                        }
+
+                        if (!flushed)
+                        {
+                            FlushRenderQueue();
+                            flushed = true;
+                        }
+
+                        RenderSingleWorldOverlay(overlay, viewport, OverlaySpace.WorldSpaceEntities, worldAABB, worldBounds);
                     }
 
-                    if (!flushed)
-                    {
-                        FlushRenderQueue();
-                        flushed = true;
-                    }
-
-                    RenderSingleWorldOverlay(overlay, viewport, OverlaySpace.WorldSpaceEntities, worldAABB, worldBounds);
+                    spriteSystem.RenderSprite(
+                        new(entry.Uid, entry.Sprite),
+                        _renderHandle.DrawingHandleWorld,
+                        eye.Rotation,
+                        entry.WorldRot,
+                        entry.WorldPos,
+                        entry.Sprite.EnableDirectionOverride ? entry.Sprite.DirectionOverride : null,
+                        postShaders);
                 }
-
-                spriteSystem.RenderSprite(
-                    new(entry.Uid, entry.Sprite),
-                    _renderHandle.DrawingHandleWorld,
-                    eye.Rotation,
-                    entry.WorldRot,
-                    entry.WorldPos,
-                    entry.Sprite.EnableDirectionOverride ? entry.Sprite.DirectionOverride : null,
-                    postShaders);
             }
 
             // draw remainder of overlays
@@ -393,6 +417,8 @@ namespace Robust.Client.Graphics.Clyde
         {
             if (_currentViewport is not { } viewport)
                 throw new InvalidOperationException("Post-shader sprites must be rendered through their active viewport.");
+
+            using var _ = DebugGroupDeferred("Post-shaders", sprite.Owner);
 
             RenderTexture? entityPostRenderTarget = null;
             RenderTexture? entityPostRenderTarget2 = null;
@@ -624,7 +650,12 @@ namespace Robust.Client.Graphics.Clyde
             _loadingScreenManager.DrawLoadingScreen(handle, ScreenSize);
         }
 
-        private void RenderInRenderTarget(RenderTargetBase rt, Action a, Color? clearColor=default)
+        private void RenderInRenderTarget(
+            RenderTargetBase rt,
+            Action a,
+            Color? clearColor = default,
+            string debugGroup = "Render target",
+            string? debugName = null)
         {
             // TODO: for the love of god all this state pushing/popping needs to be cleaned up.
 
@@ -643,8 +674,9 @@ namespace Robust.Client.Graphics.Clyde
             // Have to flush the render queue so that all commands finish rendering to the previous framebuffer.
             FlushRenderQueue();
 
+            var loadedRt = RtToLoaded(rt);
+            using (DebugGroup(debugGroup, debugName ?? loadedRt.Name))
             {
-                var loadedRt = RtToLoaded(rt);
                 BindRenderTargetFull(loadedRt);
                 if (clearColor is not null)
                 {
@@ -688,7 +720,7 @@ namespace Robust.Client.Graphics.Clyde
             if (viewport.Eye == null || viewport.Eye.Position.MapId == MapId.Nullspace)
             {
                 if (viewport.ClearWhenMissingEye)
-                    RenderInRenderTarget(viewport.RenderTarget, () => { }, viewport.ClearColor);
+                    RenderInRenderTarget(viewport.RenderTarget, () => { }, viewport.ClearColor, "Viewport", viewport.Name);
 
                 return;
             }
@@ -697,8 +729,6 @@ namespace Robust.Client.Graphics.Clyde
 
             RenderInRenderTarget(viewport.RenderTarget, () =>
             {
-                using var _ = DebugGroup($"Viewport: {viewport.Name}");
-
                 var oldVp = _currentViewport;
 
                 _currentViewport = viewport;
@@ -756,6 +786,8 @@ namespace Robust.Client.Graphics.Clyde
 
                 if (DebugLayers == ClydeDebugLayers.Fov)
                 {
+                    using var _ = DebugGroupDeferred("Debug layer: Fov");
+
                     // I'm refactoring this code and I found this comment:
                     // NOTE
                     // Yes, it just says "NOTE". Thank you past me.
@@ -770,6 +802,8 @@ namespace Robust.Client.Graphics.Clyde
 
                 if (DebugLayers == ClydeDebugLayers.Light)
                 {
+                    using var _ = DebugGroupDeferred("Debug layer: Light");
+
                     _renderHandle.UseShader(null);
                     _renderHandle.DrawingHandleScreen.SetTransform(Matrix3x2.Identity);
                     _renderHandle.DrawingHandleScreen.DrawTextureRect(
@@ -786,7 +820,7 @@ namespace Robust.Client.Graphics.Clyde
                 }
 
                 _currentViewport = oldVp;
-            }, viewport.ClearColor);
+            }, viewport.ClearColor, "Viewport", viewport.Name);
         }
 
         private static Box2 GetAABB(IEye eye, Viewport viewport)

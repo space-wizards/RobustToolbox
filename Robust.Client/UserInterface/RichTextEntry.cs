@@ -376,6 +376,58 @@ namespace Robust.Client.UserInterface
                     font = defaultFont;
                 }
 
+                if (!context.BackgroundColor.TryPeek(out var backgroundColor))
+                    backgroundColor = null;
+
+                if (backgroundColor is Color bg)
+                {
+                    var runeCounter = 0;
+                    var lineNumber = 0;
+                    var lineWidth = 0f;
+                    foreach (var rune in text.EnumerateRunes())
+                    {
+                        if (lineNumber < LineBreaks.Count &&
+                            LineBreaks[lineNumber] == runeCounter)
+                        {
+                            if (handle is DrawingHandleWorld worldhandle)
+                                worldhandle.DrawRect(new(
+                                                         drawBox.Left + GetAlignedOffset(lineNumber),
+                                                         lineNumber * GetLineHeight(font, uiScale, lineHeightScale),
+                                                         drawBox.Left + GetAlignedOffset(lineNumber) + lineWidth,
+                                                         (lineNumber + 1) * GetLineHeight(font, uiScale, lineHeightScale)), bg);
+                            else if (handle is DrawingHandleScreen screenhandle)
+                                screenhandle.DrawRect(new(
+                                                         drawBox.Left + GetAlignedOffset(lineNumber),
+                                                         lineNumber * GetLineHeight(font, uiScale, lineHeightScale),
+                                                         drawBox.Left + GetAlignedOffset(lineNumber) + lineWidth,
+                                                         (lineNumber + 1) * GetLineHeight(font, uiScale, lineHeightScale)), bg);
+                            lineNumber += 1;
+                            lineWidth = 0;
+                        }
+                        if (font.TryGetCharMetrics(rune, uiScale, out var metric))
+                        {
+                            lineWidth += metric.Advance;
+                        }
+                        runeCounter += 1;
+                    }
+                    // Draw leftover.
+                    if (lineWidth > 0.0)
+                    {
+                            if (handle is DrawingHandleWorld worldhandle)
+                                worldhandle.DrawRect(new(
+                                                         drawBox.Left + GetAlignedOffset(lineNumber),
+                                                         lineNumber * GetLineHeight(font, uiScale, lineHeightScale),
+                                                         drawBox.Left + GetAlignedOffset(lineNumber) + lineWidth,
+                                                         (lineNumber + 1) * GetLineHeight(font, uiScale, lineHeightScale)), bg);
+                            else if (handle is DrawingHandleScreen screenhandle)
+                                screenhandle.DrawRect(new(
+                                                         drawBox.Left + GetAlignedOffset(lineNumber),
+                                                         lineNumber * GetLineHeight(font, uiScale, lineHeightScale),
+                                                         drawBox.Left + GetAlignedOffset(lineNumber) + lineWidth,
+                                                         (lineNumber + 1) * GetLineHeight(font, uiScale, lineHeightScale)), bg);
+                    }
+                }
+
                 foreach (var rune in text.EnumerateRunes())
                 {
                     bool skipSpaceBaseline = false;

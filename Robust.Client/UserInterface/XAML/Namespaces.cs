@@ -4,3 +4,4 @@
 [assembly: XmlnsDefinition("https://spacestation14.io", "Robust.Client.UserInterface")]
 [assembly: XmlnsDefinition("https://spacestation14.io", "Robust.Client.UserInterface.Controls")]
 [assembly: XmlnsDefinition("https://spacestation14.io", "Robust.Client.UserInterface.CustomControls")]
+[assembly: XmlnsDefinition("https://spacestation14.io", "Avalonia.Data")]

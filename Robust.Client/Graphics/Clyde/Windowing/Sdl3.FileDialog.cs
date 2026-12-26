@@ -28,19 +28,21 @@ internal partial class Clyde
             var props = SDL.SDL_CreateProperties();
 
             SDL.SDL_DialogFileFilter* filtersAlloc = null;
-            if (filters != null)
+            // Content can implement these lists, so only read them once.
+            var groups = filters?.Groups.Select(ConvertFilterGroup).ToArray();
+            if (groups != null)
             {
                 filtersAlloc = (SDL.SDL_DialogFileFilter*)NativeMemory.Alloc(
-                    (UIntPtr)filters.Groups.Count,
+                    (UIntPtr)groups.Length,
                     (UIntPtr)sizeof(SDL.SDL_DialogFileFilter));
 
-                SDL.SDL_SetNumberProperty(props, SDL.SDL_PROP_FILE_DIALOG_NFILTERS_NUMBER, filters.Groups.Count);
+                SDL.SDL_SetNumberProperty(props, SDL.SDL_PROP_FILE_DIALOG_NFILTERS_NUMBER, groups.Length);
                 SDL.SDL_SetPointerProperty(props, SDL.SDL_PROP_FILE_DIALOG_FILTERS_POINTER, (nint)filtersAlloc);
 
                 // All these mallocs aren't gonna win any performance awards, but oh well.
-                for (var i = 0; i < filters.Groups.Count; i++)
+                for (var i = 0; i < groups.Length; i++)
                 {
-                    var (name, pattern) = ConvertFilterGroup(filters.Groups[i]);
+                    var (name, pattern) = groups[i];
                     filtersAlloc[i].name = StringToNative(name);
                     filtersAlloc[i].pattern = StringToNative(pattern);
                 }
@@ -56,7 +58,7 @@ internal partial class Clyde
 
             if (filtersAlloc != null)
             {
-                for (var i = 0; i < filters!.Groups.Count; i++)
+                for (var i = 0; i < groups!.Length; i++)
                 {
                     var filter = filtersAlloc[i];
                     NativeMemory.Free(filter.name);

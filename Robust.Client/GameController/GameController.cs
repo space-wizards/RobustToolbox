@@ -145,7 +145,7 @@ namespace Robust.Client
         {
             DebugTools.AssertNotNull(_resourceManifest);
 
-            _loadscr.Initialize(40);
+            _loadscr.Initialize(41);
 
             _loadscr.BeginLoadingSection("Init graphics", dontRender: true);
             _clyde.InitializePostWindowing();
@@ -153,6 +153,13 @@ namespace Robust.Client
             _loadscr.EndLoadingSection();
 
             _loadscr.LoadingStep(_audio.InitializePostWindowing, "Init audio");
+
+            _loadscr.LoadingStep(() =>
+                {
+                    if (displayMode != DisplayMode.Headless && _midiManager is MidiManager midiManager)
+                        midiManager.InitializeFluidsynth();
+                },
+                "Init MIDI");
 
             _loadscr.LoadingStep(_taskManager.Initialize, _taskManager);
             _loadscr.LoadingStep(_parallelMgr.Initialize, _parallelMgr);
@@ -219,6 +226,10 @@ namespace Robust.Client
 
             _loadscr.LoadingStep(_configurationManager.SetupNetworking, _configurationManager);
             _loadscr.LoadingStep(_serializer.Initialize, _serializer);
+
+            if (displayMode != DisplayMode.Headless && _serializer is RobustSerializer robustSerializer)
+                robustSerializer.WarmupNetReaders();
+
             _loadscr.LoadingStep(_inputManager.Initialize, _inputManager);
             _loadscr.LoadingStep(_console.Initialize, _console);
 
@@ -432,7 +443,11 @@ namespace Robust.Client
 
             _prof.Initialize();
 
-            _resManager.Initialize(Options.LoadConfigAndUserData ? userDataDir : null, hideUserDataDir: true);
+            _resManager.Initialize(
+                Options.LoadConfigAndUserData ? userDataDir : null,
+                hideUserDataDir: true,
+                new ResPath(Options.ConfigFileName).ToRootedPath(),
+                MidiManager.CustomSoundfontDirectory);
 
             var mountOptions = _commandLineArgs != null
                 ? MountOptions.Merge(_commandLineArgs.MountOptions, Options.MountOptions)

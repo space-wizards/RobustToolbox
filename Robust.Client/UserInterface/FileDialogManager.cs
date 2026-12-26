@@ -74,6 +74,9 @@ internal sealed class FileDialogManager(IClydeInternal clyde) : IFileDialogManag
         bool appendExtension = false)
     {
         Validate(access, share);
+
+        // Content could change the filters while the dialog is open.
+        filters = CopyFilters(filters);
         var (name, filter) = await Prompt(true, filters);
 
         if (name == null) return null;
@@ -89,6 +92,22 @@ internal sealed class FileDialogManager(IClydeInternal clyde) : IFileDialogManag
         {
             return (File.Open(name, FileMode.Create, access, share), false);
         }
+    }
+
+    private static FileDialogFilters? CopyFilters(FileDialogFilters? filters)
+    {
+        if (filters == null)
+            return null;
+
+        return new FileDialogFilters(filters.Groups
+            .Select(g => new FileDialogFilters.Group(g.Extensions.ToArray()))
+            .ToArray());
+    }
+
+    private static bool IsValidExtension(string extension)
+    {
+        return extension.Length != 0
+               && extension.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '.');
     }
 
     private static string AppendExtension(string name, FileDialogFilters? filters, int filterIndex)
@@ -111,6 +130,10 @@ internal sealed class FileDialogManager(IClydeInternal clyde) : IFileDialogManag
         }
 
         if (File.Exists(name))
+            return name;
+
+        // Don't let the extension change which folder gets written to.
+        if (!IsValidExtension(group.Extensions[0]))
             return name;
 
         var appended = $"{name}.{group.Extensions[0]}";

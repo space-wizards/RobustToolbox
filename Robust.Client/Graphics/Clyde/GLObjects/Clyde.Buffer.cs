@@ -130,6 +130,15 @@ namespace Robust.Client.Graphics.Clyde
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Reallocate<T>(Span<T> data) where T : unmanaged
             {
+                Reallocate((ReadOnlySpan<T>) data);
+            }
+
+            /// <summary>
+            ///     <c>glBufferData</c>
+            /// </summary>
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public void Reallocate<T>(ReadOnlySpan<T> data) where T : unmanaged
+            {
                 Use();
                 var byteSpan = MemoryMarshal.AsBytes(data);
 

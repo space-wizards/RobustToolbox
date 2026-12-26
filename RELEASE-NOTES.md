@@ -48,6 +48,7 @@ END TEMPLATE-->
 * `replay_load` opens the FileDialogManager if no args are supplied.
 * Replays now have their own compression level cvar, `replay.compress_level` (default 9) instead of using `net.pvs_compress_level` (default 3).
 * `MarkupNode` is now lazy-loaded and only allocates the attributes dictionary when accessed. To avoid the allocation use `node.TryGetAttribute`.
+* Added `IClyde.CreatePrimitiveBuffer` and a `DrawPrimitives` overload for drawing a range of indices from a buffer.
 
 ### Bugfixes
 

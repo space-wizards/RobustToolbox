@@ -16,6 +16,25 @@ namespace Robust.UnitTesting.Shared.Serialization
     [Parallelizable(ParallelScope.All)]
     internal sealed class NetSerializer_Test
     {
+        [Serializable]
+        private sealed class LengthLimitedPayload
+        {
+            [NetMaxLength(2)]
+            public string Value = string.Empty;
+        }
+
+        // Takes no space in the stream, so the length of a list of these can only be checked against the limit.
+        [Serializable]
+        private struct EmptyPayload
+        {
+        }
+
+        [Serializable]
+        [NetMaxSize(2)]
+        private sealed class SizeLimitedPayload
+        {
+        }
+
         public static readonly List<int>?[] ListValues =
         {
             null,
@@ -40,6 +59,23 @@ namespace Robust.UnitTesting.Shared.Serialization
             {
                 Assert.That(deserialized, Is.EquivalentTo(list));
             }
+        }
+
+        [Test]
+        public void TestListDeserializationRejectsTooManyElements()
+        {
+            var serializer = new Serializer(new[] {typeof(List<EmptyPayload>)}, new Settings
+            {
+                MaxCollectionLength = 2
+            });
+
+            var stream = new MemoryStream();
+            Primitives.WritePrimitive(stream, 4u);
+            stream.Position = 0;
+
+            Assert.That(
+                () => serializer.DeserializeDirect<List<EmptyPayload>?>(stream, out _),
+                Throws.TypeOf<InvalidDataException>());
         }
 
         public static readonly Dictionary<string, int>?[] DictionaryValues =
@@ -247,6 +283,38 @@ namespace Robust.UnitTesting.Shared.Serialization
 
             Primitives.ReadPrimitive(stream, out string? deserialized);
             Assert.That(deserialized, Is.EqualTo(str));
+        }
+
+        [Test]
+        public void TestInvalidObjectTypeIdThrowsInvalidData()
+        {
+            var serializer = new Serializer([typeof(string)]);
+            var stream = new MemoryStream();
+            Primitives.WritePrimitive(stream, uint.MaxValue);
+            stream.Position = 0;
+
+            Assert.That(() => serializer.Deserialize(stream), Throws.TypeOf<InvalidDataException>());
+        }
+
+        [Test]
+        public void TestNetMaxLengthAttributeRejectsTooManyElements()
+        {
+            var validation = new NetValidationManager();
+            validation.RegisterType(typeof(LengthLimitedPayload));
+            var payload = new LengthLimitedPayload {Value = "ABC"};
+
+            Assert.That(() => validation.ValidateObject(payload), Throws.TypeOf<InvalidDataException>());
+        }
+
+        [Test]
+        public void TestNetMaxSerializedSizeAttributeRejectsTooManyBytes()
+        {
+            var validation = new NetValidationManager();
+            validation.RegisterType(typeof(SizeLimitedPayload));
+
+            Assert.That(
+                () => validation.ValidateSerializedSize(typeof(SizeLimitedPayload), 3),
+                Throws.TypeOf<InvalidDataException>());
         }
 
         [Test]

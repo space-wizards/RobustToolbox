@@ -70,6 +70,11 @@ namespace Robust.Shared.GameObjects
         void RaiseEvent<T>(EventSource source, ref T toRaise) where T : notnull;
 
         /// <summary>
+        /// Whether anything would handle this event type if it was received over the network.
+        /// </summary>
+        bool CanReceiveNetworkEvent(Type eventType);
+
+        /// <summary>
         /// Queues an event to be raised at a later time.
         /// </summary>
         /// <param name="source"></param>
@@ -284,6 +289,9 @@ namespace Robust.Shared.GameObjects
 
             ProcessSingleEvent(source, ref Unsafe.As<T, Unit>(ref toRaise), GetEventData(EventIdx.Of<T>()));
         }
+
+        public bool CanReceiveNetworkEvent(Type eventType)
+            => !_subscriptionLock || _networkReceivableEvents.Contains(eventType);
 
         /// <inheritdoc />
         public void QueueEvent(EventSource source, EntityEventArgs toRaise)

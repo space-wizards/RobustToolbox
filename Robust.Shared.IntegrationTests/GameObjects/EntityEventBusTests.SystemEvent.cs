@@ -488,6 +488,24 @@ namespace Robust.UnitTesting.Shared.GameObjects
             Assert.That(c, Is.True, "C did not fire");
         }
 
+        [Test]
+        public void CanReceiveNetworkEvent_OnlyNetworkSubscribed()
+        {
+            var bus = BusFactory();
+            var subscriber = new TestEventSubscriber();
+
+            bus.SubscribeEvent<TestEventArgs>(EventSource.Local, subscriber, _ => {});
+            bus.SubscribeSessionEvent<TestEventTwoArgs>(EventSource.Network, subscriber, (_, _) => {});
+            Assert.That(bus.CanReceiveNetworkEvent(typeof(TestEventArgs)), Is.True);
+
+            bus.LockSubscriptions();
+            Assert.That(bus.CanReceiveNetworkEvent(typeof(TestEventArgs)), Is.False);
+            Assert.That(bus.CanReceiveNetworkEvent(typeof(TestEventTwoArgs)), Is.True);
+
+            bus.ClearSubscriptions();
+            Assert.That(bus.CanReceiveNetworkEvent(typeof(TestEventArgs)), Is.True);
+        }
+
         internal sealed class SubA : IEntityEventSubscriber
         {
         }

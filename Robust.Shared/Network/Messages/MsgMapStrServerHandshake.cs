@@ -30,6 +30,7 @@ namespace Robust.Shared.Network.Messages
                 throw new InvalidOperationException("Hash too long.");
             }
 
+            buffer.AssertAtLeastSize(len);
             buffer.ReadBytes(Hash = new byte[len]);
         }
 

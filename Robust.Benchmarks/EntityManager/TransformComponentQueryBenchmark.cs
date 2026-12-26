@@ -35,7 +35,7 @@ public class TransformComponentQueryBenchmark
         Ents = [];
         for (var i = 0; i < N; i++)
         {
-            Ents.Add(_entityManager.SpawnEntity(null, MapCoordinates.Nullspace));
+            Ents.Add(_entityManager.Spawn());
         }
     }
 

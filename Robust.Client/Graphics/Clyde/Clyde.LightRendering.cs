@@ -425,7 +425,7 @@ namespace Robust.Client.Graphics.Clyde
             var clearEv = new GetClearColorEvent();
             _entityManager.EventBus.RaiseEvent(EventSource.Local, ref clearEv);
 
-            var clearColor = clearEv.Color ?? GetClearColor(mapUid);
+            var clearColor = (clearEv.Color ?? GetClearColor(mapUid)).ToLinear();
             using (DebugGroupImmediate("Clear light map"))
             {
                 GLClearColor(clearColor);

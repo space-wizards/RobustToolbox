@@ -311,6 +311,42 @@ namespace Robust.Shared
             CVarDef.Create("net.force_ack_threshold", 60, CVar.ARCHIVE | CVar.SERVERONLY);
 
         /// <summary>
+        /// Maximum number of networked entity events a single client may send in total in one second.
+        /// </summary>
+        /// <remarks>
+        /// Zero disables the limit.
+        /// </remarks>
+        public static readonly CVarDef<int> NetEntityEventRateLimit =
+            CVarDef.Create("net.entity_event_rate_limit", 300, CVar.SERVERONLY);
+
+        /// <summary>
+        /// Maximum number of networked entity events a single client may send in total over
+        /// <see cref="NetEntityEventRateLimitPeriod"/>. This is checked as well as <see cref="NetEntityEventRateLimit"/>,
+        /// so clients can send short bursts at a higher rate than they can keep up.
+        /// </summary>
+        /// <remarks>
+        /// Zero disables the limit.
+        /// </remarks>
+        public static readonly CVarDef<int> NetEntityEventRateLimitSustained =
+            CVarDef.Create("net.entity_event_rate_limit_sustained", 1200, CVar.SERVERONLY);
+
+        /// <summary>
+        /// Length in seconds of the counting window for <see cref="NetEntityEventRateLimitSustained"/>.
+        /// </summary>
+        public static readonly CVarDef<float> NetEntityEventRateLimitPeriod =
+            CVarDef.Create("net.entity_event_rate_limit_period", 5f, CVar.SERVERONLY);
+
+        /// <summary>
+        /// If a client exceeds <see cref="NetEntityEventRateLimit"/> in this many consecutive windows, it is
+        /// disconnected for sustained flooding. Zero disables kicking.
+        /// </summary>
+        /// <remarks>
+        /// This does not stop a kicked client from reconnecting.
+        /// </remarks>
+        public static readonly CVarDef<int> NetEntityEventRateLimitKick =
+            CVarDef.Create("net.entity_event_rate_limit_kick", 3, CVar.SERVERONLY);
+
+        /// <summary>
         /// This limits the number of new entities that can be sent to a client in a single game state. This exists to
         /// avoid stuttering on the client when it has to spawn a bunch of entities in a single tick. If ever entity
         /// spawning isn't hot garbage, this can be increased.

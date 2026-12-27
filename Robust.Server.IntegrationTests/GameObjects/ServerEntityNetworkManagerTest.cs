@@ -1,3 +1,4 @@
+using System;
 using Moq;
 using NUnit.Framework;
 using Robust.Client.GameStates;
@@ -7,6 +8,7 @@ using Robust.Shared.Input;
 using Robust.Shared.Map;
 using Robust.Shared.Network;
 using Robust.Shared.Network.Messages;
+using Robust.Shared.Player;
 using Robust.Shared.Timing;
 using Robust.Shared.Utility;
 
@@ -219,6 +221,91 @@ namespace Robust.Server.IntegrationTests.GameObjects
             Assert.That(state.QueueInput(0, 1, ref down), Is.EqualTo(ServerEntityManager.InputQueueResult.Queue));
             Assert.That(state.QueueInput(1, 2, ref up), Is.EqualTo(ServerEntityManager.InputQueueResult.Queue));
             Assert.That(up, Is.EqualTo(new GameTick(120)));
+        }
+
+        private sealed class UnlimitedEvent : EntityEventArgs;
+
+        private sealed class OtherUnlimitedEvent : EntityEventArgs;
+
+        [NetworkedEventRateLimit(2)]
+        private sealed class LimitedEvent : EntityEventArgs;
+
+        [NetworkedEventRateLimit(0)]
+        private sealed class ExemptEvent : EntityEventArgs;
+
+        private static readonly TimeSpan Second = TimeSpan.FromSeconds(1);
+
+        private static bool Allowed(
+            ServerEntityManager.EntityEventRateLimiter limiter,
+            ICommonSession session,
+            Type type,
+            TimeSpan time = default)
+        {
+            return limiter.Check(session, type, time, out _);
+        }
+
+        [Test]
+        public void TestEventRateLimitDropsUntilNextWindow()
+        {
+            var limiter = new ServerEntityManager.EntityEventRateLimiter {Limit = 2};
+            var session = new Mock<ICommonSession>().Object;
+            var type = typeof(UnlimitedEvent);
+
+            Assert.That(Allowed(limiter, session, type), Is.True);
+            Assert.That(Allowed(limiter, session, type), Is.True);
+
+            // Only the first drop in the window reports the breach.
+            Assert.That(limiter.Check(session, type, default, out var breaches), Is.False);
+            Assert.That(breaches, Is.EqualTo(1));
+            Assert.That(limiter.Check(session, type, default, out breaches), Is.False);
+            Assert.That(breaches, Is.Zero);
+
+            Assert.That(Allowed(limiter, session, type, Second), Is.True);
+        }
+
+        [Test]
+        public void TestEventRateLimitIsSharedAndPerSession()
+        {
+            var limiter = new ServerEntityManager.EntityEventRateLimiter {Limit = 1};
+            var a = new Mock<ICommonSession>().Object;
+            var b = new Mock<ICommonSession>().Object;
+
+            Assert.That(Allowed(limiter, a, typeof(UnlimitedEvent)), Is.True);
+            Assert.That(Allowed(limiter, a, typeof(OtherUnlimitedEvent)), Is.False);
+            Assert.That(Allowed(limiter, b, typeof(UnlimitedEvent)), Is.True);
+        }
+
+        [Test]
+        public void TestEventRateLimitAttributeOverrides()
+        {
+            var limiter = new ServerEntityManager.EntityEventRateLimiter {Limit = 1};
+            var session = new Mock<ICommonSession>().Object;
+
+            // Has its own limit of 2.
+            Assert.That(Allowed(limiter, session, typeof(LimitedEvent)), Is.True);
+            Assert.That(Allowed(limiter, session, typeof(LimitedEvent)), Is.True);
+            Assert.That(Allowed(limiter, session, typeof(LimitedEvent)), Is.False);
+
+            // Which didn't use up the shared one.
+            Assert.That(Allowed(limiter, session, typeof(UnlimitedEvent)), Is.True);
+            Assert.That(Allowed(limiter, session, typeof(UnlimitedEvent)), Is.False);
+
+            for (var i = 0; i < 10; i++)
+            {
+                Assert.That(Allowed(limiter, session, typeof(ExemptEvent)), Is.True);
+            }
+        }
+
+        [Test]
+        public void TestEventRateLimitDisabled()
+        {
+            var limiter = new ServerEntityManager.EntityEventRateLimiter {Limit = 0};
+            var session = new Mock<ICommonSession>().Object;
+
+            for (var i = 0; i < 10; i++)
+            {
+                Assert.That(Allowed(limiter, session, typeof(UnlimitedEvent)), Is.True);
+            }
         }
     }
 }

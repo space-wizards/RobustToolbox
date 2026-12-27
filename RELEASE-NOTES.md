@@ -48,6 +48,8 @@ END TEMPLATE-->
 * `replay_load` opens the FileDialogManager if no args are supplied.
 * Replays now have their own compression level cvar, `replay.compress_level` (default 9) instead of using `net.pvs_compress_level` (default 3).
 * `MarkupNode` is now lazy-loaded and only allocates the attributes dictionary when accessed. To avoid the allocation use `node.TryGetAttribute`.
+* Inbound networked (client-to-server) entity events are now rate limited per client. A client can send `net.entity_event_rate_limit` events in total in one second (default 300), and `net.entity_event_rate_limit_sustained` (default 1200) over `net.entity_event_rate_limit_period` seconds (default 5). Set a limit to 0 to disable it. Event types with `NetworkedEventRateLimitAttribute` have their own per-second limit and do not count towards the total.
+* Added `IServerEntityNetworkManager.RateLimitDisconnected` which is raised when a client is disconnected for repeatedly exceeding the networked event rate limit.
 
 ### Bugfixes
 

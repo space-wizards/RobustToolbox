@@ -12,7 +12,6 @@ using Robust.Client.Input;
 using Robust.Client.Localization;
 using Robust.Client.Map;
 using Robust.Client.Network.Transfer;
-using Robust.Client.Placement;
 using Robust.Client.Player;
 using Robust.Client.Profiling;
 using Robust.Client.Prototypes;
@@ -129,8 +128,18 @@ namespace Robust.Client
                     deps.Register<IClyde, Clyde>();
                     deps.Register<IClipboardManager, Clyde>();
                     deps.Register<IClydeInternal, Clyde>();
-                    deps.Register<IAudioManager, AudioManager>();
-                    deps.Register<IAudioInternal, AudioManager>();
+                    // AudioManager crashes while loading sounds if there is no audio device,
+                    // so fall back to the headless one.
+                    if (AudioManager.IsAudioAvailable())
+                    {
+                        deps.Register<IAudioManager, AudioManager>();
+                        deps.Register<IAudioInternal, AudioManager>();
+                    }
+                    else
+                    {
+                        deps.Register<IAudioManager, HeadlessAudioManager>();
+                        deps.Register<IAudioInternal, HeadlessAudioManager>();
+                    }
                     deps.Register<IInputManager, ClydeInputManager>();
                     deps.Register<IUriOpener, UriOpener>();
                     deps.Register<ISystemFontManager, SystemFontManager>();
@@ -143,7 +152,6 @@ namespace Robust.Client
             deps.Register<IFontManager, FontManager>();
             deps.Register<IFontManagerInternal, FontManager>();
             deps.Register<IEyeManager, EyeManager>();
-            deps.Register<IPlacementManager, PlacementManager>();
             deps.Register<IOverlayManager, OverlayManager>();
             deps.Register<IOverlayManagerInternal, OverlayManager>();
             deps.Register<IViewVariablesManager, ClientViewVariablesManager>();

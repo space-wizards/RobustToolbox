@@ -5,7 +5,7 @@ namespace Robust.Client.Placement
 {
     public abstract class PlacementHijack
     {
-        public PlacementManager Manager { get; internal set; } = default!;
+        public PlacementSystem Manager { get; internal set; } = default!;
         public virtual bool CanRotate { get; } = true;
 
         public virtual bool HijackPlacementRequest(EntityCoordinates coordinates)
@@ -23,7 +23,7 @@ namespace Robust.Client.Placement
             return false;
         }
 
-        public virtual void StartHijack(PlacementManager manager)
+        public virtual void StartHijack(PlacementSystem manager)
         {
             Manager = manager;
         }

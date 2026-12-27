@@ -1,6 +1,7 @@
 using System;
 using Prometheus;
 using Robust.Shared.Log;
+using Robust.Shared.Network;
 using Robust.Shared.Network.Messages;
 using Robust.Shared.Player;
 using Robust.Shared.Threading;
@@ -31,8 +32,7 @@ internal sealed partial class PvsSystem
 
     private void SendSessionState(PvsSession data, ZStdCompressionContext ctx, GameTick sendTick)
     {
-        // Ensure it gets disposed if any exceptions happen.
-        using var stateStream = data.StateStream;
+        var stateStream = data.StateStream;
         data.StateStream = null;
 
         // PVS benchmarks use dummy sessions.
@@ -42,18 +42,21 @@ internal sealed partial class PvsSystem
             if (!data.Session.Channel.IsConnected)
                 return;
 
-            DebugTools.AssertNotEqual(stateStream, null);
+            DebugTools.AssertNotNull(stateStream);
+            using var payload = ZStdPayload.Create(stateStream, ctx, MsgState.CompressionThreshold);
             var msg = new MsgState
             {
-                StateStream = stateStream,
-                ForceSendReliably = data.ForceSendReliably,
-                CompressionContext = ctx
+                Payload = payload,
+                ForceSendReliably = data.ForceSendReliably
             };
 
             _netMan.ServerSendMessage(msg, data.Session.Channel);
             // The channel can disconnect between our check and the network manager's check.
             if (msg.HasWritten && msg.ShouldSendReliably())
             {
+                // Previously we pretty much always sent states reliably (due to size) which means any lost
+                // fragments meant the client choked as we have already assumed the lastreceivedack works so we had to wait
+                // for that one fragment to arrive.
                 data.RequestedFull = false;
                 lock (PendingAcks)
                 {

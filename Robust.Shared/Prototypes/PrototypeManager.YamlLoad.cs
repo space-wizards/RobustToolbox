@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
@@ -952,7 +951,7 @@ public partial class PrototypeManager
 
                     LogVerbose($"Sequence index {i} found mapping with key {key}, combining mapping nodes");
 
-                    var keyType = _compFactory.TryGetRegistration(key.Value, out var registration)
+                    var keyType = _factory.TryGetRegistration(key.Value, out var registration)
                         ? registration
                         : null;
                     CombineMapNode(keyType?.Type, existingMapping, dataNodeMap, out var fullDeleted);

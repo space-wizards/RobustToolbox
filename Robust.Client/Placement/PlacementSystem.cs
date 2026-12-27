@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
@@ -7,64 +8,47 @@ using Robust.Client.Input;
 using Robust.Client.Player;
 using Robust.Client.ResourceManagement;
 using Robust.Shared.Enums;
+using Robust.Shared.Analyzers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Input;
 using Robust.Shared.Input.Binding;
 using Robust.Shared.IoC;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
-using Robust.Shared.Network;
-using Robust.Shared.Network.Messages;
+using Robust.Shared.Placement;
+using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Reflection;
-using Robust.Shared.Timing;
 using Robust.Shared.Utility;
-using Robust.Shared.Log;
 using Direction = Robust.Shared.Maths.Direction;
-using Robust.Shared.Map.Components;
-using System.Linq;
 
 namespace Robust.Client.Placement
 {
-    public sealed partial class PlacementManager : IPlacementManager, IDisposable, IEntityEventSubscriber
+    public sealed partial class PlacementSystem : SharedPlacementSystem
     {
-        [Dependency] private ILogManager _logManager = default!;
-        [Dependency] private IClientNetManager _networkManager = default!;
-        [Dependency] internal IPlayerManager PlayerManager = default!;
-        [Dependency] internal IResourceCache ResourceCache = default!;
+        [Dependency] private IPlayerManager _player = default!;
         [Dependency] private IReflectionManager _reflectionManager = default!;
-        [Dependency] private IGameTiming _time = default!;
         [Dependency] private IEyeManager _eyeManager = default!;
-        [Dependency] internal IInputManager InputManager = default!;
-        [Dependency] private IEntitySystemManager _entitySystemManager = default!;
-        [Dependency] private IEntityManager _entityManager = default!;
-        [Dependency] private IPrototypeManager _prototypeManager = default!;
-        [Dependency] private IComponentFactory _factory = default!;
-        [Dependency] private IBaseClient _baseClient = default!;
+        [Dependency] private IInputManager _inputManager = default!;
         [Dependency] private IOverlayManager _overlayManager = default!;
-        [Dependency] internal IClyde Clyde = default!;
-
-        private static readonly ProtoId<ShaderPrototype> UnshadedShader = "unshaded";
-
-        public IEntityManager EntityManager => _entityManager;
-        public IEyeManager EyeManager => _eyeManager;
-
-        private ISawmill _sawmill = default!;
-
-        private SharedMapSystem Maps => EntityManager.System<SharedMapSystem>();
-        private SharedTransformSystem XformSystem => EntityManager.System<SharedTransformSystem>();
-        private SpriteSystem Sprite => EntityManager.System<SpriteSystem>();
+        [Dependency] private ITileDefinitionManager _tileDefinitionManager = default!;
+        [Dependency] private InputSystem _inputSystem = default!;
+        [Dependency] private SharedMapSystem _maps = default!;
+        [Dependency] private SharedTransformSystem _xformSystem = default!;
+        [Dependency] private SpriteSystem _sprite = default!;
 
         /// <summary>
-        ///     How long before a pending tile change is dropped.
+        /// The name of the placement mode option to just use the default for the selected entity.
         /// </summary>
-        private static readonly TimeSpan PendingTileTimeout = TimeSpan.FromSeconds(2.0);
+        public const string DefaultModeName = "Default";
+
+        private static readonly ProtoId<ShaderPrototype> UnshadedShader = "unshaded";
 
         /// <summary>
         /// Dictionary of all placement mode types
         /// </summary>
         private readonly Dictionary<string, Type> _modeDictionary = new();
-        private readonly List<Tuple<EntityCoordinates, TimeSpan>> _pendingTileChanges = new();
 
         /// <summary>
         /// Tells this system to try to handle placement of an entity during the next frame
@@ -73,6 +57,8 @@ namespace Robust.Client.Placement
 
         // Massive hack to avoid creating a billion grids for now.
         private bool _gridFrameBuffer;
+
+        private bool _dragStarted;
 
         /// <summary>
         /// Allows various types of placement as singular, line, or grid placement where placement mode allows this type of placement
@@ -85,7 +71,7 @@ namespace Robust.Client.Placement
         public EntityCoordinates StartPoint { get; set; }
 
         /// <summary>
-        /// Whether the placement manager is currently in a mode where it accepts actions
+        /// Whether the placement system is currently in a mode where it accepts actions
         /// </summary>
         public bool IsActive
         {
@@ -106,7 +92,12 @@ namespace Robust.Client.Placement
         /// </summary>
         public bool Eraser { get; private set; }
 
+        /// <summary>
+        /// Do we replace any existing entities with matching keys.
+        /// </summary>
         public bool Replacement { get; set; } = true;
+
+        public bool CreateGrid { get; set; } = true;
 
         /// <summary>
         /// Holds the selection rectangle for the eraser
@@ -116,7 +107,7 @@ namespace Robust.Client.Placement
         /// <summary>
         /// Drawing shader for drawing without being affected by lighting
         /// </summary>
-        private ShaderInstance? _drawingShader { get; set; }
+        private ShaderInstance? _drawingShader;
 
         /// <summary>
         /// The entity for placement overlay.
@@ -161,28 +152,24 @@ namespace Robust.Client.Placement
                     PlacementOffset = value.PlacementOffset;
                 }
 
-                _colliderAABB = new Box2(0f, 0f, 0f, 0f);
+                ColliderAABB = new Box2(0f, 0f, 0f, 0f);
             }
         }
 
         public Vector2i PlacementOffset { get; set; }
 
-
-        private Box2 _colliderAABB = new(0f, 0f, 0f, 0f);
-
         /// <summary>
         /// The box which certain placement modes collision checks will be done against
         /// </summary>
-        public Box2 ColliderAABB
-        {
-            get => _colliderAABB;
-            set => _colliderAABB = value;
-        }
+        public Box2 ColliderAABB { get; set; } = new(0f, 0f, 0f, 0f);
 
         private Direction _direction = Direction.South;
 
         private bool _mirrored;
 
+        /// <summary>
+        /// Whether a tile placement should be mirrored or not.
+        /// </summary>
         public bool Mirrored
         {
             get => _mirrored;
@@ -193,7 +180,9 @@ namespace Robust.Client.Placement
             }
         }
 
-        /// <inheritdoc />
+        /// <summary>
+        /// The direction to spawn the entity in (presently exposed for EntitySpawnWindow UI)
+        /// </summary>
         public Direction Direction
         {
             get => _direction;
@@ -205,48 +194,51 @@ namespace Robust.Client.Placement
         }
 
         private string[]? _allModeNames;
-        public string[] AllModeNames
+
+        /// <summary>
+        /// An array of the names of all available placement modes.
+        /// </summary>
+        public string[] AllModeNames => _allModeNames ??= [DefaultModeName, .. _modeDictionary.Keys.Order()];
+
+        public static string[] GetAllModeNames(IReflectionManager reflection)
         {
-            get
-            {
-                return _allModeNames ??= [IPlacementManager.DefaultModeName, .. _modeDictionary.Keys.Order()];
-            }
+            return [DefaultModeName, .. reflection.GetAllChildren<PlacementMode>().Select(t => t.Name).Order()];
         }
 
-        /// <inheritdoc />
+        /// <summary>
+        /// Gets called when Direction changed (presently for EntitySpawnWindow/TileSpawnWindow UI)
+        /// </summary>
         public event EventHandler? DirectionChanged;
 
-        /// <inheritdoc />
+        /// <summary>
+        /// Gets called when Mirrored changed (presently for TileSpawnWindow UI)
+        /// </summary>
         public event EventHandler? MirroredChanged;
+
+        /// <summary>
+        /// Gets called when the placement system changed its build/erase mode or when the hijacks changed
+        /// </summary>
+        public event EventHandler? PlacementChanged;
 
         private PlacementOverlay _drawOverlay = default!;
         private bool _isActive;
 
-        public void Initialize()
+        public override void Initialize()
         {
-            _drawingShader = _prototypeManager.Index(UnshadedShader).Instance();
-            _sawmill = _logManager.GetSawmill("placement");
+            base.Initialize();
 
-            _networkManager.RegisterNetMessage<MsgPlacement>(HandlePlacementMessage);
+            UpdatesAfter.Add(typeof(EyeSystem));
 
-            _modeDictionary.Clear();
+            _drawingShader = ProtoMan.Index(UnshadedShader).Instance();
+
             foreach (var type in _reflectionManager.GetAllChildren<PlacementMode>())
             {
                 _modeDictionary.Add(type.Name, type);
             }
 
-            EntityManager.EventBus.SubscribeEvent<TileChangedEvent>(EventSource.Local, this, HandleTileChanged);
-
             _drawOverlay = new PlacementOverlay(this);
             _overlayManager.AddOverlay(_drawOverlay);
 
-            // a bit ugly, oh well
-            _baseClient.PlayerJoinedServer += (sender, args) => SetupInput();
-            _baseClient.PlayerLeaveServer += (sender, args) => TearDownInput();
-        }
-
-        private void SetupInput()
-        {
             CommandBinds.Builder
                 .Bind(EngineKeyFunctions.EditorLinePlace, InputCmdHandler.FromDelegate(
                     session =>
@@ -296,6 +288,7 @@ namespace Robust.Client.Placement
                         else
                         {
                             _placenextframe = true;
+                            _dragStarted = false;
                         }
 
                         return true;
@@ -311,6 +304,7 @@ namespace Robust.Client.Placement
 
                         _gridFrameBuffer = false;
                         _placenextframe = false;
+                        _dragStarted = false;
                         return true;
                     }, true))
                 .Bind(EngineKeyFunctions.EditorRotateObject, InputCmdHandler.FromDelegate(
@@ -327,18 +321,20 @@ namespace Robust.Client.Placement
                             return;
                         Clear();
                     }, outsidePrediction: true))
-                .Register<PlacementManager>();
-
-            PlayerManager.LocalPlayerDetached += OnDetached;
+                .Register<PlacementSystem>();
         }
 
-        private void TearDownInput()
+        public override void Shutdown()
         {
-            CommandBinds.Unregister<PlacementManager>();
-            PlayerManager.LocalPlayerDetached -= OnDetached;
+            base.Shutdown();
+
+            CommandBinds.Unregister<PlacementSystem>();
+            _overlayManager.RemoveOverlay(_drawOverlay);
+            _drawOverlay.Dispose();
         }
 
-        private void OnDetached(EntityUid obj)
+        [SubscribeLocalEvent]
+        private void OnDetached(LocalPlayerDetachedEvent args)
         {
             Clear();
         }
@@ -347,47 +343,33 @@ namespace Robust.Client.Placement
         {
             if (enabled)
             {
-                InputManager.Contexts.SetActiveContext("editor");
+                _inputManager.Contexts.SetActiveContext("editor");
             }
             else
             {
-                _entitySystemManager.GetEntitySystem<InputSystem>().SetEntityContextActive();
+                _inputSystem.SetEntityContextActive();
             }
         }
 
-        public void Dispose()
+        [SubscribeNetworkEvent]
+        private void OnStartPlacement(PlacementStartEvent msg)
         {
-            _drawOverlay?.Dispose();
-        }
-
-        private void HandlePlacementMessage(MsgPlacement msg)
-        {
-            switch (msg.PlaceType)
+            CurrentPermission = new PlacementInformation
             {
-                case PlacementManagerMessage.StartPlacement:
-                    HandleStartPlacement(msg);
-                    break;
-                case PlacementManagerMessage.CancelPlacement:
-                    Clear();
-                    break;
-            }
+                Range = msg.Range,
+                IsTile = msg.IsTile,
+                EntityType = msg.ObjType, // tile or ent type
+                PlacementOption = msg.AlignOption,
+            };
+
+            BeginPlacing(CurrentPermission);
         }
 
-        private void HandleTileChanged(ref TileChangedEvent args)
+        [SubscribeNetworkEvent]
+        private void OnCancelPlacement(PlacementCancelEvent msg)
         {
-            foreach (var change in args.Changes)
-            {
-                var coords = Maps.GridTileToLocal(
-                args.Entity,
-                args.Entity.Comp,
-                change.GridIndices);
-
-                _pendingTileChanges.RemoveAll(c => c.Item1 == coords);
-            }
+            Clear();
         }
-
-        /// <inheritdoc />
-        public event EventHandler? PlacementChanged;
 
         public void Clear()
         {
@@ -405,6 +387,7 @@ namespace Robust.Client.Placement
             CurrentMode = null;
             DeactivateSpecialPlacement();
             _placenextframe = false;
+            _dragStarted = false;
             Eraser = false;
             EraserRect = null;
             PlacementOffset = Vector2i.Zero;
@@ -440,23 +423,16 @@ namespace Robust.Client.Placement
             switch (PlacementType)
             {
                 case PlacementTypes.None:
-                    RequestPlacement(CurrentMode!.MouseCoords);
+                    RequestPlacement([CurrentMode!.MouseCoords], continueDrag: _dragStarted);
+                    _dragStarted = true;
                     break;
                 case PlacementTypes.Line:
-                    foreach (var coordinate in CurrentMode!.LineCoordinates())
-                    {
-                        RequestPlacement(coordinate);
-                    }
-
+                    RequestPlacement(CurrentMode!.LineCoordinates());
                     DeactivateSpecialPlacement();
                     break;
                 case PlacementTypes.Grid:
                     _gridFrameBuffer = true;
-                    foreach (var coordinate in CurrentMode!.GridCoordinates())
-                    {
-                        RequestPlacement(coordinate);
-                    }
-
+                    RequestPlacement(CurrentMode!.GridCoordinates());
                     DeactivateSpecialPlacement();
                     break;
             }
@@ -476,23 +452,22 @@ namespace Robust.Client.Placement
             if (!IsActive || !Eraser) return;
             if (Hijack != null && Hijack.HijackDeletion(entity)) return;
 
-            var msg = new MsgPlacement();
-            msg.PlaceType = PlacementManagerMessage.RequestEntRemove;
-            msg.EntityUid = EntityManager.GetNetEntity(entity);
-            _networkManager.ClientSendMessage(msg);
+            RaiseNetworkEvent(new RequestEraseEntityEvent
+            {
+                Entity = GetNetEntity(entity),
+            });
         }
 
         public void HandleRectDeletion(EntityCoordinates start, Box2Rotated rect)
         {
-            var centerCoords = XformSystem.ToCoordinates(new MapCoordinates(rect.Origin, XformSystem.GetMapId(start)));
-            var msg = new MsgPlacement
+            var centerCoords = _xformSystem.ToCoordinates(new MapCoordinates(rect.Origin, _xformSystem.GetMapId(start)));
+
+            RaiseNetworkEvent(new RequestEraseRectEvent
             {
-                PlaceType = PlacementManagerMessage.RequestRectRemove,
-                NetCoordinates = EntityManager.GetNetCoordinates(centerCoords),
-                RectSize = rect.Box.Size,
-                RectRotation = (float)rect.Rotation.Theta
-            };
-            _networkManager.ClientSendMessage(msg);
+                Center = GetNetCoordinates(centerCoords),
+                Size = rect.Box.Size,
+                Rotation = rect.Rotation,
+            });
         }
 
         public void ToggleEraser()
@@ -527,7 +502,7 @@ namespace Robust.Client.Placement
 
             if (info.PlacementOption is not { } option || !_modeDictionary.TryGetValue(option, out var placeMode))
             {
-                _sawmill.Log(LogLevel.Warning, $"Invalid placement mode `{info.PlacementOption}`");
+                Log.Warning($"Invalid placement mode `{info.PlacementOption}`");
                 Clear();
                 return;
             }
@@ -553,7 +528,7 @@ namespace Robust.Client.Placement
         {
             // Try to get current map.
             var map = MapId.Nullspace;
-            if (EntityManager.TryGetComponent(PlayerManager.LocalEntity, out TransformComponent? xform))
+            if (TryComp(_player.LocalEntity, out TransformComponent? xform))
             {
                 map = xform.MapID;
             }
@@ -564,35 +539,34 @@ namespace Robust.Client.Placement
                 return false;
             }
 
-            coordinates = InputManager.MouseScreenPosition;
+            coordinates = _inputManager.MouseScreenPosition;
             return coordinates.IsValid;
         }
 
         private bool CurrentEraserMouseCoordinates(out EntityCoordinates coordinates)
         {
-            var ent = PlayerManager.LocalEntity ?? EntityUid.Invalid;
-            if (ent == EntityUid.Invalid)
+            if (!TryComp(_player.LocalEntity, out TransformComponent? xform))
             {
                 coordinates = new EntityCoordinates();
                 return false;
             }
-            else
+
+            var mousePosition = _eyeManager.PixelToMap(_inputManager.MouseScreenPosition);
+
+            if (xform.MapID == MapId.Nullspace || !Eraser || mousePosition.MapId == MapId.Nullspace)
             {
-                var mousePosition = EyeManager.PixelToMap(InputManager.MouseScreenPosition);
-                var map = EntityManager.GetComponent<TransformComponent>(ent).MapID;
-                if (map == MapId.Nullspace || !Eraser || mousePosition.MapId == MapId.Nullspace)
-                {
-                    coordinates = new EntityCoordinates();
-                    return false;
-                }
-                coordinates = XformSystem.ToCoordinates(mousePosition);
-                return true;
+                coordinates = new EntityCoordinates();
+                return false;
             }
+
+            coordinates = _xformSystem.ToCoordinates(mousePosition);
+            return true;
         }
 
-        /// <inheritdoc />
-        public void FrameUpdate(FrameEventArgs e)
+        public override void FrameUpdate(float frameTime)
         {
+            base.FrameUpdate(frameTime);
+
             if (!CurrentMousePosition(out var mouseScreen))
             {
                 if (EraserRect.HasValue)
@@ -600,8 +574,8 @@ namespace Robust.Client.Placement
                     if (!CurrentEraserMouseCoordinates(out EntityCoordinates end))
                         return;
 
-                    var startPos = XformSystem.ToWorldPosition(StartPoint);
-                    var endPos = XformSystem.ToWorldPosition(end);
+                    var startPos = _xformSystem.ToWorldPosition(StartPoint);
+                    var endPos = _xformSystem.ToWorldPosition(end);
                     var eyeRot = _eyeManager.CurrentEye.Rotation;
 
                     var diff = eyeRot.RotateVec(endPos - startPos);
@@ -613,9 +587,6 @@ namespace Robust.Client.Placement
             }
 
             CurrentMode!.AlignPlacementMode(mouseScreen);
-
-            // purge old unapproved tile changes
-            _pendingTileChanges.RemoveAll(c => c.Item2 < _time.RealTime);
 
             // continues tile placement but placement of entities only occurs on mouseUp
             if (_placenextframe && CurrentPermission!.IsTile && !_gridFrameBuffer)
@@ -656,7 +627,7 @@ namespace Robust.Client.Placement
                 return;
 
             StartPoint = coordinates;
-            var startPos = XformSystem.ToWorldPosition(coordinates);
+            var startPos = _xformSystem.ToWorldPosition(coordinates);
             var eyeRot = _eyeManager.CurrentEye.Rotation;
             EraserRect = new Box2Rotated(new Box2(startPos, startPos), -eyeRot, startPos);
         }
@@ -686,26 +657,12 @@ namespace Robust.Client.Placement
 
             if (CurrentPermission is not {Range: > 0} ||
                 !CurrentMode.RangeRequired ||
-                PlayerManager.LocalEntity is not {Valid: true} controlled)
+                _player.LocalEntity is not {Valid: true} controlled)
                 return;
 
-            var worldPos = XformSystem.GetWorldPosition(controlled);
+            var worldPos = _xformSystem.GetWorldPosition(controlled);
 
             args.WorldHandle.DrawCircle(worldPos, CurrentPermission.Range, new Color(1, 1, 1, 0.25f));
-        }
-
-        private void HandleStartPlacement(MsgPlacement msg)
-        {
-            CurrentPermission = new PlacementInformation
-            {
-                Range = msg.Range,
-                IsTile = msg.IsTile,
-            };
-
-            CurrentPermission.EntityType = msg.ObjType; // tile or ent type
-            CurrentPermission.PlacementOption = msg.AlignOption;
-
-            BeginPlacing(CurrentPermission);
         }
 
         private void EnsureNoPlacementOverlayEntity()
@@ -713,8 +670,8 @@ namespace Robust.Client.Placement
             if (CurrentPlacementOverlayEntity == null)
                 return;
 
-            if (!EntityManager.Deleted(CurrentPlacementOverlayEntity))
-                EntityManager.DeleteEntity(CurrentPlacementOverlayEntity.Value);
+            if (!Deleted(CurrentPlacementOverlayEntity))
+                Del(CurrentPlacementOverlayEntity.Value);
 
             CurrentPlacementOverlayEntity = null;
         }
@@ -722,28 +679,28 @@ namespace Robust.Client.Placement
         private Entity<SpriteComponent> SetupPlacementOverlayEntity()
         {
             EnsureNoPlacementOverlayEntity();
-            CurrentPlacementOverlayEntity = EntityManager.Spawn();
-            return (CurrentPlacementOverlayEntity.Value, EntityManager.EnsureComponent<SpriteComponent>(CurrentPlacementOverlayEntity.Value));
+            CurrentPlacementOverlayEntity = Spawn();
+            return (CurrentPlacementOverlayEntity.Value, EnsureComp<SpriteComponent>(CurrentPlacementOverlayEntity.Value));
         }
 
         private void PreparePlacement(string templateName)
         {
             EnsureNoPlacementOverlayEntity();
 
-            var prototype = _prototypeManager.Index<EntityPrototype>(templateName);
+            var prototype = ProtoMan.Index<EntityPrototype>(templateName);
             CurrentPrototype = prototype;
             IsActive = true;
 
-            CurrentPlacementOverlayEntity = EntityManager.Spawn(templateName);
+            CurrentPlacementOverlayEntity = Spawn(templateName);
             EntityManager.RunMapInit(
                 CurrentPlacementOverlayEntity.Value,
-                EntityManager.GetComponent<MetaDataComponent>(CurrentPlacementOverlayEntity.Value));
+                MetaData(CurrentPlacementOverlayEntity.Value));
         }
 
         public void PreparePlacementSprite(Entity<SpriteComponent> sprite)
         {
             var sc = SetupPlacementOverlayEntity();
-            Sprite.CopySprite(sprite.AsNullable(), sc.AsNullable());
+            _sprite.CopySprite(sprite.AsNullable(), sc.AsNullable());
         }
 
         [Obsolete("Use the Entity<SpriteComponent> overload.")]
@@ -762,93 +719,97 @@ namespace Robust.Client.Placement
                 {
                     if (v is RSI.State st)
                     {
-                        Sprite.AddRsiLayer(sc.AsNullable(), st.StateId, st.RSI);
+                        _sprite.AddRsiLayer(sc.AsNullable(), st.StateId, st.RSI);
                     }
                     else
                     {
                         // Fallback
-                        Sprite.AddTextureLayer(sc.AsNullable(), v.Default);
+                        _sprite.AddTextureLayer(sc.AsNullable(), v.Default);
                     }
                 }
             }
             else
             {
-                Sprite.AddTextureLayer(sc.AsNullable(), new ResPath("/Textures/Interface/tilebuildoverlay.png"));
+                _sprite.AddTextureLayer(sc.AsNullable(), new ResPath("/Textures/Interface/tilebuildoverlay.png"));
             }
 
             sc.Comp.NoRotation = noRot;
 
-            if (prototype != null && prototype.TryComp<SpriteComponent>(out var spriteComp, _factory))
+            if (prototype != null && prototype.TryComp<SpriteComponent>(out var spriteComp, Factory))
             {
-                Sprite.SetScale(sc.AsNullable(), spriteComp.Scale);
+                _sprite.SetScale(sc.AsNullable(), spriteComp.Scale);
             }
-
         }
 
         private void PreparePlacementTile()
         {
             var sc = SetupPlacementOverlayEntity();
-            Sprite.AddTextureLayer(sc.AsNullable(), new ResPath("/Textures/Interface/tilebuildoverlay.png"));
+            _sprite.AddTextureLayer(sc.AsNullable(), new ResPath("/Textures/Interface/tilebuildoverlay.png"));
 
             IsActive = true;
         }
 
-        private void RequestPlacement(EntityCoordinates coordinates)
+        private void RequestPlacement(IEnumerable<EntityCoordinates> coordinates, bool continueDrag = false)
         {
-            if (CurrentPermission == null) return;
-            if (!CurrentMode!.IsValidPosition(coordinates)) return;
-            if (Hijack != null && Hijack.HijackPlacementRequest(coordinates)) return;
+            if (CurrentPermission == null)
+                return;
 
-            if (CurrentPermission.IsTile)
+            var netCoordinates = new List<NetCoordinates>();
+
+            foreach (var coords in coordinates)
             {
-                var gridIdOpt = XformSystem.GetGrid(coordinates);
-                // If we have actually placed something on a valid grid...
-                if (gridIdOpt is { } gridId && gridId.IsValid())
-                {
-                    var grid = EntityManager.GetComponent<MapGridComponent>(gridId);
+                if (!CurrentMode!.IsValidPosition(coords))
+                    continue;
 
-                    // no point changing the tile to the same thing.
-                    var tileRef = Maps.GetTileRef(gridId, grid, coordinates).Tile;
-                    if (tileRef.TypeId == CurrentPermission.TileType &&
-                        tileRef.RotationMirroring == Tile.DirectionToByte(Direction) + (Mirrored ? 4 : 0))
-                        return;
-                }
+                if (Hijack != null && Hijack.HijackPlacementRequest(coords))
+                    continue;
 
-                foreach (var tileChange in _pendingTileChanges)
-                {
-                    // if change already pending, ignore it
-                    if (tileChange.Item1 == coordinates)
-                        return;
-                }
+                if (CurrentPermission.IsTile && IsSameTile(coords))
+                    continue;
 
-                var tuple = new Tuple<EntityCoordinates, TimeSpan>(coordinates, _time.RealTime + PendingTileTimeout);
-                _pendingTileChanges.Add(tuple);
+                netCoordinates.Add(GetNetCoordinates(coords));
             }
 
-            var message = new MsgPlacement
-            {
-                PlaceType = PlacementManagerMessage.RequestPlacement,
-                Align = CurrentMode.ModeName,
-                IsTile = CurrentPermission.IsTile,
-                Replacement = Replacement
-            };
+            if (netCoordinates.Count == 0)
+                return;
 
             if (CurrentPermission.IsTile)
             {
-                message.TileType = CurrentPermission.TileType;
-                message.Mirrored = Mirrored;
+                RaiseNetworkEvent(new RequestPlaceTilesEvent
+                {
+                    TileType = CurrentPermission.TileType,
+                    Direction = Direction,
+                    Mirrored = Mirrored,
+                    CreateGrid = CreateGrid,
+                    ContinueDrag = continueDrag,
+                    Coordinates = netCoordinates,
+                });
             }
             else
             {
-                message.EntityTemplateName = CurrentPermission.EntityType;
+                RaisePredictiveEvent(new RequestPlaceEntitiesEvent
+                {
+                    Prototype = CurrentPermission.EntityType ?? string.Empty,
+                    Direction = Direction,
+                    Replacement = Replacement,
+                    Coordinates = netCoordinates,
+                });
             }
+        }
 
-            // world x and y
-            message.NetCoordinates = EntityManager.GetNetCoordinates(coordinates);
+        private bool IsSameTile(EntityCoordinates coordinates)
+        {
+            // If we have actually placed something on a valid grid...
+            if (_xformSystem.GetGrid(coordinates) is not { } gridId || !TryComp(gridId, out MapGridComponent? grid))
+                return false;
 
-            message.DirRcv = Direction;
+            if (!_tileDefinitionManager.TryGetDefinition(CurrentPermission!.TileType, out var tileDef))
+                return false;
 
-            _networkManager.ClientSendMessage(message);
+            // no point changing the tile to the same thing.
+            var tile = _maps.GetTileRef(gridId, grid, coordinates).Tile;
+            var placed = GetPlacementTile(tileDef, Direction, Mirrored);
+            return tile.TypeId == placed.TypeId && tile.RotationMirroring == placed.RotationMirroring;
         }
 
         public enum PlacementTypes : byte
@@ -856,6 +817,23 @@ namespace Robust.Client.Placement
             None = 0,
             Line = 1,
             Grid = 2
+        }
+
+        internal sealed class PlacementOverlay : Overlay
+        {
+            private readonly PlacementSystem _system;
+            public override OverlaySpace Space => OverlaySpace.WorldSpace;
+
+            public PlacementOverlay(PlacementSystem system)
+            {
+                _system = system;
+                ZIndex = 100;
+            }
+
+            protected internal override void Draw(in OverlayDrawArgs args)
+            {
+                _system.Render(args);
+            }
         }
     }
 }

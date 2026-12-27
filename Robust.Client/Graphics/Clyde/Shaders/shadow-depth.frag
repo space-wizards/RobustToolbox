@@ -1,6 +1,7 @@
 
 // x: Angle being queried, y: Angle of closest point of line (is of 90-degree angle to line angle), z: Distance at y
 varying highp vec3 fragControl;
+varying highp vec2 segmentDepth;
 
 void main()
 {
@@ -10,7 +11,10 @@ void main()
     // p: Distance to closest point of line
     // theta: Angle being queried
     // phi: Angle of closest point of line - inherently on 90-degree angle to line angle
-    highp float dist = abs(fragControl.z / cos(fragControl.x - fragControl.y));
+    // The angular padding can cover rays that only hit the extension of the edge.
+    // Bound their depth before computing derivatives for the second moment.
+    highp float projection = abs(cos(fragControl.x - fragControl.y));
+    highp float dist = clamp(abs(fragControl.z) / max(projection, 1e-7), segmentDepth.x, segmentDepth.y);
 
     // Main body.
 #ifdef HAS_DFDX

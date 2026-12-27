@@ -132,8 +132,93 @@ namespace Robust.Server.IntegrationTests.GameObjects
             Assert.That(state.Queue(duplicate), Is.False);
 
             var processedState = new ServerEntityManager.SequencedMessageState();
+            Assert.That(processedState.MarkProcessed(99), Is.True);
             Assert.That(processedState.MarkProcessed(100), Is.True);
             Assert.That(processedState.Queue(alreadyProcessed), Is.False);
+        }
+
+        /// <summary>
+        /// Input commands and other sequenced messages arrive on different channels, so the acknowledged sequence
+        /// only moves past sequences that have all been processed.
+        /// </summary>
+        [Test]
+        public void TestProcessedSequenceWaitsForGaps()
+        {
+            var state = new ServerEntityManager.SequencedMessageState();
+
+            Assert.That(state.MarkProcessed(1), Is.True);
+            Assert.That(state.MarkProcessed(3), Is.True);
+            Assert.That(state.LastProcessedSequence, Is.EqualTo(1));
+
+            // Late arrival of an earlier sequence is still allowed in.
+            Assert.That(state.Queue(new MsgEntity {SourceTick = new GameTick(10), Sequence = 2}), Is.True);
+            Assert.That(state.MarkProcessed(3), Is.False);
+
+            Assert.That(state.MarkProcessed(2), Is.True);
+            Assert.That(state.LastProcessedSequence, Is.EqualTo(3));
+            Assert.That(state.MarkProcessed(2), Is.False);
+        }
+
+        /// <summary>
+        /// A sequence that never arrives can't hold back the acknowledged sequence forever.
+        /// </summary>
+        [Test]
+        public void TestProcessedSequenceGivesUpOnMissingSequence()
+        {
+            var state = new ServerEntityManager.SequencedMessageState();
+
+            for (var i = 2u; i <= 258; i++)
+            {
+                Assert.That(state.MarkProcessed(i), Is.True);
+            }
+
+            Assert.That(state.LastProcessedSequence, Is.EqualTo(258));
+            Assert.That(state.MarkProcessed(1), Is.False);
+        }
+
+        [Test]
+        public void TestInputCommandsQueueInOrder()
+        {
+            var state = new ServerEntityManager.SequencedMessageState();
+            var tick = new GameTick(10);
+
+            Assert.That(state.QueueInput(0, 1, ref tick), Is.EqualTo(ServerEntityManager.InputQueueResult.Queue));
+            Assert.That(state.QueueInput(1, 2, ref tick), Is.EqualTo(ServerEntityManager.InputQueueResult.Queue));
+
+            // The same commands again in the next message are skipped and the new one after them is taken.
+            var next = new GameTick(11);
+            Assert.That(state.QueueInput(0, 1, ref next), Is.EqualTo(ServerEntityManager.InputQueueResult.Duplicate));
+            Assert.That(state.QueueInput(1, 2, ref next), Is.EqualTo(ServerEntityManager.InputQueueResult.Duplicate));
+            Assert.That(state.QueueInput(2, 3, ref next), Is.EqualTo(ServerEntityManager.InputQueueResult.Queue));
+            Assert.That(state.LastQueuedInputSequence, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void TestInputCommandsStopAtGap()
+        {
+            var state = new ServerEntityManager.SequencedMessageState();
+            var tick = new GameTick(10);
+
+            Assert.That(state.QueueInput(0, 1, ref tick), Is.EqualTo(ServerEntityManager.InputQueueResult.Queue));
+
+            // The message carrying 2 was lost and this one starts after it.
+            Assert.That(state.QueueInput(2, 3, ref tick), Is.EqualTo(ServerEntityManager.InputQueueResult.Stop));
+            Assert.That(state.LastQueuedInputSequence, Is.EqualTo(1));
+
+            // If they're out of order then drop em.
+            Assert.That(state.QueueInput(1, 1, ref tick), Is.EqualTo(ServerEntityManager.InputQueueResult.Stop));
+        }
+
+        [Test]
+        public void TestInputCommandsDoNotMoveBackwardsInTime()
+        {
+            var state = new ServerEntityManager.SequencedMessageState();
+            var down = new GameTick(120);
+            var up = new GameTick(115);
+
+            Assert.That(state.QueueInput(0, 1, ref down), Is.EqualTo(ServerEntityManager.InputQueueResult.Queue));
+            Assert.That(state.QueueInput(1, 2, ref up), Is.EqualTo(ServerEntityManager.InputQueueResult.Queue));
+            Assert.That(up, Is.EqualTo(new GameTick(120)));
         }
     }
 }

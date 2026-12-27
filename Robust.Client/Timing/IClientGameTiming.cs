@@ -1,3 +1,4 @@
+using System;
 using JetBrains.Annotations;
 using Robust.Shared.Timing;
 
@@ -19,6 +20,22 @@ namespace Robust.Client.Timing
         /// out, this value may be smaller..
         /// </summary>
         GameTick LastRealTick { get; set; }
+
+        /// <summary>
+        /// True means frame-based visuals such as sprites should stop.
+        /// </summary>
+        bool AnimationsPaused { get; set; }
+
+        /// <summary>
+        /// Speed of animations relative to visual time ingame i.e. if the game is running at 2x speed this will be 2.0
+        /// </summary>
+        float AnimationSpeed { get; }
+
+        /// <summary>
+        /// How long frame-based visuals have been animating for in real time, scaled by <see cref="AnimationSpeed"/>
+        /// each frame. Use this instead of <see cref="IGameTiming.RealTime"/> for things in the game world.
+        /// </summary>
+        TimeSpan AnimationTime { get; }
 
         void StartPastPrediction();
         void EndPastPrediction();

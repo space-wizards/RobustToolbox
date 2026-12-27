@@ -4,7 +4,7 @@ namespace Robust.Client.Placement.Modes
 {
     public sealed class PlaceFree : PlacementMode
     {
-        public PlaceFree(PlacementManager pMan) : base(pMan) { }
+        public PlaceFree(PlacementSystem pMan) : base(pMan) { }
 
         public override void AlignPlacementMode(ScreenCoordinates mouseScreen)
         {

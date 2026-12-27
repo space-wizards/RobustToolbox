@@ -147,7 +147,7 @@ namespace Robust.Shared.Timing
         /// <summary>
         /// The remaining time left over after the last tick was ran.
         /// </summary>
-        public TimeSpan TickRemainder
+        public virtual TimeSpan TickRemainder
         {
             get => _tickRemainder;
             set
@@ -193,6 +193,15 @@ namespace Robust.Shared.Timing
             // update profiling
             _frameIdx = (1 + _frameIdx) % _realFrameTimes.Length;
             _realFrameTimes[_frameIdx] = RealFrameTime.Ticks;
+
+            FrameStarted();
+        }
+
+        /// <summary>
+        /// Called at the end of <see cref="StartFrame"/>, once <see cref="RealFrameTime"/> has been updated.
+        /// </summary>
+        protected virtual void FrameStarted()
+        {
         }
 
         private TimeSpan CalcFrameTime()

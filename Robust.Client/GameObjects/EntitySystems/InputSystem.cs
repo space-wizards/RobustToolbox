@@ -3,6 +3,8 @@ using System.Numerics;
 using Robust.Client.GameStates;
 using Robust.Client.Input;
 using Robust.Client.Player;
+using Robust.Shared;
+using Robust.Shared.Configuration;
 using Robust.Shared.Console;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Input;
@@ -28,6 +30,7 @@ namespace Robust.Client.GameObjects
         [Dependency] private IGameTiming _timing = default!;
         [Dependency] private ILogManager _logManager = default!;
         [Dependency] private INetManager _netManager = default!;
+        [Dependency] private IConfigurationManager _cfg = default!;
         [Dependency] private SharedTransformSystem _transform = default!;
 
         private ISawmill _sawmillInputContext = default!;
@@ -43,6 +46,11 @@ namespace Robust.Client.GameObjects
         /// If the input system is currently predicting input.
         /// </summary>
         public bool Predicted { get; private set; }
+
+        /// <summary>
+        /// <see cref="CVars.NetInputRedundant"/>
+        /// </summary>
+        private bool _inputRedundant;
 
         /// <summary>
         ///     Inserts an Input Command into the simulation.
@@ -147,11 +155,29 @@ namespace Robust.Client.GameObjects
                 return;
 
             _stateManager.InputCommandDispatched(clientMsg, message);
+
+            if (_inputRedundant)
+            {
+                _stateManager.SendInputCommandUnreliable(message);
+                return;
+            }
+
             EntityManager.EntityNetManager?.SendSystemNetworkMessage(message, message.InputSequence);
+        }
+
+
+        public override void Update(float frameTime)
+        {
+            base.Update(frameTime);
+
+            // Repeat unacknowledged inputs once per tick until the server confirms them.
+            if (_inputRedundant && _timing.IsFirstTimePredicted)
+                _stateManager.SendUnacknowledgedInputCommands();
         }
 
         public override void Initialize()
         {
+            Subs.CVar(_cfg, CVars.NetInputRedundant, v => _inputRedundant = v, true);
             SubscribeLocalEvent<LocalPlayerAttachedEvent>(OnAttachedEntityChanged);
 
             _conHost.RegisterCommand("incmd",

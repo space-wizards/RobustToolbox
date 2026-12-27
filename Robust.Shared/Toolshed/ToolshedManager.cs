@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.Diagnostics;
+using Robust.Shared.Configuration;
 using Robust.Shared.Console;
 using Robust.Shared.Enums;
 using Robust.Shared.GameObjects;
@@ -34,6 +35,7 @@ public sealed partial class ToolshedManager
 #endif
     [Dependency] private ISharedPlayerManager _player = default!;
     [Dependency] private IConsoleHost _conHost = default!;
+    [Dependency] private IConfigurationManager _cfg = default!;
 
     private ISawmill _log = default!;
 
@@ -167,6 +169,12 @@ public sealed partial class ToolshedManager
             return false;
         }
 
+        if (IsInputTooLong(ctx, command, out var maxLength))
+        {
+            ctx.ReportError(new InputTooLongError(maxLength));
+            return false;
+        }
+
         var parser = new ParserContext(command, this, ctx);
         if (!CommandRun.TryParse(parser, input?.GetType(), null, out var expr))
         {
@@ -195,10 +203,30 @@ public sealed partial class ToolshedManager
         if (ctx.User != null && ctx.Session == null)
             return null;
 
+        if (IsInputTooLong(ctx, command, out _))
+            return null;
+
         var parser = new ParserContext(command, this, ctx);
         parser.GenerateCompletions = true;
         CommandRun.TryParse(parser, null, null, out _);
         return parser.Completions;
+    }
+
+    /// <summary>
+    /// Checks player-provided input against <see cref="CVars.ToolshedMaxInputLength"/>.
+    /// </summary>
+    private bool IsInputTooLong(IInvocationContext ctx, string command, out int maxLength)
+    {
+        maxLength = _cfg.GetCVar(CVars.ToolshedMaxInputLength);
+        return ctx.Session != null && maxLength > 0 && command.Length > maxLength;
+    }
+}
+
+public sealed class InputTooLongError(int maxLength) : ConError
+{
+    public override FormattedMessage DescribeInner()
+    {
+        return FormattedMessage.FromUnformatted($"Command is too long. The maximum length is {maxLength} characters.");
     }
 }
 

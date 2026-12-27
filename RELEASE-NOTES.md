@@ -51,15 +51,20 @@ END TEMPLATE-->
 
 ### Bugfixes
 
+* `BaseButton.SetClickPressed` no longer plays the click sound if the button was already in the requested state.
+* Fixed a client crash when disconnecting with the entity or tile spawn window open.
 * Fix clients that join just after the server starts being sent a full game state every tick until their first ack arrives.
 * Fix zstd streams and WebView reading out of bounds with misbehaving streams.
 * Fix `IFileDialogManager.SaveFile` being able to save outside of the folder the user picked when appending an extension.
 * Closing a secondary window no longer leaks its OpenGL context, and frees its render texture right away instead of waiting for the GC.
+* Fix client crash when no audio device is available.
 
 ### Other
 
+* The client now compiles NetSerializer's deserializers during startup rather than the first time each type is received.
 * Fluidsynth is now loaded during the loading screen, rather than when the first instrument starts playing.
 * Updated SpaceWizards.NetSerializer to 1.2.0.
+* Graphics debugger groups now go through the render queue so that queued draws show up in the right group.
 * Exceptions from the client's user data directory no longer contain the real path on disk.
 
 ### Internal

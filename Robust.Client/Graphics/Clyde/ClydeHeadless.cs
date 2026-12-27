@@ -341,6 +341,16 @@ namespace Robust.Client.Graphics.Clyde
         {
         }
 
+        public bool DebugGroupsEnabled => false;
+
+        public void PushDebugGroup(string name)
+        {
+        }
+
+        public void PopDebugGroup()
+        {
+        }
+
         private sealed class DummyCursor : ICursor
         {
             public void Dispose()

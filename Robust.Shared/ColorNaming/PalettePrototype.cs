@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+using System.Collections.Frozen;
 using Robust.Shared.IoC;
 using Robust.Shared.Localization;
 using Robust.Shared.Maths;
@@ -35,7 +35,7 @@ public sealed partial class PalettePrototype : IPrototype, ISerializationHooks
     /// System colors (e.g. <see cref="Color.DarkRed"/>) can be used.
     /// </remarks>
     [DataField(required: true)]
-    public Dictionary<string, Color> Colors { get; private set; } = null!;
+    public FrozenDictionary<string, Color> Colors { get; private set; } = null!;
 
     /// <summary>
     /// Post-deserialize callback, adds the named colors into the palette manager.

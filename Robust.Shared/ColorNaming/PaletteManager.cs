@@ -3,9 +3,9 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using JetBrains.Annotations;
 using Robust.Shared.IoC;
+using Robust.Shared.Log;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
-using Robust.Shared.Random;
 
 namespace Robust.Shared.ColorNaming;
 
@@ -15,15 +15,17 @@ namespace Robust.Shared.ColorNaming;
 public sealed partial class PaletteManager : IPaletteManagerInternal
 {
     [Dependency] private IPrototypeManager _protoMan = default!;
-    [Dependency] private IRobustRandom _random = default!;
+    [Dependency] private ILogManager _logs = default!;
+
+    private ISawmill _sawmill = default!;
 
     // This should be a FrozenDictionary, but you'd need to freeze the dictionary after reading (only) the PalettePrototypes.
-    private Dictionary<string, Color> _colorsByQualifiedName;
-    private Dictionary<ProtoId<PalettePrototype>, List<Color>> _colorsByPalette;
+    private readonly Dictionary<string, Color> _colorsByQualifiedName;
+    private readonly Dictionary<ProtoId<PalettePrototype>, List<Color>> _colorsByPalette;
 
     // If true, the _colors* dictionaries shouldn't be changed - they'll be changed on prototype reload.
     // FIXME: references to new color names added/changed values in prototype changes will fail.
-    private bool _dictsFrozen;
+    private bool _isFrozen;
 
     /// <inheritdoc cref="PaletteManager"/>
     public PaletteManager()
@@ -35,7 +37,9 @@ public sealed partial class PaletteManager : IPaletteManagerInternal
     [PublicAPI]
     public void Initialize()
     {
-        _dictsFrozen = true;
+        _isFrozen = true;
+
+        _sawmill = _logs.GetSawmill("palette");
 
         _protoMan.PrototypesReloaded += OnPrototypesReloaded;
     }
@@ -78,12 +82,18 @@ public sealed partial class PaletteManager : IPaletteManagerInternal
         return true;
     }
 
-    [PublicAPI]
     public void Add(PalettePrototype proto)
     {
-        // Already initialized, we'll catch this on the prototype reload
-        if (_dictsFrozen)
+        // After being initialized, we'll catch this on the prototype reload, but it is fine -
+        // we will have OnPrototypesReloaded handling it properly.
+        if (_isFrozen)
+        {
+            _sawmill.Warning(
+                $"Attempted to update PaletteManager stored data by adding {proto.ID} after initialization! "
+                + $"If you see this message as a result of 'loadprototype' command - this does not indicate failure."
+            );
             return;
+        }
 
         _colorsByPalette.Add(proto.ID, proto.Colors.Values.ToList());
         foreach (var (name, color) in proto.Colors)

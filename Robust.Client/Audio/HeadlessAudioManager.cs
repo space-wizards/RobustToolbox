@@ -49,6 +49,13 @@ internal sealed partial class HeadlessAudioManager : IAudioInternal
         return DummyAudioSource.Instance;
     }
 
+    /// <inheritdoc />
+    public event Action? AudioDevicesChanged
+    {
+        add { }
+        remove { }
+    }
+
     public IReadOnlyList<string> GetAudioDevices()
     {
         return _emptyDevices;

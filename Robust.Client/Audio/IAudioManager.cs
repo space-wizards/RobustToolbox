@@ -23,6 +23,17 @@ public interface IAudioManager
 
     string? GetDefaultAudioDevice();
 
+    /// <summary>
+    /// Raised on the main thread when an audio output device is connected or disconnected,
+    /// or when the system's default output device changes.
+    /// </summary>
+    /// <remarks>
+    /// Changes that happen close together may be combined into one event.
+    /// Not every platform reports every change.
+    /// </remarks>
+    /// <seealso cref="GetAudioDevices"/>
+    event Action? AudioDevicesChanged;
+
     IAudioSource? CreateAudioSource(AudioStream stream);
 
     AudioStream LoadAudioOggVorbis(Stream stream, string? name = null);

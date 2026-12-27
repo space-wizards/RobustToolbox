@@ -126,11 +126,15 @@ namespace Robust.Client.UserInterface.Controls
         }
 
         /// <summary>
-        /// Sets the button's press state and also handles click sounds.
+        /// Sets the button's press state and plays the click sound if that changed it.
         /// </summary>
-        /// <returns></returns>
         public void SetClickPressed(bool value)
         {
+            // Windows sync their button when they open or close so if the button is what opened the window we assume it made a sound
+            // and ignore it.
+            if (Pressed == value)
+                return;
+
             Pressed = value;
 
             if (Pressed != value)

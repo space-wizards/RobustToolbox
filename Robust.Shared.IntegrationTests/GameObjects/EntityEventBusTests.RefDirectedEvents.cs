@@ -34,6 +34,80 @@ namespace Robust.UnitTesting.Shared.GameObjects
             Assert.That(testEvent.TestNumber, Is.EqualTo(10));
         }
 
+        /// <summary>
+        /// Boxed struct events raised through the object overloads should have handlers receive the boxed value NOT the object reference.
+        /// </summary>
+        [Test]
+        public void SubscribeCompRefDirectedEventBoxed()
+        {
+            var simulation = RobustServerSimulation
+                .NewSimulation()
+                .RegisterComponents(factory => factory.RegisterClass<DummyComponent>())
+                .RegisterEntitySystems(factory => factory.LoadExtraSystemType<SubscribeCompRefDirectedEventSystem>())
+                .InitializeInstance();
+
+            var entMan = simulation.Resolve<IEntityManager>();
+            var mapSys = entMan.System<SharedMapSystem>();
+            mapSys.CreateMap(out var map);
+            var entity = entMan.Spawn(null, new MapCoordinates(0, 0, map));
+            entMan.AddComponent<DummyComponent>(entity);
+            var eventBus = entMan.EventBus;
+
+            object boxed = new TestStructEvent {TestNumber = 5};
+            eventBus.RaiseLocalEvent(entity, boxed, true);
+            Assert.That(((TestStructEvent) boxed).TestNumber, Is.EqualTo(10));
+
+            object refBoxed = new TestStructEvent {TestNumber = 5};
+            eventBus.RaiseLocalEvent(entity, ref refBoxed, true);
+            Assert.That(((TestStructEvent) refBoxed).TestNumber, Is.EqualTo(10));
+        }
+
+        /// <summary>
+        /// Handlers must not be able to swap out the event for one of a different type while it is being raised.
+        /// </summary>
+        [Test]
+        public void RefObjectEventCannotBeSwapped()
+        {
+            var simulation = RobustServerSimulation
+                .NewSimulation()
+                .RegisterComponents(factory => factory.RegisterClass<DummyComponent>())
+                .RegisterEntitySystems(factory => factory.LoadExtraSystemType<SwapEventSystem>())
+                .InitializeInstance();
+
+            var entMan = simulation.Resolve<IEntityManager>();
+            var mapSys = entMan.System<SharedMapSystem>();
+            mapSys.CreateMap(out var map);
+            var entity = entMan.Spawn(null, new MapCoordinates(0, 0, map));
+            entMan.AddComponent<DummyComponent>(entity);
+
+            var ev = new SwapEvent();
+            var system = entMan.System<SwapEventSystem>();
+            system.Slot = ev;
+            entMan.EventBus.RaiseLocalEvent(entity, ref system.Slot);
+
+            Assert.That(system.Received, Is.SameAs(ev));
+        }
+
+        private sealed class SwapEvent;
+
+        [Reflect(false)]
+        private sealed class SwapEventSystem : EntitySystem
+        {
+            public object Slot = default!;
+            public object? Received;
+
+            public override void Initialize()
+            {
+                SubscribeLocalEvent<DummyComponent, SwapEvent>(OnSwap);
+            }
+
+            private void OnSwap(EntityUid uid, DummyComponent component, ref SwapEvent args)
+            {
+                Slot = "not a SwapEvent";
+                Received = args;
+            }
+        }
+
         [Reflect(false)]
         private sealed class SubscribeCompRefDirectedEventSystem : EntitySystem
         {

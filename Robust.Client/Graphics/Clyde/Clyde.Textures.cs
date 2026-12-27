@@ -175,6 +175,10 @@ namespace Robust.Client.Graphics.Clyde
                 GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureSwizzleA, (int) All.Red);
                 CheckGlError();
             }
+            else if (pixelType == typeof(RgbaVector))
+            {
+                // Float textures are always linear.
+            }
             else if (pixelType == typeof(L8) && !loadParams.Srgb)
             {
                 DebugTools.Assert(_hasGLTextureSwizzle);
@@ -276,6 +280,7 @@ namespace Robust.Client.Graphics.Clyde
                 // Shaders are expected to compensate for this
                 Rgba32 => (srgb && _hasGLSrgb ? PIF.Srgb8Alpha8 : PIF.Rgba8, PF.Rgba, PT.UnsignedByte),
                 A8 or L8 => (PIF.R8, PF.Red, PT.UnsignedByte),
+                RgbaVector => (PIF.Rgba32f, PF.Rgba, PT.Float),
                 _ => throw new NotSupportedException("Unsupported pixel type."),
             };
         }
@@ -458,6 +463,7 @@ namespace Robust.Client.Graphics.Clyde
                 Rgba32 => TexturePixelType.Rgba32,
                 L8 => TexturePixelType.L8,
                 A8 => TexturePixelType.A8,
+                RgbaVector => TexturePixelType.RgbaVector,
                 _ => throw new NotSupportedException("Unsupported pixel type."),
             };
         }
@@ -591,6 +597,7 @@ namespace Robust.Client.Graphics.Clyde
             Rgba32,
             A8,
             L8,
+            RgbaVector,
         }
 
         private void FlushTextureDispose()
@@ -655,6 +662,11 @@ namespace Robust.Client.Graphics.Clyde
                 {
                     throw new DataException("Texture not found");
                 }
+
+                ArgumentOutOfRangeException.ThrowIfNegative(x);
+                ArgumentOutOfRangeException.ThrowIfNegative(y);
+                ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(x, loaded.Size.X);
+                ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(y, loaded.Size.Y);
 
                 var curTexture2D = GL.GetInteger(GetPName.TextureBinding2D);
                 var bufSize = 4 * loaded.Size.X * loaded.Size.Y;

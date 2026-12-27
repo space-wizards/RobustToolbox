@@ -601,8 +601,8 @@ public abstract partial class SharedPhysicsSystem
                 var bodyB = contact.BodyB!;
                 var uidA = contact.EntityA;
                 var uidB = contact.EntityB;
-                var points = new FixedArray2<Vector2>(worldPoint._00, worldPoint._01);
-                var worldNormal = worldPoint._02;
+                var points = new FixedArray2<Vector2>(worldPoint[0], worldPoint[1]);
+                var worldNormal = worldPoint[2];
 
                 var ev1 = new StartCollideEvent(uidA, uidB, contact.FixtureAId, contact.FixtureBId, fixtureA, fixtureB, bodyA, bodyB, points, contact.Manifold.PointCount, worldNormal);
                 var ev2 = new StartCollideEvent(uidB, uidA, contact.FixtureBId, contact.FixtureAId, fixtureB, fixtureA, bodyB, bodyA, points, contact.Manifold.PointCount, worldNormal);
@@ -722,7 +722,7 @@ public abstract partial class SharedPhysicsSystem
             var points = new FixedArray4<Vector2>();
             contact.GetWorldManifold(bodyATransform, bodyBTransform, out var worldNormal, points.AsSpan);
             // Use the 3rd Vector2 as the world normal, 4th is blank.
-            points._02 = worldNormal;
+            points[2] = worldNormal;
             worldPoints[index] = points;
         }
     }

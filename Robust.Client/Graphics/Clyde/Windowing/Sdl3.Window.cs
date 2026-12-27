@@ -148,6 +148,10 @@ internal partial class Clyde
 
         private void WinThreadWinDestroy(CmdWinDestroy cmd)
         {
+            // SDL does not destroy a window's GL context along with the window.
+            if (cmd.GlContext != 0)
+                SDL.SDL_GL_DestroyContext(cmd.GlContext);
+
             SDL.SDL_DestroyWindow(cmd.Window);
 #if MACOS
             SendEvent(new EventWindowDestroyed());
@@ -379,6 +383,7 @@ internal partial class Clyde
             SendCmd(new CmdWinDestroy
             {
                 Window = reg.Sdl3Window,
+                GlContext = reg.GlContext,
                 HadOwner = window.Owner != null
             });
         }
@@ -423,6 +428,11 @@ internal partial class Clyde
             SDL.SDL_SetWindowFullscreen(cmd.Window, false);
             SDL.SDL_SetWindowSize(cmd.Window, cmd.Width, cmd.Height);
             SDL.SDL_SetWindowPosition(cmd.Window, cmd.PosX, cmd.PosY);
+        }
+
+        private static void WinThreadWinMaximize(CmdWinMaximize cmd)
+        {
+            SDL.SDL_MaximizeWindow(cmd.Window);
         }
 
         public void WindowSetTitle(WindowReg window, string title)
@@ -623,6 +633,13 @@ internal partial class Clyde
 
             var reg = (Sdl3WindowReg)window;
             return reg.WindowsHwnd;
+        }
+
+        public void WindowMaximize(WindowReg window)
+        {
+            CheckWindowDisposed(window);
+
+            SendCmd(new CmdWinMaximize { Window = WinPtr(window) });
         }
 
         public void RunOnWindowThread(Action a)

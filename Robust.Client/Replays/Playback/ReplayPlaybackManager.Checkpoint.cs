@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using Robust.Client.GameObjects;
 using Robust.Client.GameStates;
+using Robust.Shared;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Replays;
 using Robust.Shared.Timing;
@@ -38,6 +39,10 @@ internal sealed partial class ReplayPlaybackManager
 
         foreach (var (name, value) in checkpoint.Cvars)
         {
+            // Viewer controlled ignore it fam.
+            if (name == CVars.GameTimeScale.Name)
+                continue;
+
             _netConf.SetCVar(name, value, force: true);
         }
 
@@ -62,11 +67,13 @@ internal sealed partial class ReplayPlaybackManager
         var next =  nextIndex < replay.Count ? replay.GetState(nextIndex) : null;
         _gameState.PartialStateReset(checkpoint.FullState, false, false);
         _entMan.EntitySysManager.GetEntitySystem<ClientDirtySystem>().Reset();
-        _entMan.EntitySysManager.GetEntitySystem<TransformSystem>().ResetRenderTransforms();
+        _entMan.EntitySysManager.GetEntitySystem<TransformSystem>().Reset();
         _gameState.UpdateFullRep(checkpoint.FullState, cloneDelta: true);
         _gameState.ClearDetachQueue();
         EnsureDetachedExist(checkpoint);
         _gameState.DetachImmediate(checkpoint.Detached);
+        _gameState.ResetOnPvsReentry(checkpoint.Detached);
+
         BeforeApplyState?.Invoke((checkpoint.State, next));
         _gameState.ApplyGameState(checkpoint.State, next);
     }

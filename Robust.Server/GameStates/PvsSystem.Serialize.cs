@@ -67,7 +67,7 @@ internal sealed partial class PvsSystem
         // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
         if (data.Session.Channel is not DummyChannel)
         {
-            data.StateStream = RobustMemoryManager.GetMemoryStream();
+            data.StateStream = data.GetStateBuffer();
             _serializer.SerializeDirect(data.StateStream, state);
         }
 

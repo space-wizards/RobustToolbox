@@ -183,12 +183,12 @@ namespace Robust.Shared.Utility
 
         public static bool HasCustomAttribute<T>(this MemberInfo memberInfo) where T : Attribute
         {
-            return memberInfo.GetCustomAttribute<T>() != null;
+            return Attribute.IsDefined(memberInfo, typeof(T));
         }
 
         public static bool HasCustomAttribute<T>(this ParameterInfo memberInfo) where T : Attribute
         {
-            return memberInfo.GetCustomAttribute<T>() != null;
+            return Attribute.IsDefined(memberInfo, typeof(T));
         }
 
         public static bool TryGetCustomAttribute<T>(this MemberInfo memberInfo, [NotNullWhen(true)] out T? attribute)

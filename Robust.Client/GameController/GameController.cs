@@ -12,7 +12,6 @@ using Robust.Client.GameStates;
 using Robust.Client.Graphics;
 using Robust.Client.Input;
 using Robust.Client.Network.Transfer;
-using Robust.Client.Placement;
 using Robust.Client.Replays.Loading;
 using Robust.Client.Replays.Playback;
 using Robust.Client.ResourceManagement;
@@ -69,7 +68,6 @@ namespace Robust.Client
         [Dependency] private IClientConsoleHost _console = default!;
         [Dependency] private ITimerManager _timerManager = default!;
         [Dependency] private IClientEntityManager _entityManager = default!;
-        [Dependency] private IPlacementManager _placementManager = default!;
         [Dependency] private IPaletteManager _paletteMan = default!;
         [Dependency] private IClientGameStateManager _gameStateManager = default!;
         [Dependency] private IOverlayManagerInternal _overlayManager = default!;
@@ -158,6 +156,13 @@ namespace Robust.Client
 
             _loadscr.LoadingStep(_audio.InitializePostWindowing, "Init audio");
 
+            _loadscr.LoadingStep(() =>
+                {
+                    if (displayMode != DisplayMode.Headless && _midiManager is MidiManager midiManager)
+                        midiManager.InitializeFluidsynth();
+                },
+                "Init MIDI");
+
             _loadscr.LoadingStep(_taskManager.Initialize, _taskManager);
             _loadscr.LoadingStep(_parallelMgr.Initialize, _parallelMgr);
             _fontManager.SetFontDpi((uint)_configurationManager.GetCVar(CVars.DisplayFontDpi));
@@ -172,6 +177,12 @@ namespace Robust.Client
             // This prevents Content.Client being loaded twice and things like csi blowing up because of it.
             _modLoader.SetUseLoadContext(!ContentStart);
             var disableSandbox = Environment.GetEnvironmentVariable("ROBUST_DISABLE_SANDBOX") == "1";
+
+#if FULL_RELEASE
+            if (disableSandbox)
+                throw new InvalidOperationException("Full release builds do not support disabling the sandbox via an environment flag");
+#endif
+
             _modLoader.SetEnableSandboxing(!disableSandbox && Options.Sandboxing);
             if (!LoadModules())
                 return false;
@@ -217,6 +228,10 @@ namespace Robust.Client
 
             _loadscr.LoadingStep(_configurationManager.SetupNetworking, _configurationManager);
             _loadscr.LoadingStep(_serializer.Initialize, _serializer);
+
+            if (displayMode != DisplayMode.Headless && _serializer is RobustSerializer robustSerializer)
+                robustSerializer.WarmupNetReaders();
+
             _loadscr.LoadingStep(_inputManager.Initialize, _inputManager);
             _loadscr.LoadingStep(_console.Initialize, _console);
 
@@ -240,7 +255,6 @@ namespace Robust.Client
             _loadscr.LoadingStep(_eyeManager.Initialize, _eyeManager);
             _loadscr.LoadingStep(_entityManager.Initialize, _entityManager);
             _loadscr.LoadingStep(_gameStateManager.Initialize, _gameStateManager);
-            _loadscr.LoadingStep(_placementManager.Initialize, _placementManager);
             _loadscr.LoadingStep(_viewVariablesManager.Initialize, _viewVariablesManager);
             _loadscr.LoadingStep(_scriptClient.Initialize, _scriptClient);
             _loadscr.LoadingStep(_client.Initialize, _client);
@@ -432,7 +446,11 @@ namespace Robust.Client
 
             _prof.Initialize();
 
-            _resManager.Initialize(Options.LoadConfigAndUserData ? userDataDir : null, hideUserDataDir: true);
+            _resManager.Initialize(
+                Options.LoadConfigAndUserData ? userDataDir : null,
+                hideUserDataDir: true,
+                new ResPath(Options.ConfigFileName).ToRootedPath(),
+                MidiManager.CustomSoundfontDirectory);
 
             var mountOptions = _commandLineArgs != null
                 ? MountOptions.Merge(_commandLineArgs.MountOptions, Options.MountOptions)
@@ -672,11 +690,6 @@ namespace Robust.Client
 
             if (_client.RunLevel >= ClientRunLevel.Connected)
             {
-                using (_prof.Group("Placement"))
-                {
-                    _placementManager.FrameUpdate(frameEventArgs);
-                }
-
                 using (_prof.Group("Entity"))
                 {
                     _entityManager.FrameUpdate(frameEventArgs.DeltaSeconds);

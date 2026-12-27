@@ -10,7 +10,6 @@ using Robust.Server.GameObjects;
 using Robust.Server.GameStates;
 using Robust.Server.Log;
 using Robust.Server.Network.Transfer;
-using Robust.Server.Placement;
 using Robust.Server.Player;
 using Robust.Server.Scripting;
 using Robust.Server.ServerHub;
@@ -99,7 +98,6 @@ namespace Robust.Server
         [Dependency] private ProfManager _prof = default!;
         [Dependency] private IPrototypeManagerInternal _prototype = default!;
         [Dependency] private IPaletteManager _palette = default!;
-        [Dependency] private IPlacementManager _placement = default!;
         [Dependency] private IServerViewVariablesInternal _viewVariables = default!;
         [Dependency] private ISerializationManager _serialization = default!;
         [Dependency] private IStatusHost _statusHost = default!;
@@ -367,7 +365,6 @@ namespace Robust.Server
             _config.SetupNetworking();
             _playerManager.Initialize(MaxPlayers);
             _playerManager.PlayerStatusChanged += OnPlayerStatusChanged;
-            _placement.Initialize();
             _viewVariables.Initialize();
 
             // Call Init in game assemblies.

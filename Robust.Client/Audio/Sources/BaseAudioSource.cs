@@ -29,11 +29,21 @@ public abstract class BaseAudioSource : IAudioSource
     internal readonly AudioManager Master;
 
     /// <summary>
-    /// Prior gain that was set.
+    /// Gain set via <see cref="Gain"/> / <see cref="Volume"/>, before any other gains are applied.
     /// </summary>
-    private float _gain;
+    private float _gain = 1f;
+
+    /// <summary>
+    /// Gain set via <see cref="ClientGain"/>.
+    /// </summary>
+    private float _clientGain = 1f;
 
     private float _occlusion;
+
+    /// <summary>
+    /// Gain from <see cref="Occlusion"/>. Always 1 if EFX is supported as the lowpass filter applies it instead.
+    /// </summary>
+    private float _occlusionGain = 1f;
 
     private bool IsEfxSupported => Master.IsEfxSupported;
 
@@ -41,7 +51,6 @@ public abstract class BaseAudioSource : IAudioSource
     {
         Master = master;
         SourceHandle = sourceHandle;
-        AL.GetSource(SourceHandle, ALSourcef.Gain, out _gain);
     }
 
     /// <inheritdoc />
@@ -198,13 +207,7 @@ public abstract class BaseAudioSource : IAudioSource
     /// <inheritdoc />
     public float Gain
     {
-        get
-        {
-            _checkDisposed();
-            AL.GetSource(SourceHandle, ALSourcef.Gain, out var gain);
-            Master._checkAlError();
-            return gain;
-        }
+        get => _gain;
         set
         {
             if (float.IsNaN(value))
@@ -213,18 +216,28 @@ public abstract class BaseAudioSource : IAudioSource
                 value = 0f;
             }
 
-            _checkDisposed();
-            var priorOcclusion = 1f;
-            if (!IsEfxSupported)
+            _gain = value;
+            RefreshGain();
+        }
+    }
+
+    /// <inheritdoc />
+    public float FinalGain => _gain * _clientGain * _occlusionGain;
+
+    /// <inheritdoc />
+    public float ClientGain
+    {
+        get => _clientGain;
+        set
+        {
+            if (float.IsNaN(value))
             {
-                AL.GetSource(SourceHandle, ALSourcef.Gain, out var priorGain);
-                // Default to 0 to avoid spiking audio, just means it will be muted for a frame in this case.
-                priorOcclusion = _gain == 0 ? 1f : priorGain / _gain;
+                Master.LogError($"Tried to set NaN client gain, setting audio source to 0f: {Environment.StackTrace}");
+                value = 0f;
             }
 
-            _gain = value;
-            AL.Source(SourceHandle, ALSourcef.Gain, _gain * priorOcclusion);
-            Master.LogALError($"Gain is {_gain:0.00} and priorOcclusion is {priorOcclusion:0.00}. EFX supported: {IsEfxSupported}");
+            _clientGain = value;
+            RefreshGain();
         }
     }
 
@@ -297,8 +310,8 @@ public abstract class BaseAudioSource : IAudioSource
             }
             else
             {
-                gain *= gain * gain;
-                AL.Source(SourceHandle, ALSourcef.Gain, _gain * gain);
+                _occlusionGain = gain * gain * gain;
+                RefreshGain();
             }
 
             _occlusion = value;
@@ -418,5 +431,15 @@ public abstract class BaseAudioSource : IAudioSource
         {
             throw new ObjectDisposedException(nameof(BaseAudioSource));
         }
+    }
+
+    /// <summary>
+    /// Sends <see cref="FinalGain"/> to OpenAL. Call this whenever one of the gains it's made of changes.
+    /// </summary>
+    private void RefreshGain()
+    {
+        _checkDisposed();
+        AL.Source(SourceHandle, ALSourcef.Gain, FinalGain);
+        Master.LogALError($"Gain is {_gain:0.00}, client gain is {_clientGain:0.00} and occlusion gain is {_occlusionGain:0.00}. EFX supported: {IsEfxSupported}");
     }
 }

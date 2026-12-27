@@ -25,6 +25,11 @@ namespace Robust.Shared.ContentPack
                 ParseTypeConfig(typeCfg, sawmill);
             }
 
+            foreach (var typeCfg in cfg.BlockedMembers.Values.SelectMany(p => p.Values))
+            {
+                ParseTypeConfig(typeCfg, sawmill);
+            }
+
             return cfg;
         }
 
@@ -89,7 +94,14 @@ namespace Robust.Shared.ContentPack
             public HashSet<VerifierError> AllowedVerifierErrors = default!;
             public List<string> WhitelistedNamespaces = default!;
             public List<string> AllowedAssemblyPrefixes = default!;
+            public List<string> AllowedDefinedNamespaces = default!;
             public Dictionary<string, Dictionary<string, TypeConfig>> Types = default!;
+
+            /// <summary>
+            /// Members that are denied even though their type (or namespace) is otherwise whitelisted.
+            /// Same structure as <see cref="Types"/>; checked by <see cref="CheckBlockedMembers"/>.
+            /// </summary>
+            public Dictionary<string, Dictionary<string, TypeConfig>> BlockedMembers = new();
         }
 
 #pragma warning disable 649

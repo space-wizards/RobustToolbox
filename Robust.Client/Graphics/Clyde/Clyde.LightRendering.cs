@@ -238,7 +238,7 @@ namespace Robust.Client.Graphics.Clyde
 
         private void DrawFov(Viewport viewport, IEye eye)
         {
-            using var _ = DebugGroup(nameof(DrawFov));
+            using var _ = DebugGroupImmediate(nameof(DrawFov));
             using var _p = _prof.Group("DrawFov");
 
             PrepareDepthDraw(RtToLoaded(_fovRenderTarget));
@@ -300,8 +300,7 @@ namespace Robust.Client.Graphics.Clyde
 
             IsBlending = false;
 
-            GL.Enable(EnableCap.DepthTest);
-            CheckGlError();
+            IsDepthTesting = true;
             GL.DepthFunc(DepthFunction.Lequal);
             CheckGlError();
             GL.DepthMask(true);
@@ -344,8 +343,7 @@ namespace Robust.Client.Graphics.Clyde
 
             GL.DepthMask(false);
             CheckGlError();
-            GL.Disable(EnableCap.DepthTest);
-            CheckGlError();
+            IsDepthTesting = false;
 
             IsBlending = true;
         }
@@ -387,7 +385,7 @@ namespace Robust.Client.Graphics.Clyde
                 return;
             }
 
-            using (DebugGroup("Draw shadow depth"))
+            using (DebugGroupImmediate("Draw shadow depth"))
             using (_prof.Group("Draw shadow depth"))
             {
                 PrepareDepthDraw(RtToLoaded(_shadowRenderTarget));
@@ -427,12 +425,15 @@ namespace Robust.Client.Graphics.Clyde
             var clearEv = new GetClearColorEvent();
             _entityManager.EventBus.RaiseEvent(EventSource.Local, ref clearEv);
 
-            var clearColor = clearEv.Color ?? GetClearColor(mapUid);
-            GLClearColor(clearColor);
-            GL.ClearStencil(0xFF);
-            GL.StencilMask(0xFF);
-            GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.StencilBufferBit);
-            CheckGlError();
+            var clearColor = (clearEv.Color ?? GetClearColor(mapUid)).ToLinear();
+            using (DebugGroupImmediate("Clear light map"))
+            {
+                GLClearColor(clearColor);
+                GL.ClearStencil(0xFF);
+                GL.StencilMask(0xFF);
+                GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.StencilBufferBit);
+                CheckGlError();
+            }
 
             var oldTarget = _currentRenderTarget;
             var oldProj = _currentMatrixProj;
@@ -478,6 +479,7 @@ namespace Robust.Client.Graphics.Clyde
             var lastCurveFactor = float.NaN;
             Texture? lastMask = null;
 
+            using (DebugGroupImmediate("Draw Lights"))
             using (_prof.Group("Draw Lights"))
             {
                 for (var i = 0; i < count; i++)
@@ -608,7 +610,7 @@ namespace Robust.Client.Graphics.Clyde
             if (light is not PointLightComponent pointLight)
                 return true;
 
-            var (lightPos, rot) = state.clyde._transformSystem.GetRenderWorldPositionRotation((value.Uid, transform));
+            var (lightPos, rot) = state.clyde._transformSystem.GetWorldPositionRotation(transform, state.xforms);
             lightPos += rot.RotateVec(light.Offset);
             var circle = new Circle(lightPos, light.Radius);
 
@@ -688,13 +690,11 @@ namespace Robust.Client.Graphics.Clyde
             // Use worldbounds for this one as we only care if the light intersects our actual bounds
             var xforms = _entityManager.GetEntityQuery<TransformComponent>();
             var state = (this, map, count: 0, shadowCastingCount: 0, xforms, worldAABB);
-            var lightAabb = _transformSystem.GetRenderCullingBounds(map, worldAABB.Enlarged(_maxLightRadius));
-            var renderBounds = _transformSystem.GetRenderCullingBounds(map, worldBounds);
-            var renderBoundsRotated = new Box2Rotated(renderBounds, default, default);
+            var lightAabb = worldAABB.Enlarged(_maxLightRadius);
 
             foreach (var (uid, comp) in _lightTreeSystem.GetIntersectingTrees(map, lightAabb))
             {
-                var bounds = _transformSystem.GetInvRenderWorldMatrix(uid).TransformBox(renderBoundsRotated);
+                var bounds = _transformSystem.GetInvWorldMatrix(uid, xforms).TransformBox(worldBounds);
                 comp.Tree.QueryAabb(ref state, LightQuery, bounds);
             }
 
@@ -763,12 +763,11 @@ namespace Robust.Client.Graphics.Clyde
             // Do a narrow tree query around the light and only run the expensive polygon TestPoint
             // for occluders whose cached AABB can contain the light.
             var pointBounds = new Box2(lightPosition, lightPosition).Enlarged(SharedOccluderEdgeTolerance);
-            var queryBounds = _transformSystem.GetRenderCullingBounds(map, pointBounds);
             _occluderTrees.Clear();
-            _occluderSystem.GetIntersectingTrees(map, queryBounds, ref _occluderTrees);
+            _occluderSystem.GetIntersectingTrees(map, pointBounds, ref _occluderTrees);
             foreach (var (treeUid, comp) in _occluderTrees)
             {
-                var treeBounds = _transformSystem.GetInvRenderWorldMatrix(treeUid).TransformBox(queryBounds);
+                var treeBounds = _transformSystem.GetInvWorldMatrix(treeUid, xforms).TransformBox(pointBounds);
                 var state = new LightEmbeddedOccluderQueryState(
                     _fixtureSystem,
                     _transformSystem,
@@ -792,7 +791,9 @@ namespace Robust.Client.Graphics.Clyde
             if (!occluder.Enabled || occluder.CachedShape.VertexCount < 3)
                 return true;
 
-            var (worldPosition, worldRotation) = state.TransformSystem.GetRenderWorldPositionRotation((entry.Uid, entry.Transform));
+            var (worldPosition, worldRotation) = state.TransformSystem.GetWorldPositionRotation(
+                entry.Transform,
+                state.Xforms);
 
             if (!state.FixtureSystem.TestPoint(
                     occluder.CachedShape,
@@ -833,7 +834,7 @@ namespace Robust.Client.Graphics.Clyde
             if (target is not RenderTexture rTexture || blurBuffer is not RenderTexture blurTexture)
                 return;
 
-            using var _ = DebugGroup(nameof(BlurRenderTarget));
+            using var _ = DebugGroupImmediate(nameof(BlurRenderTarget));
 
             var state = PushRenderStateFull();
             IsBlending = false;
@@ -892,7 +893,7 @@ namespace Robust.Client.Graphics.Clyde
 
         private void BlurOntoWalls(Viewport viewport, IEye eye)
         {
-            using var _ = DebugGroup(nameof(BlurOntoWalls));
+            using var _ = DebugGroupImmediate(nameof(BlurOntoWalls));
 
             IsBlending = false;
             CalcScreenMatrices(viewport.Size, out var proj, out var view);
@@ -951,7 +952,7 @@ namespace Robust.Client.Graphics.Clyde
 
         private void MergeWallLayer(Viewport viewport)
         {
-            using var _ = DebugGroup(nameof(MergeWallLayer));
+            using var _ = DebugGroupImmediate(nameof(MergeWallLayer));
 
             BindRenderTargetFull(viewport.LightRenderTarget);
 
@@ -982,6 +983,8 @@ namespace Robust.Client.Graphics.Clyde
 
         private void ApplyFovToBuffer(Viewport viewport, IEye eye)
         {
+            using var _ = DebugGroupImmediate(nameof(ApplyFovToBuffer));
+
             GL.Clear(ClearBufferMask.StencilBufferBit);
             GL.Enable(EnableCap.StencilTest);
             GL.StencilOp(OpenToolkit.Graphics.OpenGL4.StencilOp.Keep, OpenToolkit.Graphics.OpenGL4.StencilOp.Keep,
@@ -1012,6 +1015,8 @@ namespace Robust.Client.Graphics.Clyde
 
         private void ApplyLightingFovToBuffer(Viewport viewport, IEye eye)
         {
+            using var _ = DebugGroupImmediate(nameof(ApplyLightingFovToBuffer));
+
             // Applies FOV to the lighting framebuffer.
 
             var fovShader = _loadedShaders[_fovLightShaderHandle].Program;
@@ -1568,7 +1573,7 @@ namespace Robust.Client.Graphics.Clyde
         private void UpdateOcclusionGeometry(MapId map, Box2 expandedBounds, Vector2 eyePosition)
         {
             using var _ = _prof.Group("UpdateOcclusionGeometry");
-            using var _p = DebugGroup(nameof(UpdateOcclusionGeometry));
+            using var _p = DebugGroupImmediate(nameof(UpdateOcclusionGeometry));
 
             var xforms = _entityManager.GetEntityQuery<TransformComponent>();
             var sharedBoundaryEdges = _occluderSharedBoundaryEdges;
@@ -1678,12 +1683,14 @@ namespace Robust.Client.Graphics.Clyde
                 // Include one tile around the rendered area so shared corners on the edge of the viewport have
                 // complete topology. Visible geometry is filtered back to expandedBounds below.
                 var boundaryBounds = expandedBounds.Enlarged(SharedOccluderNeighbourQueryPadding);
-                var boundaryQueryBounds = _transformSystem.GetRenderCullingBounds(map, boundaryBounds);
                 _occluderTrees.Clear();
-                _occluderSystem.GetIntersectingTrees(map, boundaryQueryBounds, ref _occluderTrees);
+                _occluderSystem.GetIntersectingTrees(map, boundaryBounds, ref _occluderTrees);
                 foreach (var (uid, comp) in _occluderTrees)
                 {
-                    var treeBounds = _transformSystem.GetInvRenderWorldMatrix(uid).TransformBox(boundaryQueryBounds);
+                    var (_, _, treeWorld, treeInvWorld) = _transformSystem.GetWorldPositionRotationMatrixWithInv(uid, xforms);
+                    var treeBounds = treeInvWorld.TransformBox(boundaryBounds);
+
+                    var treeUid = uid;
 
                     comp.Tree.QueryAabb((in ComponentTreeEntry<OccluderComponent> entry) =>
                     {
@@ -1695,7 +1702,7 @@ namespace Robust.Client.Graphics.Clyde
                         if (polygon.Length < 3)
                             return true;
 
-                        var worldTransform = _transformSystem.GetRenderWorldMatrix((entry.Uid, transform));
+                        var worldTransform = _transformSystem.GetWorldMatrix(transform, treeUid, treeWorld);
 
                         // Build source-dependent corner topology from the cached client-side shared edge mask.
                         AddOccluderBoundaryEdges(

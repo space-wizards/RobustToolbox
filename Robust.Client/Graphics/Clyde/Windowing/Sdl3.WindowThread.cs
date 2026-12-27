@@ -129,6 +129,10 @@ internal partial class Clyde
                     WinThreadWinSetWindowed(cmd);
                     break;
 
+                case CmdWinMaximize cmd:
+                    WinThreadWinMaximize(cmd);
+                    break;
+
                 case CmdTextInputSetRect cmd:
                     WinThreadSetTextInputRect(cmd);
                     break;
@@ -240,6 +244,7 @@ internal partial class Clyde
         private sealed class CmdWinDestroy : CmdBase
         {
             public nint Window;
+            public nint GlContext;
             public bool HadOwner;
         }
 
@@ -331,6 +336,11 @@ internal partial class Clyde
             public int Height;
             public int PosX;
             public int PosY;
+        }
+
+        private sealed class CmdWinMaximize : CmdBase
+        {
+            public nint Window;
         }
 
         // IME

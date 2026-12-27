@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Timing;
 using Robust.Shared.Utility;
 
 namespace Robust.Server.GameStates;
@@ -31,7 +32,27 @@ internal sealed partial class PvsSystem
 
         _deletedEntities.Add(meta.NetEntity);
         _deletedTick.Add(_gameTiming.CurTick);
+        AddSessionDeletion(meta);
         RemoveEntityFromChunk(ev.Entity.Owner, meta);
+    }
+
+    private void AddSessionDeletion(MetaDataComponent meta)
+    {
+        // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
+        if (_sessions == null)
+            return;
+
+        var index = meta.PvsData;
+        foreach (var session in _sessions)
+        {
+            if (!session.SentUnculled
+                && (index == PvsIndex.Invalid || session.DataMemory.GetRef(index.Index).LastSeen == GameTick.Zero))
+            {
+                continue;
+            }
+
+            session.DeletionHistory.Add((_gameTiming.CurTick, meta.NetEntity));
+        }
     }
 
     private void UpdatePosition(EntityUid uid, TransformComponent xform, MetaDataComponent meta, EntityUid oldParent)

@@ -139,6 +139,10 @@ internal sealed partial class PvsSystem
 
         var toSend = _uidSetPool.Get();
         var chunkStates = new ValueList<EntityState>();
+        // Null sessions are replays, which use the global deletion history.
+        // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
+        if (session != null)
+            pvsSession.SentUnculled = true;
         DebugTools.Assert(toSend.Count == 0);
         bool enumerateAll = false;
         DebugTools.AssertEqual(toTick, _gameTiming.CurTick);

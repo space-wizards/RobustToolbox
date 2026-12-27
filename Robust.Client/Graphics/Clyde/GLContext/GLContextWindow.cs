@@ -104,6 +104,11 @@ namespace Robust.Client.Graphics.Clyde
                 data.BlitDoneEvent?.Set();
                 // Set events so blit thread properly wakes up and notices it needs to shut down.
                 data.BlitStartEvent?.Set();
+                // Wait for it to let go of the window's GL context, which gets destroyed along with the window.
+                data.BlitThread?.Join();
+
+                // Free the window's render texture now, instead of whenever the GC gets to its finalizer.
+                data.RenderTexture?.Dispose();
 
                 _windowData.Remove(reg.Id);
             }
@@ -126,10 +131,8 @@ namespace Robust.Client.Graphics.Clyde
                 if (reg.IsMainWindow)
                     return;
 
-                // Recreate render texture for the window.
-                var data = _windowData[reg.Id];
-                data.RenderTexture!.Dispose();
-                CreateWindowRenderTexture(data);
+                // This can crash if 2 popouts open at once due to no context so just queue it.
+                _windowData[reg.Id].RenderTextureStale = true;
             }
 
             public override unsafe void* GetProcAddress(string name)
@@ -147,6 +150,12 @@ namespace Robust.Client.Graphics.Clyde
                 }
                 else
                 {
+                    if (data.RenderTextureStale)
+                    {
+                        data.RenderTextureStale = false;
+                        CreateWindowRenderTexture(data);
+                    }
+
                     var loaded = Clyde.RtToLoaded(data.RenderTexture!);
                     GL.BindFramebuffer(FramebufferTarget.Framebuffer, loaded.FramebufferHandle.Handle);
                 }
@@ -177,7 +186,7 @@ namespace Robust.Client.Graphics.Clyde
                 {
                     foreach (var window in _windowData.Values)
                     {
-                        if (window.Reg.IsMainWindow)
+                        if (window.Reg.IsMainWindow || !window.Reg.IsVisible)
                             continue;
 
                         window.BlitDoneEvent!.Reset();
@@ -190,7 +199,7 @@ namespace Robust.Client.Graphics.Clyde
                 {
                     foreach (var window in _windowData.Values)
                     {
-                        if (window.Reg.IsMainWindow)
+                        if (window.Reg.IsMainWindow || !window.Reg.IsVisible)
                             continue;
 
                         Clyde._windowing!.GLMakeContextCurrent(window.Reg);
@@ -203,6 +212,8 @@ namespace Robust.Client.Graphics.Clyde
 
             private void BlitThreadDoSecondaryWindowBlit(WindowData window)
             {
+                using var _ = Clyde.DebugGroupRaw("Window blit", window.Reg.Id);
+
                 if (Clyde._hasGLFenceSync)
                 {
                     // 0xFFFFFFFFFFFFFFFFUL is GL_TIMEOUT_IGNORED
@@ -324,8 +335,12 @@ namespace Robust.Client.Graphics.Clyde
                 }
             }
 
-            private static void BlitThreadCleanup(WindowData reg)
+            private void BlitThreadCleanup(WindowData reg)
             {
+                // Let go of the window's GL context so the window thread can destroy it.
+                // WGL won't delete a context that is current on another thread.
+                Clyde._windowing!.GLMakeContextCurrent(null);
+
                 reg.BlitDoneEvent!.Dispose();
                 reg.BlitStartEvent!.Dispose();
             }
@@ -351,6 +366,7 @@ namespace Robust.Client.Graphics.Clyde
                 public WindowReg Reg = default!;
 
                 public RenderTexture? RenderTexture;
+                public bool RenderTextureStale;
                 // Used EXCLUSIVELY to run the two rendering commands to blit to the window.
                 public Thread? BlitThread;
                 public ManualResetEventSlim? BlitStartEvent;

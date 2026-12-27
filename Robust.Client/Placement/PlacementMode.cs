@@ -5,6 +5,7 @@ using System.Numerics;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Client.Input;
+using Robust.Client.Player;
 using Robust.Client.ResourceManagement;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Graphics;
@@ -20,7 +21,13 @@ namespace Robust.Client.Placement
 {
     public abstract class PlacementMode
     {
-        public readonly PlacementManager pManager;
+        public readonly PlacementSystem pManager;
+
+        protected readonly IEntityManager EntityManager;
+        protected readonly IEyeManager EyeManager;
+        protected readonly IInputManager InputManager;
+        protected readonly IPlayerManager PlayerManager;
+        protected readonly IResourceCache ResourceCache;
 
         /// <summary>
         /// Holds the current tile we are hovering our mouse over
@@ -67,9 +74,14 @@ namespace Robust.Client.Placement
         /// </summary>
         public virtual bool HasGridMode => false;
 
-        protected PlacementMode(PlacementManager pMan)
+        protected PlacementMode(PlacementSystem pMan)
         {
             pManager = pMan;
+            EntityManager = IoCManager.Resolve<IEntityManager>();
+            EyeManager = IoCManager.Resolve<IEyeManager>();
+            InputManager = IoCManager.Resolve<IInputManager>();
+            PlayerManager = IoCManager.Resolve<IPlayerManager>();
+            ResourceCache = IoCManager.Resolve<IResourceCache>();
         }
 
         public virtual string ModeName => GetType().Name;
@@ -91,7 +103,7 @@ namespace Robust.Client.Placement
         public virtual void Render(in OverlayDrawArgs args)
         {
             var uid = pManager.CurrentPlacementOverlayEntity;
-            if (!pManager.EntityManager.TryGetComponent(uid, out SpriteComponent? sprite) || !sprite.Visible)
+            if (!EntityManager.TryGetComponent(uid, out SpriteComponent? sprite) || !sprite.Visible)
             {
                 // TODO draw something for placement of invisible & sprite-less entities.
                 return;
@@ -100,13 +112,13 @@ namespace Robust.Client.Placement
             IEnumerable<EntityCoordinates> locationcollection;
             switch (pManager.PlacementType)
             {
-                case PlacementManager.PlacementTypes.None:
+                case PlacementSystem.PlacementTypes.None:
                     locationcollection = SingleCoordinate();
                     break;
-                case PlacementManager.PlacementTypes.Line:
+                case PlacementSystem.PlacementTypes.Line:
                     locationcollection = LineCoordinates();
                     break;
-                case PlacementManager.PlacementTypes.Grid:
+                case PlacementSystem.PlacementTypes.Grid:
                     locationcollection = GridCoordinates();
                     break;
                 default:
@@ -115,11 +127,11 @@ namespace Robust.Client.Placement
             }
 
             var dirAng = pManager.Direction.ToAngle();
-            var spriteSys = pManager.EntityManager.System<SpriteSystem>();
-            var transformSys = pManager.EntityManager.System<SharedTransformSystem>();
+            var spriteSys = EntityManager.System<SpriteSystem>();
+            var transformSys = EntityManager.System<SharedTransformSystem>();
             foreach (var coordinate in locationcollection)
             {
-                if (!coordinate.IsValid(pManager.EntityManager))
+                if (!coordinate.IsValid(EntityManager))
                     return; // Just some paranoia just in case
                 var worldPos = transformSys.ToMapCoordinates(coordinate).Position;
                 var worldRot = transformSys.GetWorldRotation(coordinate.EntityId) + dirAng;
@@ -137,9 +149,9 @@ namespace Robust.Client.Placement
 
         public IEnumerable<EntityCoordinates> LineCoordinates()
         {
-            var mouseScreen = pManager.InputManager.MouseScreenPosition;
-            var mousePos = pManager.EyeManager.PixelToMap(mouseScreen);
-            var transformSys = pManager.EntityManager.System<SharedTransformSystem>();
+            var mouseScreen = InputManager.MouseScreenPosition;
+            var mousePos = EyeManager.PixelToMap(mouseScreen);
+            var transformSys = EntityManager.System<SharedTransformSystem>();
 
             if (mousePos.MapId == MapId.Nullspace)
                 yield break;
@@ -169,9 +181,9 @@ namespace Robust.Client.Placement
         // This name is a nice reminder of our origins. Never forget.
         public IEnumerable<EntityCoordinates> GridCoordinates()
         {
-            var mouseScreen = pManager.InputManager.MouseScreenPosition;
-            var mousePos = pManager.EyeManager.PixelToMap(mouseScreen);
-            var transformSys = pManager.EntityManager.System<SharedTransformSystem>();
+            var mouseScreen = InputManager.MouseScreenPosition;
+            var mousePos = EyeManager.PixelToMap(mouseScreen);
+            var transformSys = EntityManager.System<SharedTransformSystem>();
 
             if (mousePos.MapId == MapId.Nullspace)
                 yield break;
@@ -197,21 +209,21 @@ namespace Robust.Client.Placement
         /// </summary>
         public TileRef GetTileRef(EntityCoordinates coordinates)
         {
-            var gridUidOpt = pManager.EntityManager.System<SharedTransformSystem>().GetGrid(coordinates);
+            var gridUidOpt = EntityManager.System<SharedTransformSystem>().GetGrid(coordinates);
             return gridUidOpt is { } gridUid && gridUid.IsValid()
-                ? pManager.EntityManager.System<SharedMapSystem>().GetTileRef(gridUid, pManager.EntityManager.GetComponent<MapGridComponent>(gridUid), MouseCoords)
+                ? EntityManager.System<SharedMapSystem>().GetTileRef(gridUid, EntityManager.GetComponent<MapGridComponent>(gridUid), MouseCoords)
                 : new TileRef(gridUidOpt ?? EntityUid.Invalid,
-                    MouseCoords.ToVector2i(pManager.EntityManager, pManager.EntityManager.System<SharedTransformSystem>()), Tile.Empty);
+                    MouseCoords.ToVector2i(EntityManager, EntityManager.System<SharedTransformSystem>()), Tile.Empty);
         }
 
         public TextureResource GetSprite(string key)
         {
-            return pManager.ResourceCache.GetResource<TextureResource>(new ResPath("/Textures/") / key);
+            return ResourceCache.GetResource<TextureResource>(new ResPath("/Textures/") / key);
         }
 
         public bool TryGetSprite(string key, [NotNullWhen(true)] out TextureResource? sprite)
         {
-            return pManager.ResourceCache.TryGetResource(new ResPath(@"/Textures/") / key, out sprite);
+            return ResourceCache.TryGetResource(new ResPath(@"/Textures/") / key, out sprite);
         }
 
         /// <summary>
@@ -222,15 +234,15 @@ namespace Robust.Client.Placement
         {
             if (!RangeRequired)
                 return true;
-            var controlled = pManager.PlayerManager.LocalEntity ?? EntityUid.Invalid;
+            var controlled = PlayerManager.LocalEntity ?? EntityUid.Invalid;
             if (controlled == EntityUid.Invalid)
             {
                 return false;
             }
 
             var range = pManager.CurrentPermission!.Range;
-            var transformSys = pManager.EntityManager.System<SharedTransformSystem>();
-            if (range > 0 && !transformSys.InRange(pManager.EntityManager.GetComponent<TransformComponent>(controlled).Coordinates, coordinates, range))
+            var transformSys = EntityManager.System<SharedTransformSystem>();
+            if (range > 0 && !transformSys.InRange(EntityManager.GetComponent<TransformComponent>(controlled).Coordinates, coordinates, range))
                 return false;
             return true;
         }
@@ -238,7 +250,7 @@ namespace Robust.Client.Placement
         public bool IsColliding(EntityCoordinates coordinates)
         {
             var bounds = pManager.ColliderAABB;
-            var transformSys = pManager.EntityManager.System<SharedTransformSystem>();
+            var transformSys = EntityManager.System<SharedTransformSystem>();
             var mapCoords = transformSys.ToMapCoordinates(coordinates);
             var (x, y) = mapCoords.Position;
 
@@ -248,26 +260,26 @@ namespace Robust.Client.Placement
                 bounds.Width,
                 bounds.Height);
 
-            return pManager.EntityManager
+            return EntityManager
                 .System<SharedPhysicsSystem>()
                 .TryCollideRect(collisionBox, mapCoords.MapId);
         }
 
         protected Vector2 ScreenToWorld(Vector2 point)
         {
-            return pManager.EyeManager.ScreenToMap(point).Position;
+            return EyeManager.ScreenToMap(point).Position;
         }
 
         protected Vector2 WorldToScreen(Vector2 point)
         {
-            return pManager.EyeManager.WorldToScreen(point);
+            return EyeManager.WorldToScreen(point);
         }
 
         protected EntityCoordinates ScreenToCursorGrid(ScreenCoordinates coords)
         {
-            var mapCoords = pManager.EyeManager.PixelToMap(coords.Position);
-            var transformSys = pManager.EntityManager.System<SharedTransformSystem>();
-            var mapSys = pManager.EntityManager.System<SharedMapSystem>();
+            var mapCoords = EyeManager.PixelToMap(coords.Position);
+            var transformSys = EntityManager.System<SharedTransformSystem>();
+            var mapSys = EntityManager.System<SharedMapSystem>();
             if (!mapSys.TryFindGridAt(mapCoords, out var gridUid, out _))
             {
                 return transformSys.ToCoordinates(mapCoords);

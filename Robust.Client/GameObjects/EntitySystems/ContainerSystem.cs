@@ -7,7 +7,6 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
 using Robust.Shared.IoC;
 using Robust.Shared.Map;
-using Robust.Shared.Serialization;
 using Robust.Shared.Utility;
 using static Robust.Shared.Containers.ContainerManagerComponent;
 
@@ -17,44 +16,23 @@ public sealed partial class ContainerSystem : SharedContainerSystem
 {
     [Dependency] private IDynamicTypeFactoryInternal _dynFactory = default!;
     [Dependency] private PointLightSystem _lightSys = default!;
-    [Dependency] private TransformSystem _renderTransforms = default!;
     [Dependency] private SpriteSystem _sprite = default!;
+    [Dependency] private SharedTransformSystem _xformSys = default!;
 
     [Dependency] private EntityQuery<PointLightComponent> _pointLightQuery = default!;
     [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
 
     private readonly HashSet<EntityUid> _updateQueue = new();
-    // Container state may be applied before its entity's transform state.
-    private readonly HashSet<EntityUid> _renderSnapQueue = new();
 
     public readonly Dictionary<NetEntity, BaseContainer> PvsDetachedEntities = new();
 
     public override void Initialize()
     {
         base.Initialize();
+
+        SubscribeLocalEvent<ContainerManagerComponent, ComponentHandleState>(HandleComponentState);
+
         UpdatesBefore.Add(typeof(SpriteSystem));
-    }
-
-    [SubscribeLocalEvent]
-    private void OnRenderContainerInserted(
-        Entity<TransformComponent> entity,
-        ref EntGotInsertedIntoContainerMessage args)
-    {
-        _renderTransforms.SnapRenderTransform(entity, true);
-        _renderSnapQueue.Add(entity);
-    }
-
-    [SubscribeLocalEvent]
-    private void OnRenderContainerRemoved(Entity<TransformComponent> entity, ref EntGotRemovedFromContainerMessage args)
-    {
-        _renderTransforms.SnapRenderTransform(entity, true);
-        _renderSnapQueue.Add(entity);
-    }
-
-    public override void Shutdown()
-    {
-        _renderSnapQueue.Clear();
-        base.Shutdown();
     }
 
     protected override void ValidateMissingEntity(EntityUid uid, BaseContainer cont, EntityUid missing)
@@ -74,7 +52,6 @@ public sealed partial class ContainerSystem : SharedContainerSystem
         base.ShutdownContainer(container);
     }
 
-    [SubscribeLocalEvent]
     private void HandleComponentState(EntityUid uid, ContainerManagerComponent component, ref ComponentHandleState args)
     {
         if (args.Current is not ContainerManagerComponentState cast)
@@ -94,14 +71,7 @@ public sealed partial class ContainerSystem : SharedContainerSystem
 
             foreach (var entity in container.ContainedEntities.ToArray())
             {
-                Remove(
-                    (entity, TransformQuery.GetComponent(entity), MetaQuery.GetComponent(entity)),
-                    container,
-                    force: true,
-                    reparent: false
-                );
-
-                DebugTools.Assert(!container.Contains(entity));
+                RemoveFromState(entity, container);
             }
 
             ShutdownContainer(container);
@@ -150,14 +120,7 @@ public sealed partial class ContainerSystem : SharedContainerSystem
 
             foreach (var entity in toRemove.Span)
             {
-                Remove(
-                    (entity, TransformQuery.GetComponent(entity), MetaQuery.GetComponent(entity)),
-                    container,
-                    force: true,
-                    reparent: false
-                );
-
-                DebugTools.Assert(!container.Contains(entity));
+                RemoveFromState(entity, container);
             }
 
             // Remove PVS-detached entities that have been removed from the container.
@@ -181,7 +144,7 @@ public sealed partial class ContainerSystem : SharedContainerSystem
                 if (!entity.IsValid())
                 {
                     DebugTools.Assert(netEnt.IsValid());
-                    EntityManager.EnsureEntity<ContainerManagerComponent>(netEnt, uid);
+                    EnsureEntity<ContainerManagerComponent>(netEnt, uid);
                     continue;
                 }
 
@@ -197,7 +160,10 @@ public sealed partial class ContainerSystem : SharedContainerSystem
                 // containers/players.
                 if ((meta.Flags & MetaDataFlags.Detached) != 0)
                 {
-                    AddPvsDetachedEntity(netEnt, container);
+                    // Contained entities stay in their containers when they leave PVS.
+                    if (!container.Contains(entity))
+                        AddPvsDetachedEntity(netEnt, container);
+
                     continue;
                 }
 
@@ -215,6 +181,31 @@ public sealed partial class ContainerSystem : SharedContainerSystem
                 DebugTools.Assert(container.Contains(entity));
             }
         }
+    }
+
+    /// <summary>
+    /// Removes an entity that the server's container state no longer has in the container.
+    /// </summary>
+    private void RemoveFromState(EntityUid entity, BaseContainer container)
+    {
+        var xform = TransformQuery.GetComponent(entity);
+        var meta = MetaQuery.GetComponent(entity);
+        Remove((entity, xform, meta), container, force: true, reparent: false);
+        DebugTools.Assert(!container.Contains(entity));
+
+        // An entity that left PVS inside of the container has been moved out of it while out of view, so we don't
+        // know where it is now. It goes to null-space like other entities that left PVS.
+        if ((meta.Flags & MetaDataFlags.Detached) != 0)
+            _xformSys.DetachEntity(entity, xform, meta, TransformQuery.CompOrNull(xform.ParentUid));
+    }
+
+    /// <summary>
+    /// Updates whether the entity and its children are hidden by containers, e.g. when a contained entity leaves or
+    /// re-enters PVS.
+    /// </summary>
+    internal void QueueOcclusionUpdate(EntityUid uid)
+    {
+        _updateQueue.Add(uid);
     }
 
     protected override void OnParentChanged(ref EntParentChangedMessage message)
@@ -286,14 +277,6 @@ public sealed partial class ContainerSystem : SharedContainerSystem
     {
         base.FrameUpdate(frameTime);
 
-        foreach (var entity in _renderSnapQueue)
-        {
-            if (!Deleted(entity))
-                _renderTransforms.SnapRenderTransform(entity, true);
-        }
-
-        _renderSnapQueue.Clear();
-
         foreach (var toUpdate in _updateQueue)
         {
             if (Deleted(toUpdate))
@@ -342,6 +325,14 @@ public sealed partial class ContainerSystem : SharedContainerSystem
         bool spriteOccluded,
         bool lightOccluded)
     {
+        // Contained entities that left PVS stay in their containers, but shouldn't be shown until they re-enter.
+        if ((!spriteOccluded || !lightOccluded) &&
+            (MetaQuery.GetComponent(entity).Flags & MetaDataFlags.Detached) != 0)
+        {
+            spriteOccluded = true;
+            lightOccluded = true;
+        }
+
         if (_spriteQuery.TryGetComponent(entity, out var sprite))
         {
             _sprite.SetContainerOccluded((entity, sprite), spriteOccluded);

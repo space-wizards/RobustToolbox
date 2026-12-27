@@ -298,8 +298,12 @@ internal static class Types
     {
         foreach (var attribute in symbol.GetAttributes())
         {
-            if (attribute.AttributeClass?.ToDisplayString() == attributeName)
+            if (attribute.AttributeClass is { } attributeClass &&
+                attributeName.EndsWith(attributeClass.Name, StringComparison.Ordinal) &&
+                attributeClass.ToDisplayString() == attributeName)
+            {
                 return true;
+            }
         }
 
         return false;

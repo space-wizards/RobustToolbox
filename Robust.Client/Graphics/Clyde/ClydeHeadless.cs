@@ -14,6 +14,7 @@ using Robust.Shared.Graphics;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Timing;
+using SixLabors.ImageSharp.Memory;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using Color = Robust.Shared.Maths.Color;
@@ -45,6 +46,8 @@ namespace Robust.Client.Graphics.Clyde
         public ClydeHeadless()
         {
             SixLabors.ImageSharp.Configuration.Default.PreferContiguousImageBuffers = true;
+            // Content can keep spans to images after disposing them, so the memory must not be freed or reused.
+            SixLabors.ImageSharp.Configuration.Default.MemoryAllocator = new SimpleGcMemoryAllocator();
 
             var mainRt = new DummyRenderWindow(this);
             var window = new DummyWindow(mainRt) {Id = new WindowId(1)};
@@ -338,6 +341,16 @@ namespace Robust.Client.Graphics.Clyde
         {
         }
 
+        public bool DebugGroupsEnabled => false;
+
+        public void PushDebugGroup(string name)
+        {
+        }
+
+        public void PopDebugGroup()
+        {
+        }
+
         private sealed class DummyCursor : ICursor
         {
             public void Dispose()
@@ -436,6 +449,10 @@ namespace Robust.Client.Graphics.Clyde
             }
 
             private protected override void SetStencilImpl(StencilParameters value)
+            {
+            }
+
+            private protected override void SetDepthImpl(DepthParameters value)
             {
             }
 
@@ -540,7 +557,7 @@ namespace Robust.Client.Graphics.Clyde
             public event Action<ClearCachedViewportResourcesEvent>? ClearCachedResources;
             public Color? ClearColor { get; set; } = Color.Black;
             public bool ClearWhenMissingEye { get; set; }
-            public Vector2 RenderScale { get; set; } = Vector2.One;
+            public Vector2 RenderScale { get; set; }
             public bool AutomaticRender { get; set; }
 
             public void Render()
@@ -550,41 +567,14 @@ namespace Robust.Client.Graphics.Clyde
 
             public MapCoordinates LocalToWorld(Vector2 point)
             {
-                if (Eye == null)
-                    return default;
-
-                var newPoint = point;
-                newPoint -= Size / 2f;
-                newPoint *= new Vector2(1, -1) / EyeManager.PixelsPerMeter;
-
-                Eye.GetViewMatrixInv(out var viewMatrixInv, RenderScale);
-                newPoint = Vector2.Transform(newPoint, viewMatrixInv);
-
-                return new MapCoordinates(newPoint, Eye.Position.MapId);
+                return default;
             }
 
-            public Matrix3x2 GetWorldToLocalMatrix()
-            {
-                if (Eye == null)
-                    return Matrix3x2.Identity;
-
-                Eye.GetViewMatrix(out var viewMatrix,
-                    RenderScale * new Vector2(EyeManager.PixelsPerMeter, -EyeManager.PixelsPerMeter));
-                viewMatrix.M31 += Size.X / 2f;
-                viewMatrix.M32 += Size.Y / 2f;
-                return viewMatrix;
-            }
+            public Matrix3x2 GetWorldToLocalMatrix() => default;
 
             public Vector2 WorldToLocal(Vector2 point)
             {
-                if (Eye == null)
-                    return default;
-
-                Eye.GetViewMatrix(out var viewMatrix, RenderScale);
-                var newPoint = Vector2.Transform(point, viewMatrix);
-                newPoint *= new Vector2(1, -1) * EyeManager.PixelsPerMeter;
-                newPoint += Size / 2f;
-                return newPoint;
+                return default;
             }
 
             public void RenderScreenOverlaysBelow(
@@ -650,8 +640,9 @@ namespace Robust.Client.Graphics.Clyde
                 // Nop.
             }
 
-            public void MaximizeOnMonitor(IClydeMonitor monitor)
+            public void Maximize()
             {
+                // Nop.
             }
 
             public void Dispose()

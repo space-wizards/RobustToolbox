@@ -35,11 +35,11 @@ END TEMPLATE-->
 
 ### Breaking changes
 
-*None yet*
+* `IAudioSource.Gain` and `Volume` no longer include occlusion when read. Use `FinalGain` for that.
 
 ### New features
 
-*None yet*
+* Added `ClientGain` to `IAudioSource` and `AudioComponent`, a multiplier for clients to change how loud they hear a sound without it being overwritten.
 
 ### Bugfixes
 

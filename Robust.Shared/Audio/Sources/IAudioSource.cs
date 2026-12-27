@@ -62,12 +62,13 @@ public interface IAudioSource : IDisposable
     float Gain { get; set; }
 
     /// <summary>
-    /// Client-only gain. When setting, it is multiplied by the <see cref="Gain"/>
+    /// Multiplier on top of <see cref="Gain"/> for the client to adjust how loud it hears this source.
     /// </summary>
-    float BaseGain { get; set; }
+    float ClientGain { get; set; }
 
     /// <summary>
-    /// Current OpenAL gain. Сalculated by multiplying <see cref="Gain"/>, <see cref="BaseGain"/> and <see cref="Occlusion"/>.
+    /// Gain that the source is played at: <see cref="Gain"/>, <see cref="ClientGain"/> and occlusion multiplied together.
+    /// Occlusion is not included if the audio device supports EFX, as it gets applied by a filter instead.
     /// </summary>
     float FinalGain { get; }
 

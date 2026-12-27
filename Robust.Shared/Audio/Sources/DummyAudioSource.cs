@@ -62,10 +62,10 @@ internal partial class DummyAudioSource : IAudioSource
     public float Gain { get; set; }
 
     /// <inheritdoc />
-    public float BaseGain { get; set; }
+    public float ClientGain { get; set; } = 1f;
 
     /// <inheritdoc />
-    public float FinalGain { get; }
+    public float FinalGain => Gain * ClientGain;
 
     /// <inheritdoc />
     [DataField]
@@ -87,7 +87,6 @@ internal partial class DummyAudioSource : IAudioSource
 
     /// <inheritdoc />
     public Vector2 Velocity { get; set; }
-
 
     public void SetAuxiliary(IAuxiliaryAudio? audio)
     {

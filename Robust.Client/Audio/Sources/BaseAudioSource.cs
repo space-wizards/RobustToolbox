@@ -29,21 +29,21 @@ public abstract class BaseAudioSource : IAudioSource
     internal readonly AudioManager Master;
 
     /// <summary>
-    /// Additional gain for the client and the server.
+    /// Gain set via <see cref="Gain"/> / <see cref="Volume"/>, before any other gains are applied.
     /// </summary>
     private float _gain = 1f;
 
     /// <summary>
-    /// The base gain that only the client can change.
+    /// Gain set via <see cref="ClientGain"/>.
     /// </summary>
-    private float _baseGain = 1f;
+    private float _clientGain = 1f;
 
     private float _occlusion;
 
     /// <summary>
-    /// The occlusion used to calculate the final gain.
+    /// Gain from <see cref="Occlusion"/>. Always 1 if EFX is supported as the lowpass filter applies it instead.
     /// </summary>
-    private float _gainOcclusion = 1f;
+    private float _occlusionGain = 1f;
 
     private bool IsEfxSupported => Master.IsEfxSupported;
 
@@ -215,35 +215,28 @@ public abstract class BaseAudioSource : IAudioSource
                 Master.LogError($"Tried to set NaN gain, setting audio source to 0f: {Environment.StackTrace}");
                 value = 0f;
             }
+
             _gain = value;
             RefreshGain();
         }
     }
 
     /// <inheritdoc />
-    public float FinalGain
-    {
-        get
-        {
-            _checkDisposed();
-            AL.GetSource(SourceHandle, ALSourcef.Gain, out var gain);
-            Master._checkAlError();
-            return gain;
-        }
-    }
+    public float FinalGain => _gain * _clientGain * _occlusionGain;
 
     /// <inheritdoc />
-    public float BaseGain
+    public float ClientGain
     {
-        get => _gain;
+        get => _clientGain;
         set
         {
             if (float.IsNaN(value))
             {
-                Master.LogError($"Tried to set NaN client gain, setting audio source to 1f: {Environment.StackTrace}");
-                value = 1f;
+                Master.LogError($"Tried to set NaN client gain, setting audio source to 0f: {Environment.StackTrace}");
+                value = 0f;
             }
-            _baseGain = value;
+
+            _clientGain = value;
             RefreshGain();
         }
     }
@@ -317,13 +310,11 @@ public abstract class BaseAudioSource : IAudioSource
             }
             else
             {
-                _gainOcclusion *= gain * gain;
+                _occlusionGain = gain * gain * gain;
+                RefreshGain();
             }
 
             _occlusion = value;
-
-            RefreshGain();
-
             Master._checkAlError();
         }
     }
@@ -442,12 +433,13 @@ public abstract class BaseAudioSource : IAudioSource
         }
     }
 
-    protected void RefreshGain()
+    /// <summary>
+    /// Sends <see cref="FinalGain"/> to OpenAL. Call this whenever one of the gains it's made of changes.
+    /// </summary>
+    private void RefreshGain()
     {
         _checkDisposed();
-
-        var gain = _baseGain * _gain;
-        AL.Source(SourceHandle, ALSourcef.Gain, gain * _gainOcclusion);
-        Master.LogALError($"Gain is {_gain:0.00}, Bain is {_baseGain:0.00}, and occlusion is {_occlusion:0.00}. EFX supported: {IsEfxSupported}");
+        AL.Source(SourceHandle, ALSourcef.Gain, FinalGain);
+        Master.LogALError($"Gain is {_gain:0.00}, client gain is {_clientGain:0.00} and occlusion gain is {_occlusionGain:0.00}. EFX supported: {IsEfxSupported}");
     }
 }

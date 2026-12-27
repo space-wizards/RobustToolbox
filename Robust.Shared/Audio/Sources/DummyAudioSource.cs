@@ -62,6 +62,12 @@ internal partial class DummyAudioSource : IAudioSource
     public float Gain { get; set; }
 
     /// <inheritdoc />
+    public float ClientGain { get; set; } = 1f;
+
+    /// <inheritdoc />
+    public float FinalGain => Gain * ClientGain;
+
+    /// <inheritdoc />
     [DataField]
     public float MaxDistance { get; set; }
 

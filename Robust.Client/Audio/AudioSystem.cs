@@ -258,6 +258,8 @@ public sealed partial class AudioSystem : SharedAudioSystem
             }
             else
             {
+                // May have been set before we had a source.
+                newSource.ClientGain = component.ClientGain;
                 component.Source = newSource;
             }
         }

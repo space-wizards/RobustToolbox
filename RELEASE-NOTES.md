@@ -35,6 +35,7 @@ END TEMPLATE-->
 
 ### Breaking changes
 
+* `IAudioSource.Gain` and `Volume` no longer include occlusion when read. Use `FinalGain` for that.
 * Colors passed to `DrawPrimitives` and filled `DrawCircle` are no longer converted from sRGB twice, so they will look brighter. Remove any `Color.ToSrgb` calls that made up for it.
 * `DrawVertexUV2DColor.Color` is documented as sRGB and not linear which is how it was already being rendered. Remove any `Color.FromSrgb` calls for it.
 * Content can no longer define ref fields, or write to readonly fields of other assemblies.
@@ -47,6 +48,7 @@ END TEMPLATE-->
 
 ### New features
 
+* Added `ClientGain` to `IAudioSource` and `AudioComponent`, a multiplier for clients to change how loud they hear a sound without it being overwritten.
 * `replay_load` opens the FileDialogManager if no args are supplied.
 * Replays now have their own compression level cvar, `replay.compress_level` (default 9) instead of using `net.pvs_compress_level` (default 3).
 * `MarkupNode` is now lazy-loaded and only allocates the attributes dictionary when accessed. To avoid the allocation use `node.TryGetAttribute`.

@@ -51,6 +51,7 @@ END TEMPLATE-->
 
 ### Bugfixes
 
+* Fixed a client crash when disconnecting with the entity or tile spawn window open.
 * Fix clients that join just after the server starts being sent a full game state every tick until their first ack arrives.
 * Fix zstd streams and WebView reading out of bounds with misbehaving streams.
 * Fix `IFileDialogManager.SaveFile` being able to save outside of the folder the user picked when appending an extension.

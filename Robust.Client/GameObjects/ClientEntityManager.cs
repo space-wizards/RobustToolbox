@@ -36,7 +36,6 @@ namespace Robust.Client.GameObjects
         public override void Initialize()
         {
             SetupNetworking();
-            ReceivedSystemMessage += (_, systemMsg) => EventBus.RaiseEvent(EventSource.Network, systemMsg);
 
             base.Initialize();
         }
@@ -225,9 +224,6 @@ namespace Robust.Client.GameObjects
 
         public override IEntityNetworkManager EntityNetManager => this;
 
-        /// <inheritdoc />
-        public event EventHandler<object>? ReceivedSystemMessage;
-
         private readonly PriorityQueue<(uint seq, MsgEntity msg)> _queue = new(new MessageTickComparer());
         private uint _incomingMsgSequence = 0;
 
@@ -319,10 +315,7 @@ namespace Robust.Client.GameObjects
 
         public void DispatchReceivedNetworkMsg(EntityEventArgs msg)
         {
-            var sessionType = typeof(EntitySessionMessage<>).MakeGenericType(msg.GetType());
-            var sessionMsg = Activator.CreateInstance(sessionType, new EntitySessionEventArgs(_playerManager.LocalSession!), msg)!;
-            ReceivedSystemMessage?.Invoke(this, msg);
-            ReceivedSystemMessage?.Invoke(this, sessionMsg);
+            EventBusInternal.RaiseNetworkEvent(msg, new EntitySessionEventArgs(_playerManager.LocalSession!));
         }
 
         private sealed class MessageTickComparer : IComparer<(uint seq, MsgEntity msg)>

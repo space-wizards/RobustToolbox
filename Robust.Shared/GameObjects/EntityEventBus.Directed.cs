@@ -399,6 +399,7 @@ namespace Robust.Shared.GameObjects
         {
             _subscriptionLock = true;
             _eventData = _eventDataUnfrozen.ToFrozenDictionary();
+            _networkEvents = GetNetworkEvents();
 
             var byId = Array.Empty<EventData?>();
             foreach (var (type, data) in _eventData)
@@ -618,6 +619,7 @@ namespace Robust.Shared.GameObjects
             _compEventHandlersById = [];
             _eventSubs = default!;
             _eventData = FrozenDictionary<Type, EventData>.Empty;
+            _networkEvents = FrozenDictionary<Type, (EventData?, EventData?)>.Empty;
             foreach (var sub in _eventSubsUnfrozen)
             {
                 sub?.Clear();

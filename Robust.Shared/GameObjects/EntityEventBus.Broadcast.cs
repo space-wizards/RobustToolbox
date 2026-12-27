@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using JetBrains.Annotations;
 using Robust.Shared.Utility;
 
@@ -283,6 +285,48 @@ namespace Robust.Shared.GameObjects
                 throw new ArgumentOutOfRangeException(nameof(source));
 
             ProcessSingleEvent(source, ref Unsafe.As<T, Unit>(ref toRaise), GetEventData(EventIdx.Of<T>()));
+        }
+
+        /// <summary>
+        /// Raises an event received over the network to both its normal and session handlers.
+        /// </summary>
+        internal void RaiseNetworkEvent(EntityEventArgs toRaise, EntitySessionEventArgs sessionArgs)
+        {
+            if (!_networkEvents.TryGetValue(toRaise.GetType(), out var data))
+                return;
+
+            // Handlers read this as EntitySessionMessage<T> of the actual event type.
+            var sessionMsg = new EntitySessionMessage<EntityEventArgs>(sessionArgs, toRaise);
+
+            ProcessSingleEvent(EventSource.Network, ref Unsafe.As<EntityEventArgs, Unit>(ref toRaise), data.Event);
+            ProcessSingleEvent(
+                EventSource.Network,
+                ref Unsafe.As<EntitySessionMessage<EntityEventArgs>, Unit>(ref sessionMsg),
+                data.Session);
+        }
+
+        private FrozenDictionary<Type, (EventData? Event, EventData? Session)> GetNetworkEvents()
+        {
+            var events = new Dictionary<Type, (EventData? Event, EventData? Session)>();
+
+            foreach (var (type, data) in _eventDataUnfrozen)
+            {
+                var hasNetwork = false;
+                foreach (var handler in data.BroadcastRegistrations.Span)
+                {
+                    hasNetwork |= (handler.Mask & EventSource.Network) != 0;
+                }
+
+                if (!hasNetwork)
+                    continue;
+
+                if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(EntitySessionMessage<>))
+                    CollectionsMarshal.GetValueRefOrAddDefault(events, type.GetGenericArguments()[0], out _).Session = data;
+                else
+                    CollectionsMarshal.GetValueRefOrAddDefault(events, type, out _).Event = data;
+            }
+
+            return events.ToFrozenDictionary();
         }
 
         /// <inheritdoc />

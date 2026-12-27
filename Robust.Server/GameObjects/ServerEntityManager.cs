@@ -54,7 +54,6 @@ namespace Robust.Server.GameObjects
             _netEntSawmill = LogManager.GetSawmill("net.ent");
 
             SetupNetworking();
-            ReceivedSystemMessage += (_, systemMsg) => EventBus.RaiseEvent(EventSource.Network, systemMsg);
 
             base.Initialize();
         }
@@ -139,9 +138,6 @@ namespace Robust.Server.GameObjects
         #region IEntityNetworkManager impl
 
         public override IEntityNetworkManager EntityNetManager => this;
-
-        /// <inheritdoc />
-        public event EventHandler<object>? ReceivedSystemMessage;
 
         private readonly PriorityQueue<(ulong arrival, MsgEntity msg)> _queue = new(new MessageSequenceComparer());
 
@@ -365,11 +361,7 @@ namespace Robust.Server.GameObjects
                 {
                     case EntityMessageType.SystemMessage:
                         var msg = message.SystemMessage;
-                        var sessionType = typeof(EntitySessionMessage<>).MakeGenericType(msg.GetType());
-                        var sessionMsg =
-                            Activator.CreateInstance(sessionType, new EntitySessionEventArgs(player), msg)!;
-                        ReceivedSystemMessage?.Invoke(this, msg);
-                        ReceivedSystemMessage?.Invoke(this, sessionMsg);
+                        EventBusInternal.RaiseNetworkEvent(msg, new EntitySessionEventArgs(player));
                         return;
                 }
             }

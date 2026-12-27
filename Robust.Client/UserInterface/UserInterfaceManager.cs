@@ -372,6 +372,40 @@ namespace Robust.Client.UserInterface
         public void RenderControl(IRenderHandle renderHandle, ref int total, Control control, Vector2i position, Color modulate,
             UIBox2i? scissorBox, Matrix3x2 coordinateTransform)
         {
+            if (!_clyde.DebugGroupsEnabled || !HasDebugGroup(control))
+            {
+                RenderControlCore(renderHandle, ref total, control, position, modulate, scissorBox, coordinateTransform);
+                return;
+            }
+
+            var type = control.GetType().Name;
+            _clyde.PushDebugGroup(control.Name == null || control.Name == type ? type : $"{control.Name} ({type})");
+            try
+            {
+                RenderControlCore(renderHandle, ref total, control, position, modulate, scissorBox, coordinateTransform);
+            }
+            finally
+            {
+                _clyde.PopDebugGroup();
+            }
+        }
+        private bool HasDebugGroup(Control control)
+        {
+            if (control is UIWidget)
+                return true;
+
+            // The layers themselves don't draw anything, so group what's in them instead.
+            return control.Parent is UIRoot ? !IsLayer(control) : IsLayer(control.Parent);
+
+            bool IsLayer(Control? layer)
+            {
+                return layer != null && (layer == StateRoot || layer == ScreenRoot || layer == WindowRoot);
+            }
+        }
+
+        private void RenderControlCore(IRenderHandle renderHandle, ref int total, Control control, Vector2i position, Color modulate,
+            UIBox2i? scissorBox, Matrix3x2 coordinateTransform)
+        {
             if (!control.Visible)
             {
                 return;

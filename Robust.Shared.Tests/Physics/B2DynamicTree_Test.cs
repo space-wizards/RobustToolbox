@@ -70,6 +70,14 @@ namespace Robust.Shared.Tests.Physics
         }
 
         [Test]
+        public void InvalidIndicesThrow()
+        {
+            var tree = new B2DynamicTree<int>();
+            Assert.Throws<IndexOutOfRangeException>(() =>
+                tree.PartitionMid(new DynamicTree.Proxy[64], new Vector2[4], 64));
+        }
+
+        [Test]
         public void AddAndQuery()
         {
             var dt = new B2DynamicTree<int>();

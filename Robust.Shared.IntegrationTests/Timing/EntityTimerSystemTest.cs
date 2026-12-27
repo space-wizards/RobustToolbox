@@ -11,8 +11,8 @@ using Robust.Shared.Timing;
 namespace Robust.UnitTesting.Shared.Timing;
 
 [TestFixture]
-[TestOf(typeof(TimerSystem))]
-internal sealed partial class TimerSystemTest : RobustIntegrationTest
+[TestOf(typeof(EntityTimerSystem))]
+internal sealed partial class EntityEntityTimerSystemTest : RobustIntegrationTest
 {
     private ServerIntegrationInstance StartTimerServer()
     {
@@ -42,7 +42,7 @@ internal sealed partial class TimerSystemTest : RobustIntegrationTest
         var entMan = server.ResolveDependency<IEntityManager>();
         var timing = server.ResolveDependency<IGameTiming>();
         var mapSys = entMan.System<SharedMapSystem>();
-        var timer = entMan.System<TimerSystem>();
+        var timer = entMan.System<EntityTimerSystem>();
         var helper = entMan.System<TimerTestHelperSystem>();
 
         EntityUid entA = default, entB = default, entC = default, entCancel = default, entMulti = default;
@@ -135,7 +135,7 @@ internal sealed partial class TimerSystemTest : RobustIntegrationTest
 
         var entMan = server.ResolveDependency<IEntityManager>();
         var mapSys = entMan.System<SharedMapSystem>();
-        var timer = entMan.System<TimerSystem>();
+        var timer = entMan.System<EntityTimerSystem>();
         var helper = entMan.System<TimerTestHelperSystem>();
 
         EntityUid entRepeat = default, entFast = default;
@@ -186,7 +186,7 @@ internal sealed partial class TimerSystemTest : RobustIntegrationTest
         var timing = server.ResolveDependency<IGameTiming>();
         var mapSys = entMan.System<SharedMapSystem>();
         var metaSys = entMan.System<MetaDataSystem>();
-        var timer = entMan.System<TimerSystem>();
+        var timer = entMan.System<EntityTimerSystem>();
         var helper = entMan.System<TimerTestHelperSystem>();
 
         EntityUid entPauseAfter = default, entPauseBefore = default, entIgnorePause = default, entOverride = default;
@@ -213,7 +213,7 @@ internal sealed partial class TimerSystemTest : RobustIntegrationTest
             timer.ScheduleAfter<TimerAlphaComponent>(entPauseBefore, TimeSpan.FromSeconds(0.3));
 
             metaSys.SetEntityPaused(entIgnorePause, true);
-            timer.ScheduleAfter<TimerBetaComponent>(entIgnorePause, TimeSpan.FromSeconds(0.15), flags: TimerFlags.IgnorePause);
+            timer.ScheduleAfter<TimerBetaComponent>(entIgnorePause, TimeSpan.FromSeconds(0.15), flags: EntityTimerFlags.IgnorePause);
 
             timer.ScheduleAfter<TimerUnpauseOverrideComponent>(entOverride, TimeSpan.FromSeconds(0.3));
             metaSys.SetEntityPaused(entOverride, true);
@@ -265,7 +265,7 @@ internal sealed partial class TimerSystemTest : RobustIntegrationTest
 
         var entMan = server.ResolveDependency<IEntityManager>();
         var mapSys = entMan.System<SharedMapSystem>();
-        var timer = entMan.System<TimerSystem>();
+        var timer = entMan.System<EntityTimerSystem>();
         var helper = entMan.System<TimerTestHelperSystem>();
 
         EntityUid entRemComp = default, entDeleted = default, entFlushed = default;
@@ -321,7 +321,7 @@ internal sealed partial class TimerSystemTest : RobustIntegrationTest
         var entMan = server.ResolveDependency<IEntityManager>();
         var timing = server.ResolveDependency<IGameTiming>();
         var mapSys = entMan.System<SharedMapSystem>();
-        var timer = entMan.System<TimerSystem>();
+        var timer = entMan.System<EntityTimerSystem>();
         var helper = entMan.System<TimerTestHelperSystem>();
 
         EntityUid entFirst = default, entSecond = default, entSelfZero = default, entBetaTrigger = default, entAlphaFuture = default;
@@ -404,7 +404,7 @@ internal sealed partial class TimerSystemTest : RobustIntegrationTest
     private sealed partial class TimerTestHelperSystem : EntitySystem
     {
         [Dependency] private IGameTiming _timing = default!;
-        [Dependency] private TimerSystem _timer = default!;
+        [Dependency] private EntityTimerSystem _timer = default!;
 
         public readonly List<(EntityUid Uid, uint ElapsedCount)> AlphaEvents = new();
         public readonly List<(EntityUid Uid, uint ElapsedCount)> BetaEvents = new();
@@ -413,14 +413,14 @@ internal sealed partial class TimerSystemTest : RobustIntegrationTest
         {
             base.Initialize();
 
-            SubscribeLocalEvent<TimerAlphaComponent, TimerEvent<TimerAlphaComponent>>(OnAlpha);
-            SubscribeLocalEvent<TimerBetaComponent, TimerEvent<TimerBetaComponent>>(OnBeta);
+            SubscribeLocalEvent<TimerAlphaComponent, EntityTimerEvent<TimerAlphaComponent>>(OnAlpha);
+            SubscribeLocalEvent<TimerBetaComponent, EntityTimerEvent<TimerBetaComponent>>(OnBeta);
             SubscribeLocalEvent<TimerUnpauseOverrideComponent, EntityUnpausedEvent>(
                 OnOverrideUnpaused,
-                before: [typeof(TimerSystem)]);
+                before: [typeof(EntityTimerSystem)]);
         }
 
-        private void OnAlpha(Entity<TimerAlphaComponent> ent, ref TimerEvent<TimerAlphaComponent> args)
+        private void OnAlpha(Entity<TimerAlphaComponent> ent, ref EntityTimerEvent<TimerAlphaComponent> args)
         {
             AlphaEvents.Add((ent.Owner, args.ElapsedCount));
             ent.Comp.FireCount++;
@@ -438,7 +438,7 @@ internal sealed partial class TimerSystemTest : RobustIntegrationTest
             }
         }
 
-        private void OnBeta(Entity<TimerBetaComponent> ent, ref TimerEvent<TimerBetaComponent> args)
+        private void OnBeta(Entity<TimerBetaComponent> ent, ref EntityTimerEvent<TimerBetaComponent> args)
         {
             BetaEvents.Add((ent.Owner, args.ElapsedCount));
             if (ent.Comp.CancelAfterFirst)

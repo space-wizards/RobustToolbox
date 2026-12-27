@@ -4,7 +4,7 @@ using Robust.Shared.GameObjects;
 
 namespace Robust.Shared.Timing;
 
-public sealed partial class TimerSystem
+public sealed partial class EntityTimerSystem
 {
     #region Schedule
 
@@ -13,7 +13,7 @@ public sealed partial class TimerSystem
         EntityUid uid,
         TimeSpan wakeTime,
         MetaDataComponent? meta = null,
-        TimerFlags flags = TimerFlags.None)
+        EntityTimerFlags flags = EntityTimerFlags.None)
         where TComp : IComponent
     {
         ScheduleInternal<TComp>(uid, wakeTime, TimeSpan.Zero, meta, flags);
@@ -24,7 +24,7 @@ public sealed partial class TimerSystem
         Entity<TComp> ent,
         TimeSpan wakeTime,
         MetaDataComponent? meta = null,
-        TimerFlags flags = TimerFlags.None)
+        EntityTimerFlags flags = EntityTimerFlags.None)
         where TComp : IComponent
     {
         ScheduleInternal<TComp>(ent.Owner, wakeTime, TimeSpan.Zero, meta, flags);
@@ -34,7 +34,7 @@ public sealed partial class TimerSystem
         EntityUid uid,
         TimeSpan delay,
         MetaDataComponent? meta = null,
-        TimerFlags flags = TimerFlags.None)
+        EntityTimerFlags flags = EntityTimerFlags.None)
         where TComp : IComponent
     {
         var wakeTime = delay <= TimeSpan.Zero ? _timing.CurTime : _timing.CurTime + delay;
@@ -47,7 +47,7 @@ public sealed partial class TimerSystem
         Entity<TComp> ent,
         TimeSpan delay,
         MetaDataComponent? meta = null,
-        TimerFlags flags = TimerFlags.None)
+        EntityTimerFlags flags = EntityTimerFlags.None)
         where TComp : IComponent
     {
         return ScheduleAfter<TComp>(ent.Owner, delay, meta, flags);
@@ -58,7 +58,7 @@ public sealed partial class TimerSystem
         TimeSpan interval,
         TimeSpan? firstDelay = null,
         MetaDataComponent? meta = null,
-        TimerFlags flags = TimerFlags.None)
+        EntityTimerFlags flags = EntityTimerFlags.None)
         where TComp : IComponent
     {
         if (interval <= TimeSpan.Zero)
@@ -76,7 +76,7 @@ public sealed partial class TimerSystem
         TimeSpan interval,
         TimeSpan? firstDelay = null,
         MetaDataComponent? meta = null,
-        TimerFlags flags = TimerFlags.None)
+        EntityTimerFlags flags = EntityTimerFlags.None)
         where TComp : IComponent
     {
         return ScheduleRepeating<TComp>(ent.Owner, interval, firstDelay, meta, flags);
@@ -89,7 +89,7 @@ public sealed partial class TimerSystem
         EntityUid uid,
         TimeSpan wakeTime,
         MetaDataComponent? meta = null,
-        TimerFlags flags = TimerFlags.None)
+        EntityTimerFlags flags = EntityTimerFlags.None)
         where TComp : IComponent
     {
         if (!EntityManager.MetaQuery.Resolve(uid, ref meta, false) || meta.EntityLifeStage >= EntityLifeStage.Terminating)
@@ -110,7 +110,7 @@ public sealed partial class TimerSystem
         Entity<TComp> ent,
         TimeSpan wakeTime,
         MetaDataComponent? meta = null,
-        TimerFlags flags = TimerFlags.None)
+        EntityTimerFlags flags = EntityTimerFlags.None)
         where TComp : IComponent
     {
         return ScheduleEarliest<TComp>(ent.Owner, wakeTime, meta, flags);
@@ -283,7 +283,7 @@ public sealed partial class TimerSystem
         TimeSpan wakeTime,
         TimeSpan interval,
         MetaDataComponent? meta,
-        TimerFlags flags)
+        EntityTimerFlags flags)
         where TComp : IComponent
     {
         if (!EntityManager.MetaQuery.Resolve(uid, ref meta, false) || meta.EntityLifeStage >= EntityLifeStage.Terminating)

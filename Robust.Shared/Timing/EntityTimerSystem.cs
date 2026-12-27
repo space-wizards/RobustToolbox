@@ -10,7 +10,7 @@ namespace Robust.Shared.Timing;
 /// <summary>
 /// Runtime priority-queue timer system that raises <see cref="TimerEvent{TComp}"/> when scheduled entity deadlines arrive.
 /// </summary>
-public sealed partial class TimerSystem : EntitySystem
+public sealed partial class EntityTimerSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
 
@@ -185,7 +185,7 @@ public sealed partial class TimerSystem : EntitySystem
 
     #region Internal Queue
 
-    private readonly record struct QueueNode(EntityUid Uid, MetaDataComponent Meta, uint Version, TimerFlags Flags);
+    private readonly record struct QueueNode(EntityUid Uid, MetaDataComponent Meta, uint Version, EntityTimerFlags Flags);
 
     private readonly record struct DueEntry(
         EntityUid Uid,
@@ -193,7 +193,7 @@ public sealed partial class TimerSystem : EntitySystem
         TimeSpan WakeTime,
         uint ElapsedCount,
         uint RescheduledVersion,
-        TimerFlags Flags);
+        EntityTimerFlags Flags);
 
     private abstract class TimerQueue
     {
@@ -206,7 +206,7 @@ public sealed partial class TimerSystem : EntitySystem
         public abstract void Clear();
     }
 
-    private sealed class TimerQueue<TComp>(TimerSystem owner, IEntityManager entMan) : TimerQueue
+    private sealed class TimerQueue<TComp>(EntityTimerSystem owner, IEntityManager entMan) : TimerQueue
         where TComp : IComponent
     {
         private readonly Dictionary<EntityUid, Entry> _entries = new();
@@ -222,7 +222,7 @@ public sealed partial class TimerSystem : EntitySystem
             public TimeSpan ScheduledAt;
             public TimeSpan Interval;
             public uint Version;
-            public TimerFlags Flags;
+            public EntityTimerFlags Flags;
             public bool Queued;
         }
 
@@ -231,7 +231,7 @@ public sealed partial class TimerSystem : EntitySystem
             TimeSpan wakeTime,
             TimeSpan interval,
             MetaDataComponent meta,
-            TimerFlags flags,
+            EntityTimerFlags flags,
             TimeSpan curTime)
         {
             var suspend = IsSuspended(meta, flags);
@@ -257,7 +257,7 @@ public sealed partial class TimerSystem : EntitySystem
             EntityUid uid,
             TimeSpan wakeTime,
             MetaDataComponent meta,
-            TimerFlags flags,
+            EntityTimerFlags flags,
             TimeSpan curTime,
             out bool added)
         {
@@ -325,7 +325,7 @@ public sealed partial class TimerSystem : EntitySystem
         {
             if (ActiveCount > 0 && _entries.TryGetValue(uid, out var entry))
             {
-                var now = (entry.Flags & TimerFlags.IgnorePause) == 0 && entry.Meta.PauseTime is { } pauseTime
+                var now = (entry.Flags & EntityTimerFlags.IgnorePause) == 0 && entry.Meta.PauseTime is { } pauseTime
                     ? pauseTime
                     : curTime;
                 var diff = entry.WakeTime - now;
@@ -366,7 +366,7 @@ public sealed partial class TimerSystem : EntitySystem
 
         public override void OnEntityUnpaused(EntityUid uid, TimeSpan pausedTime, TimeSpan curTime)
         {
-            if (!_entries.TryGetValue(uid, out var entry) || (entry.Flags & TimerFlags.IgnorePause) != 0)
+            if (!_entries.TryGetValue(uid, out var entry) || (entry.Flags & EntityTimerFlags.IgnorePause) != 0)
                 return;
 
             // Don't double-shift if an earlier EntityUnpausedEvent handler already rescheduled this timer.
@@ -490,7 +490,7 @@ public sealed partial class TimerSystem : EntitySystem
                     continue;
                 }
 
-                var ev = new TimerEvent<TComp>(item.WakeTime, meta, item.ElapsedCount);
+                var ev = new EntityTimerEvent<TComp>(item.WakeTime, meta, item.ElapsedCount);
                 entMan.EventBus.RaiseLocalEvent(item.Uid, ref ev);
             }
         }
@@ -545,9 +545,9 @@ public sealed partial class TimerSystem : EntitySystem
             RefreshNextWakeTime();
         }
 
-        private static bool IsSuspended(MetaDataComponent meta, TimerFlags flags)
+        private static bool IsSuspended(MetaDataComponent meta, EntityTimerFlags flags)
         {
-            return meta.EntityPaused && (flags & TimerFlags.IgnorePause) == 0;
+            return meta.EntityPaused && (flags & EntityTimerFlags.IgnorePause) == 0;
         }
 
         private uint NextVersion()

@@ -164,6 +164,7 @@ namespace Robust.Server.GameObjects
             _playerManager.PlayerStatusChanged += OnPlayerStatusChanged;
 
             _configurationManager.OnValueChanged(CVars.NetLogLateMsg, b => _logLateMsgs = b, true);
+            InitializeEventRateLimit();
         }
 
         /// <inheritdoc />
@@ -365,6 +366,8 @@ namespace Robust.Server.GameObjects
                 {
                     case EntityMessageType.SystemMessage:
                         var msg = message.SystemMessage;
+                        if (!AllowNetworkedEvent(player, msg.GetType()))
+                            return;
                         var sessionType = typeof(EntitySessionMessage<>).MakeGenericType(msg.GetType());
                         var sessionMsg =
                             Activator.CreateInstance(sessionType, new EntitySessionEventArgs(player), msg)!;
@@ -391,6 +394,7 @@ namespace Robust.Server.GameObjects
 
                 case SessionStatus.Disconnected:
                     _sequencedMessageStates.Remove(args.Session);
+                    _eventRateLimiter.Remove(args.Session);
                     break;
             }
         }

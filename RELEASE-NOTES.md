@@ -35,6 +35,8 @@ END TEMPLATE-->
 
 ### Breaking changes
 
+* Colors passed to `DrawPrimitives` and filled `DrawCircle` are no longer converted from sRGB twice, so they will look brighter. Remove any `Color.ToSrgb` calls that made up for it.
+* `DrawVertexUV2DColor.Color` is documented as sRGB and not linear which is how it was already being rendered. Remove any `Color.FromSrgb` calls for it.
 * Content can no longer define ref fields, or write to readonly fields of other assemblies.
 * Content can no longer write through readonly references, such as `in` parameters and `ref readonly` returns.
 * `ControlRenderArguments.Total` and `ControlRenderArguments.CoordinateTransform` are now internal.
@@ -51,6 +53,8 @@ END TEMPLATE-->
 
 ### Bugfixes
 
+* Fixed `DrawPrimitives` and filled `DrawCircle` colors being too dark.
+* Fixed filled circles drawn with `DrawingHandleWorld.DrawCircle` ignoring `Modulate`.
 * `BaseButton.SetClickPressed` no longer plays the click sound if the button was already in the requested state.
 * Fixed a client crash when disconnecting with the entity or tile spawn window open.
 * Fix clients that join just after the server starts being sent a full game state every tick until their first ack arrives.

@@ -35,16 +35,16 @@ END TEMPLATE-->
 
 ### Breaking changes
 
-* SpawnNextToOrDrop methods have been changed to take `EntProtoId?, Entity<TransformComponent?>, Vector2 = default` instead of `string?, EntityUid, TransformComponent? null`. Because of this, some `Entity<T>`s will need to first be explicity converted into `EntityUid`s.
+* `SpawnNextToOrDrop(string?,EntityUid,TransformComponent?,ComponentRegistry?)` methods have been marked obsolete in favour of `SpawnNextToOrDrop(EntProtoId?,Entity<TransformComponent?>,Vector2 = default,ComponentRegistry?)`. Because of this, some `Entity<T>`s will need to first be explicity converted into `EntityUid`s. Some intances of the obsoletetion warning will not need any changes and will be properly converted as is.
 * DropNextTo and anything using it will now inherit the rotation of the target instead of the target's parent.
 
 ### New features
 
-*None yet*
+* SpawnNextToOrDrop methods can now offset their spawns by passing in a Vector2. This offset is always relative to the target.
 
 ### Bugfixes
 
-*None yet*
+* SpawnNextToOrDrop no longer runs mapinit on entities in nullspace.
 
 ### Other
 
@@ -450,7 +450,6 @@ END TEMPLATE-->
 
 * `Control.Restyle` has been made public for manually restyling controls on edge cases.
 * `EntityManager.PredictedSpawn(string?,ComponentRegistry?,bool)`, `EntityManager.PredictedSpawn(string?,MapCoordinates,ComponentRegistry?,Angle)`, `EntityManager.PredictedSpawnAtPosition(string?,EntityCoordinates,Angle,ComponentRegistry?)`, and `EntityManager.PredictedSpawnInContainerOrDrop(string?,EntityUid,string,out bool,TransformComponent?,ContainerManagerComponent?,ComponentRegistry?)` now all have proxies for EntitySystems.
-* SpawnNextToOrDrop methods can now offset their spawns by passing in a Vector2. This offset is always relative to the target.
 
 ### Bugfixes
 
@@ -458,7 +457,6 @@ END TEMPLATE-->
 * Don't invoke OnTextChanged when scrolling through commands.
 * Dirty BodyType on SetBodyType for physics.
 * Fix some PVS scenarios with physics dying.
-* SpawnNextToOrDrop no longer runs mapinit on entities in nullspace.
 
 ### Other
 

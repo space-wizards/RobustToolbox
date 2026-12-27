@@ -14,7 +14,7 @@ namespace Robust.Client.Graphics.Clyde
     {
         private unsafe delegate* unmanaged<int, int, byte, float*, void> _glUniformMatrix3fv;
 
-        private void GLClearColor(Color color)
+        private void GLClearColor(LinearColor color)
         {
             GL.ClearColor(color.R, color.G, color.B, color.A);
             CheckGlError();

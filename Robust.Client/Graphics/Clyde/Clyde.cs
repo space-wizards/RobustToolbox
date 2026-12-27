@@ -26,6 +26,7 @@ using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 using Robust.Shared.Utility;
 using TextureWrapMode = Robust.Shared.Graphics.TextureWrapMode;
+using SixLabors.ImageSharp.Memory;
 
 namespace Robust.Client.Graphics.Clyde
 {
@@ -97,6 +98,8 @@ namespace Robust.Client.Graphics.Clyde
             _currentBoundRenderTarget = default!;
             _currentRenderTarget = default!;
             SixLabors.ImageSharp.Configuration.Default.PreferContiguousImageBuffers = true;
+            // Content can keep spans to images after disposing them, so the memory must not be freed or reused.
+            SixLabors.ImageSharp.Configuration.Default.MemoryAllocator = new SimpleGcMemoryAllocator();
         }
 
         public bool InitializePreWindowing()
@@ -536,45 +539,6 @@ namespace Robust.Client.Graphics.Clyde
         private void ObjectLabelMaybe(ObjectLabelIdentifier identifier, GLHandle name, string? label)
         {
             ObjectLabelMaybe(identifier, name.Handle, label);
-        }
-
-        private PopDebugGroup DebugGroup(string group)
-        {
-            PushDebugGroupMaybe(group);
-            return new PopDebugGroup(this);
-        }
-
-        [Conditional("DEBUG")]
-        private void PushDebugGroupMaybe(string group)
-        {
-            // ANGLE spams console log messages when using debug groups, so let's only use them if we're debugging GL.
-            if (!_hasGLKhrDebug || !_glDebuggerPresent)
-                return;
-
-            if (_isGLKhrDebugESExtension)
-            {
-                GL.Khr.PushDebugGroup((DebugSource) DebugSourceExternal.DebugSourceApplication, 0, group.Length, group);
-            }
-            else
-            {
-                GL.PushDebugGroup(DebugSourceExternal.DebugSourceApplication, 0, group.Length, group);
-            }
-        }
-
-        [Conditional("DEBUG")]
-        private void PopDebugGroupMaybe()
-        {
-            if (!_hasGLKhrDebug || !_glDebuggerPresent)
-                return;
-
-            if (_isGLKhrDebugESExtension)
-            {
-                GL.Khr.PopDebugGroup();
-            }
-            else
-            {
-                GL.PopDebugGroup();
-            }
         }
 
         public void Shutdown()

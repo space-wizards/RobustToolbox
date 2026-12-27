@@ -1762,6 +1762,7 @@ Types:
     IComparable`1: { All: True }
     IDisposable: { All: True }
     IEquatable`1:
+      Inherit: Allow
       Methods:
       - "bool Equals(!0)"
     IFormatProvider: { All: True }
@@ -2179,7 +2180,7 @@ Types:
     UInt32: { All: True }
     UInt64: { All: True }
     UIntPtr: { All: True }
-    Uri: { All: True }
+    Uri: { All: True, Inherit: Block }
     ValueTuple: { All: True }
     ValueTuple`1: { All: True }
     ValueTuple`2: { All: True }

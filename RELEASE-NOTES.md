@@ -35,6 +35,29 @@ END TEMPLATE-->
 
 ### Breaking changes
 
+*None yet*
+
+### New features
+
+*None yet*
+
+### Bugfixes
+
+*None yet*
+
+### Other
+
+*None yet*
+
+### Internal
+
+*None yet*
+
+
+## 300.0.0
+
+### Breaking changes
+
 * `IAudioSource.Gain` and `Volume` no longer include occlusion when read. Use `FinalGain` for that.
 * Colors passed to `DrawPrimitives` and filled `DrawCircle` are no longer converted from sRGB twice, so they will look brighter. Remove any `Color.ToSrgb` calls that made up for it.
 * `DrawVertexUV2DColor.Color` is documented as sRGB and not linear which is how it was already being rendered. Remove any `Color.FromSrgb` calls for it.

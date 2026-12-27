@@ -342,6 +342,27 @@ namespace Robust.Shared.Maths.Tests
         }
 
         [Test]
+        public void ToLinearAndBack([ValueSource(nameof(FourFloatsSource))] (float, float, float, float) floats)
+        {
+            var (rf, gf, bf, af) = floats;
+
+            var controlColor = new Color(rf, gf, bf, af);
+
+            Assert.That(MathHelper.CloseToPercent(controlColor.ToLinear().ToSrgb(), controlColor));
+        }
+
+        [Test]
+        public void ToLinearKnownValue()
+        {
+            var linear = new Color(0f, 0.5f, 1f, 0.5f).ToLinear();
+
+            Assert.That(linear.R, Is.EqualTo(0f));
+            Assert.That(linear.G, Is.EqualTo(0.21404f).Within(0.0001f));
+            Assert.That(linear.B, Is.EqualTo(1f).Within(0.0001f));
+            Assert.That(linear.A, Is.EqualTo(0.5f));
+        }
+
+        [Test]
         public void ToFromHsl([ValueSource(nameof(FourFloatsSource))] (float, float, float, float) floats)
         {
             var (rf, gf, bf, af) = floats;

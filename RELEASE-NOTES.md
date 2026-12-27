@@ -39,18 +39,67 @@ END TEMPLATE-->
 
 ### New features
 
+*None yet*
+
+### Bugfixes
+
+*None yet*
+
+### Other
+
+*None yet*
+
+### Internal
+
+*None yet*
+
+
+## 300.0.0
+
+### Breaking changes
+
+* `IAudioSource.Gain` and `Volume` no longer include occlusion when read. Use `FinalGain` for that.
+* Colors passed to `DrawPrimitives` and filled `DrawCircle` are no longer converted from sRGB twice, so they will look brighter. Remove any `Color.ToSrgb` calls that made up for it.
+* `DrawVertexUV2DColor.Color` is documented as sRGB and not linear which is how it was already being rendered. Remove any `Color.FromSrgb` calls for it.
+* Content can no longer define ref fields, or write to readonly fields of other assemblies.
+* Content can no longer write through readonly references, such as `in` parameters and `ref readonly` returns.
+* `ControlRenderArguments.Total` and `ControlRenderArguments.CoordinateTransform` are now internal.
+* `IDynamicTypeFactory` and `ISandboxHelper` can no longer create delegates.
+* Content on the client can only write files with known safe extensions to user data, and can no longer modify the client config or `/soundfonts`.
+* Malformed soundfonts from content are now rejected. User soundfonts can only be loaded from `/soundfonts`.
+* MIDI NRPN events are now ignored.
+* `MapLightComponent.AmbientLightColor`, `SharedMapSystem.SetAmbientLight`, `GetClearColorEvent.Color` and `IClyde.GetClearColor` are now sRGB. Remove any `Color.FromSrgb` calls from values passed to them.
+* `LightLevelSystem` light colors are now sRGB instead of linear. Use `Color.ToLinear()` before doing any maths on them.
+
+### New features
+
+* Added `ClientGain` to `IAudioSource` and `AudioComponent`, a multiplier for clients to change how loud they hear a sound without it being overwritten.
 * `replay_load` opens the FileDialogManager if no args are supplied.
 * Replays now have their own compression level cvar, `replay.compress_level` (default 9) instead of using `net.pvs_compress_level` (default 3).
 * `MarkupNode` is now lazy-loaded and only allocates the attributes dictionary when accessed. To avoid the allocation use `node.TryGetAttribute`.
 * Added `IClyde.CreatePrimitiveBuffer` and a `DrawPrimitives` overload for drawing a range of indices from a buffer.
+* Added `LinearColor` for colors in linear light, and `Color.ToLinear()` to get one.
 
 ### Bugfixes
 
+* Fixed `DrawPrimitives` and filled `DrawCircle` colors being too dark.
+* Fixed filled circles drawn with `DrawingHandleWorld.DrawCircle` ignoring `Modulate`.
+* `BaseButton.SetClickPressed` no longer plays the click sound if the button was already in the requested state.
+* Fixed a client crash when disconnecting with the entity or tile spawn window open.
 * Fix clients that join just after the server starts being sent a full game state every tick until their first ack arrives.
+* Fix zstd streams and WebView reading out of bounds with misbehaving streams.
+* Fix `IFileDialogManager.SaveFile` being able to save outside of the folder the user picked when appending an extension.
+* Closing a secondary window no longer leaks its OpenGL context, and frees its render texture right away instead of waiting for the GC.
+* Fix client crash when no audio device is available.
+* `LightLevelSystem` now converts light colors to linear like the renderer does.
 
 ### Other
 
+* The client now compiles NetSerializer's deserializers during startup rather than the first time each type is received.
+* Fluidsynth is now loaded during the loading screen, rather than when the first instrument starts playing.
 * Updated SpaceWizards.NetSerializer to 1.2.0.
+* Graphics debugger groups now go through the render queue so that queued draws show up in the right group.
+* Exceptions from the client's user data directory no longer contain the real path on disk.
 
 ### Internal
 

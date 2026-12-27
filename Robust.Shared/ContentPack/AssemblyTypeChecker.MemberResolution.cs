@@ -34,52 +34,7 @@ namespace Robust.Shared.ContentPack
             switch (memberRef)
             {
                 case MMemberRefMethod method:
-                {
-                    var wantRet = CanonType(method.ReturnType);
-                    var wantParams = method.ParameterTypes.Select(CanonType).ToArray();
-
-                    foreach (var handle in def.GetMethods())
-                    {
-                        var methodDef = reader.GetMethodDefinition(handle);
-                        if (!reader.StringComparer.Equals(methodDef.Name, method.Name))
-                            continue;
-
-                        MethodSignature<MType> sig;
-                        try
-                        {
-                            sig = methodDef.DecodeSignature(new TypeProvider(), 0);
-                        }
-                        catch (Exception e) when (e is NotImplementedException or BadImageFormatException
-                                                      or UnsupportedMetadataException)
-                        {
-                            // Something we can't represent (e.g. function pointers). Can't be what was referenced.
-                            continue;
-                        }
-
-                        if (sig.Header.RawValue != method.Header.RawValue
-                            || sig.GenericParameterCount != method.GenericParameterCount
-                            || sig.ParameterTypes.Length != wantParams.Length
-                            || CanonType(sig.ReturnType) != wantRet)
-                        {
-                            continue;
-                        }
-
-                        var match = true;
-                        for (var i = 0; i < wantParams.Length; i++)
-                        {
-                            if (CanonType(sig.ParameterTypes[i]) != wantParams[i])
-                            {
-                                match = false;
-                                break;
-                            }
-                        }
-
-                        if (match)
-                            return true;
-                    }
-
-                    return false;
-                }
+                    return TryFindDeclaredMethod(reader, typeDef, method, out _);
                 case MMemberRefField field:
                 {
                     var wantType = CanonType(field.FieldType);
@@ -107,6 +62,62 @@ namespace Robust.Shared.ContentPack
                 default:
                     throw new ArgumentOutOfRangeException(nameof(memberRef));
             }
+        }
+
+        private static bool TryFindDeclaredMethod(
+            MetadataReader reader,
+            TypeDefinitionHandle typeDef,
+            MMemberRefMethod method,
+            out MethodDefinitionHandle definition)
+        {
+            var wantRet = CanonType(method.ReturnType);
+            var wantParams = method.ParameterTypes.Select(CanonType).ToArray();
+
+            foreach (var handle in reader.GetTypeDefinition(typeDef).GetMethods())
+            {
+                var methodDef = reader.GetMethodDefinition(handle);
+                if (!reader.StringComparer.Equals(methodDef.Name, method.Name))
+                    continue;
+
+                MethodSignature<MType> sig;
+                try
+                {
+                    sig = methodDef.DecodeSignature(new TypeProvider(), 0);
+                }
+                catch (Exception e) when (e is NotImplementedException or BadImageFormatException
+                                              or UnsupportedMetadataException)
+                {
+                    // Something we can't represent (e.g. function pointers). Can't be what was referenced.
+                    continue;
+                }
+
+                if (sig.Header.RawValue != method.Header.RawValue
+                    || sig.GenericParameterCount != method.GenericParameterCount
+                    || sig.ParameterTypes.Length != wantParams.Length
+                    || CanonType(sig.ReturnType) != wantRet)
+                {
+                    continue;
+                }
+
+                var match = true;
+                for (var i = 0; i < wantParams.Length; i++)
+                {
+                    if (CanonType(sig.ParameterTypes[i]) != wantParams[i])
+                    {
+                        match = false;
+                        break;
+                    }
+                }
+
+                if (match)
+                {
+                    definition = handle;
+                    return true;
+                }
+            }
+
+            definition = default;
+            return false;
         }
 
         /// <summary>

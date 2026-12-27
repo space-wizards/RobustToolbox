@@ -37,6 +37,8 @@ END TEMPLATE-->
 
 * SpawnNextToOrDrop methods have been changed to take `EntProtoId?, Entity<TransformComponent?>, Vector2 = default` instead of `string?, EntityUid, TransformComponent? null`. Because of this, some `Entity<T>`s will need to first be explicity converted into `EntityUid`s.
 * DropNextTo and anything using it will now inherit the rotation of the target instead of the target's parent.
+* Colors passed to `DrawPrimitives` and filled `DrawCircle` are no longer converted from sRGB twice, so they will look brighter. Remove any `Color.ToSrgb` calls that made up for it.
+* `DrawVertexUV2DColor.Color` is documented as sRGB and not linear which is how it was already being rendered. Remove any `Color.FromSrgb` calls for it.
 * Content can no longer define ref fields, or write to readonly fields of other assemblies.
 * Content can no longer write through readonly references, such as `in` parameters and `ref readonly` returns.
 * `ControlRenderArguments.Total` and `ControlRenderArguments.CoordinateTransform` are now internal.
@@ -53,14 +55,22 @@ END TEMPLATE-->
 
 ### Bugfixes
 
+* Fixed `DrawPrimitives` and filled `DrawCircle` colors being too dark.
+* Fixed filled circles drawn with `DrawingHandleWorld.DrawCircle` ignoring `Modulate`.
+* `BaseButton.SetClickPressed` no longer plays the click sound if the button was already in the requested state.
+* Fixed a client crash when disconnecting with the entity or tile spawn window open.
 * Fix clients that join just after the server starts being sent a full game state every tick until their first ack arrives.
 * Fix zstd streams and WebView reading out of bounds with misbehaving streams.
 * Fix `IFileDialogManager.SaveFile` being able to save outside of the folder the user picked when appending an extension.
+* Closing a secondary window no longer leaks its OpenGL context, and frees its render texture right away instead of waiting for the GC.
+* Fix client crash when no audio device is available.
 
 ### Other
 
+* The client now compiles NetSerializer's deserializers during startup rather than the first time each type is received.
 * Fluidsynth is now loaded during the loading screen, rather than when the first instrument starts playing.
 * Updated SpaceWizards.NetSerializer to 1.2.0.
+* Graphics debugger groups now go through the render queue so that queued draws show up in the right group.
 * Exceptions from the client's user data directory no longer contain the real path on disk.
 
 ### Internal

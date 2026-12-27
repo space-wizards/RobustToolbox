@@ -238,7 +238,7 @@ namespace Robust.Client.Graphics.Clyde
 
         private void DrawFov(Viewport viewport, IEye eye)
         {
-            using var _ = DebugGroup(nameof(DrawFov));
+            using var _ = DebugGroupImmediate(nameof(DrawFov));
             using var _p = _prof.Group("DrawFov");
 
             PrepareDepthDraw(RtToLoaded(_fovRenderTarget));
@@ -385,7 +385,7 @@ namespace Robust.Client.Graphics.Clyde
                 return;
             }
 
-            using (DebugGroup("Draw shadow depth"))
+            using (DebugGroupImmediate("Draw shadow depth"))
             using (_prof.Group("Draw shadow depth"))
             {
                 PrepareDepthDraw(RtToLoaded(_shadowRenderTarget));
@@ -426,11 +426,14 @@ namespace Robust.Client.Graphics.Clyde
             _entityManager.EventBus.RaiseEvent(EventSource.Local, ref clearEv);
 
             var clearColor = clearEv.Color ?? GetClearColor(mapUid);
-            GLClearColor(clearColor);
-            GL.ClearStencil(0xFF);
-            GL.StencilMask(0xFF);
-            GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.StencilBufferBit);
-            CheckGlError();
+            using (DebugGroupImmediate("Clear light map"))
+            {
+                GLClearColor(clearColor);
+                GL.ClearStencil(0xFF);
+                GL.StencilMask(0xFF);
+                GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.StencilBufferBit);
+                CheckGlError();
+            }
 
             var oldTarget = _currentRenderTarget;
             var oldProj = _currentMatrixProj;
@@ -476,6 +479,7 @@ namespace Robust.Client.Graphics.Clyde
             var lastCurveFactor = float.NaN;
             Texture? lastMask = null;
 
+            using (DebugGroupImmediate("Draw Lights"))
             using (_prof.Group("Draw Lights"))
             {
                 for (var i = 0; i < count; i++)
@@ -830,7 +834,7 @@ namespace Robust.Client.Graphics.Clyde
             if (target is not RenderTexture rTexture || blurBuffer is not RenderTexture blurTexture)
                 return;
 
-            using var _ = DebugGroup(nameof(BlurRenderTarget));
+            using var _ = DebugGroupImmediate(nameof(BlurRenderTarget));
 
             var state = PushRenderStateFull();
             IsBlending = false;
@@ -889,7 +893,7 @@ namespace Robust.Client.Graphics.Clyde
 
         private void BlurOntoWalls(Viewport viewport, IEye eye)
         {
-            using var _ = DebugGroup(nameof(BlurOntoWalls));
+            using var _ = DebugGroupImmediate(nameof(BlurOntoWalls));
 
             IsBlending = false;
             CalcScreenMatrices(viewport.Size, out var proj, out var view);
@@ -948,7 +952,7 @@ namespace Robust.Client.Graphics.Clyde
 
         private void MergeWallLayer(Viewport viewport)
         {
-            using var _ = DebugGroup(nameof(MergeWallLayer));
+            using var _ = DebugGroupImmediate(nameof(MergeWallLayer));
 
             BindRenderTargetFull(viewport.LightRenderTarget);
 
@@ -979,6 +983,8 @@ namespace Robust.Client.Graphics.Clyde
 
         private void ApplyFovToBuffer(Viewport viewport, IEye eye)
         {
+            using var _ = DebugGroupImmediate(nameof(ApplyFovToBuffer));
+
             GL.Clear(ClearBufferMask.StencilBufferBit);
             GL.Enable(EnableCap.StencilTest);
             GL.StencilOp(OpenToolkit.Graphics.OpenGL4.StencilOp.Keep, OpenToolkit.Graphics.OpenGL4.StencilOp.Keep,
@@ -1009,6 +1015,8 @@ namespace Robust.Client.Graphics.Clyde
 
         private void ApplyLightingFovToBuffer(Viewport viewport, IEye eye)
         {
+            using var _ = DebugGroupImmediate(nameof(ApplyLightingFovToBuffer));
+
             // Applies FOV to the lighting framebuffer.
 
             var fovShader = _loadedShaders[_fovLightShaderHandle].Program;
@@ -1565,7 +1573,7 @@ namespace Robust.Client.Graphics.Clyde
         private void UpdateOcclusionGeometry(MapId map, Box2 expandedBounds, Vector2 eyePosition)
         {
             using var _ = _prof.Group("UpdateOcclusionGeometry");
-            using var _p = DebugGroup(nameof(UpdateOcclusionGeometry));
+            using var _p = DebugGroupImmediate(nameof(UpdateOcclusionGeometry));
 
             var xforms = _entityManager.GetEntityQuery<TransformComponent>();
             var sharedBoundaryEdges = _occluderSharedBoundaryEdges;

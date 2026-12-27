@@ -226,6 +226,10 @@ namespace Robust.Client
 
             _loadscr.LoadingStep(_configurationManager.SetupNetworking, _configurationManager);
             _loadscr.LoadingStep(_serializer.Initialize, _serializer);
+
+            if (displayMode != DisplayMode.Headless && _serializer is RobustSerializer robustSerializer)
+                robustSerializer.WarmupNetReaders();
+
             _loadscr.LoadingStep(_inputManager.Initialize, _inputManager);
             _loadscr.LoadingStep(_console.Initialize, _console);
 

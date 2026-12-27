@@ -541,45 +541,6 @@ namespace Robust.Client.Graphics.Clyde
             ObjectLabelMaybe(identifier, name.Handle, label);
         }
 
-        private PopDebugGroup DebugGroup(string group)
-        {
-            PushDebugGroupMaybe(group);
-            return new PopDebugGroup(this);
-        }
-
-        [Conditional("DEBUG")]
-        private void PushDebugGroupMaybe(string group)
-        {
-            // ANGLE spams console log messages when using debug groups, so let's only use them if we're debugging GL.
-            if (!_hasGLKhrDebug || !_glDebuggerPresent)
-                return;
-
-            if (_isGLKhrDebugESExtension)
-            {
-                GL.Khr.PushDebugGroup((DebugSource) DebugSourceExternal.DebugSourceApplication, 0, group.Length, group);
-            }
-            else
-            {
-                GL.PushDebugGroup(DebugSourceExternal.DebugSourceApplication, 0, group.Length, group);
-            }
-        }
-
-        [Conditional("DEBUG")]
-        private void PopDebugGroupMaybe()
-        {
-            if (!_hasGLKhrDebug || !_glDebuggerPresent)
-                return;
-
-            if (_isGLKhrDebugESExtension)
-            {
-                GL.Khr.PopDebugGroup();
-            }
-            else
-            {
-                GL.PopDebugGroup();
-            }
-        }
-
         public void Shutdown()
         {
             ClearPostShaderRenderTargetPool();

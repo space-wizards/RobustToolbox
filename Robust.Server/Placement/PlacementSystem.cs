@@ -57,7 +57,9 @@ public sealed partial class PlacementSystem : SharedPlacementSystem
     {
         var session = args.SenderSession;
 
-        if (CanRequest(session, PlacementRequestType.PlaceTiles, msg.Coordinates.Count) <= 0)
+        var allowedCount= CanRequest(session, PlacementRequestType.PlaceTiles, msg.Coordinates.Count);
+
+        if (allowedCount <= 0)
             return;
 
         // Don't have an entity, don't get to place.
@@ -70,7 +72,7 @@ public sealed partial class PlacementSystem : SharedPlacementSystem
             return;
         }
 
-        var coordinates = GetValidCoordinates(session, tileDef.ID, msg.Coordinates);
+        var coordinates = GetValidCoordinates(session, tileDef.ID, msg.Coordinates, allowedCount);
 
         if (coordinates.Count == 0)
             return;

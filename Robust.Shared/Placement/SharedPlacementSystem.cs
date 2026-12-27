@@ -62,12 +62,15 @@ public abstract partial class SharedPlacementSystem : EntitySystem
         return Math.Clamp(ev.AllowedCount ?? spawnCount, 0, spawnCount);
     }
 
-    protected List<EntityCoordinates> GetValidCoordinates(ICommonSession session, string what, List<NetCoordinates> netCoordinates)
+    protected List<EntityCoordinates> GetValidCoordinates(ICommonSession session, string what, List<NetCoordinates> netCoordinates, int limit = int.MaxValue)
     {
-        var result = new List<EntityCoordinates>(netCoordinates.Count);
+        var result = new List<EntityCoordinates>(Math.Clamp(limit, 0, netCoordinates.Count));
 
         foreach (var netCoords in netCoordinates)
         {
+            if (result.Count >= limit)
+                break;
+
             var coordinates = GetCoordinates(netCoords);
 
             if (!coordinates.IsValid(EntityManager))
@@ -103,13 +106,10 @@ public abstract partial class SharedPlacementSystem : EntitySystem
         }
 
         //TODO: Distance check, so you can't place things off of screen.
-        var coordinates = GetValidCoordinates(session, msg.Prototype, msg.Coordinates);
+        var coordinates = GetValidCoordinates(session, msg.Prototype, msg.Coordinates, allowed);
 
         if (coordinates.Count == 0)
             return;
-
-        if (coordinates.Count > allowed)
-            coordinates.RemoveRange(allowed, coordinates.Count - allowed);
 
         // Replace existing entities if relevant.
         if (msg.Replacement && prototype.TryGetComponent<PlacementReplacementComponent>(out var replacement, Factory))

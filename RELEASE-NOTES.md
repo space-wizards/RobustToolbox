@@ -55,9 +55,12 @@ END TEMPLATE-->
 
 * Fixed `DrawPrimitives` and filled `DrawCircle` colors being too dark.
 * Fixed filled circles drawn with `DrawingHandleWorld.DrawCircle` ignoring `Modulate`.
+* `BaseButton.SetClickPressed` no longer plays the click sound if the button was already in the requested state.
+* Fixed a client crash when disconnecting with the entity or tile spawn window open.
 * Fix clients that join just after the server starts being sent a full game state every tick until their first ack arrives.
 * Fix zstd streams and WebView reading out of bounds with misbehaving streams.
 * Fix `IFileDialogManager.SaveFile` being able to save outside of the folder the user picked when appending an extension.
+* Closing a secondary window no longer leaks its OpenGL context, and frees its render texture right away instead of waiting for the GC.
 * Fix client crash when no audio device is available.
 
 ### Other

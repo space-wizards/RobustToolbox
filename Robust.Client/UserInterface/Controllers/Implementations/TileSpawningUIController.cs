@@ -91,7 +91,7 @@ public sealed partial class TileSpawningUIController : UIController, IOnSystemCh
     {
         if (_currentTileType == null) return;
         _currentTileType = null;
-        _placement.Clear();
+        _placement?.Clear();
     }
 
     private void OnTileEraseToggled(ButtonToggledEventArgs args)

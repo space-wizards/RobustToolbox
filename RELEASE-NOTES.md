@@ -35,8 +35,7 @@ END TEMPLATE-->
 
 ### Breaking changes
 
-* SpawnNextToOrDrop methods have been changed to take `EntProtoId?, Entity<TransformComponent?>, Vector2 = default` instead of `string?, EntityUid, TransformComponent? null`. Because of this, some `Entity<T>`s will need to first be explicity converted into `EntityUid`s.
-* DropNextTo and anything using it will now inherit the rotation of the target instead of the target's parent.
+* `IAudioSource.Gain` and `Volume` no longer include occlusion when read. Use `FinalGain` for that.
 * Colors passed to `DrawPrimitives` and filled `DrawCircle` are no longer converted from sRGB twice, so they will look brighter. Remove any `Color.ToSrgb` calls that made up for it.
 * `DrawVertexUV2DColor.Color` is documented as sRGB and not linear which is how it was already being rendered. Remove any `Color.FromSrgb` calls for it.
 * Content can no longer define ref fields, or write to readonly fields of other assemblies.
@@ -46,9 +45,12 @@ END TEMPLATE-->
 * Content on the client can only write files with known safe extensions to user data, and can no longer modify the client config or `/soundfonts`.
 * Malformed soundfonts from content are now rejected. User soundfonts can only be loaded from `/soundfonts`.
 * MIDI NRPN events are now ignored.
+* SpawnNextToOrDrop methods have been changed to take `EntProtoId?, Entity<TransformComponent?>, Vector2 = default` instead of `string?, EntityUid, TransformComponent? null`. Because of this, some `Entity<T>`s will need to first be explicity converted into `EntityUid`s.
+* DropNextTo and anything using it will now inherit the rotation of the target instead of the target's parent.
 
 ### New features
 
+* Added `ClientGain` to `IAudioSource` and `AudioComponent`, a multiplier for clients to change how loud they hear a sound without it being overwritten.
 * `replay_load` opens the FileDialogManager if no args are supplied.
 * Replays now have their own compression level cvar, `replay.compress_level` (default 9) instead of using `net.pvs_compress_level` (default 3).
 * `MarkupNode` is now lazy-loaded and only allocates the attributes dictionary when accessed. To avoid the allocation use `node.TryGetAttribute`.

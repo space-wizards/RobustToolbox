@@ -61,6 +61,17 @@ public interface IAudioSource : IDisposable
     /// </summary>
     float Gain { get; set; }
 
+    /// <summary>
+    /// Multiplier on top of <see cref="Gain"/> for the client to adjust how loud it hears this source.
+    /// </summary>
+    float ClientGain { get; set; }
+
+    /// <summary>
+    /// Gain that the source is played at: <see cref="Gain"/>, <see cref="ClientGain"/> and occlusion multiplied together.
+    /// Occlusion is not included if the audio device supports EFX, as it gets applied by a filter instead.
+    /// </summary>
+    float FinalGain { get; }
+
     float MaxDistance { get; set; }
 
     float RolloffFactor { get; set; }

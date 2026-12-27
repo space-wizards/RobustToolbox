@@ -80,7 +80,6 @@ public sealed class LightLevelSystemTests
         Assert.That(level, Is.EqualTo(0.2126f + 0.7152f * 0.214f).Within(0.001f));
         Assert.That(light.ColorToLevel(color), Is.EqualTo(level).Within(0.001f));
     }
-    }
 
     [Test]
     public void MapLightingDisabledReturnsFullyLitEvenWithServerTreeDisabled()

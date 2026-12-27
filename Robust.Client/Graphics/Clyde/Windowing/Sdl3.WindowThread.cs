@@ -244,6 +244,7 @@ internal partial class Clyde
         private sealed class CmdWinDestroy : CmdBase
         {
             public nint Window;
+            public nint GlContext;
             public bool HadOwner;
         }
 

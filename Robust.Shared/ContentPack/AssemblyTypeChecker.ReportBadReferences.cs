@@ -1,5 +1,3 @@
-#if TOOLS
-
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
@@ -461,5 +459,3 @@ internal sealed partial class AssemblyTypeChecker
         }
     }
 }
-
-#endif

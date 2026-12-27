@@ -79,6 +79,14 @@ namespace Robust.Client.WebView.Cef
             protected override bool Read(Span<byte> response, out int bytesRead, CefResourceReadCallback callback)
             {
                 bytesRead = _stream.Read(response);
+
+                // Don't trust the stream to not return garbage, CEF does not check this.
+                if (bytesRead < 0 || bytesRead > response.Length)
+                {
+                    bytesRead = -2; // ERR_FAILED
+                    return false;
+                }
+
                 return bytesRead != 0;
             }
 

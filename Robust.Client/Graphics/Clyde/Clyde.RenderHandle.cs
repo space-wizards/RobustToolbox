@@ -360,6 +360,8 @@ namespace Robust.Client.Graphics.Clyde
                     screenCenter,
                     screenScale);
                 var entityPostRenderTargetSize = Clyde.GetPostShaderTargetSize(spriteScreenBounds);
+                using var _ = _clyde.DebugGroupDeferred("Post-shaders", entity);
+
                 var entityPostRenderTarget = _clyde.RentPostShaderRenderTarget(entityPostRenderTargetSize);
 
                 if (entityPostRenderTarget == null)
@@ -677,13 +679,6 @@ namespace Robust.Client.Graphics.Clyde
                     float arcLength = MathF.PI * 2 / divisions;
 
                     var colorReal = color * Modulate;
-
-                    if (filled)
-                    {
-                        // Unfilled (using _renderHandle.DrawLine) does the linear conversion internally.
-                        // Filled meanwhile uses DrawPrimitives, so has to do it here.
-                        colorReal = Color.FromSrgb(color);
-                    }
 
                     Span<DrawVertexUV2DColor> filledTriangle = stackalloc DrawVertexUV2DColor[3];
 

@@ -295,6 +295,14 @@ namespace Robust.Client.Graphics.Clyde
                         CheckGlError();
                         break;
 
+                    case RenderCommandType.PushDebugGroup:
+                        EmitPushDebugGroup(_queuedDebugGroupNames[command.PushDebugGroup.NameIndex]);
+                        break;
+
+                    case RenderCommandType.PopDebugGroup:
+                        EmitPopDebugGroup();
+                        break;
+
                     default:
                         throw new ArgumentOutOfRangeException();
                 }
@@ -434,7 +442,7 @@ namespace Robust.Client.Graphics.Clyde
             }
 
             ProcessRenderCommands();
-            _queuedRenderCommands.Clear();
+            ClearQueuedRenderCommands();
         }
 
         private void SetScissorFull(UIBox2i? state)
@@ -1288,7 +1296,7 @@ namespace Robust.Client.Graphics.Clyde
         {
             BatchVertexIndex = 0;
             BatchIndexIndex = 0;
-            _queuedRenderCommands.Clear();
+            ClearQueuedRenderCommands();
             _currentViewport = null;
             _lightingReady = false;
             DrawSetModelTransform(Matrix3x2.Identity);
@@ -1361,6 +1369,7 @@ namespace Robust.Client.Graphics.Clyde
             [FieldOffset(4)] public RenderCommandRenderTarget RenderTarget;
             [FieldOffset(4)] public RenderCommandViewport Viewport;
             [FieldOffset(4)] public RenderCommandClear Clear;
+            [FieldOffset(4)] public RenderCommandPushDebugGroup PushDebugGroup;
         }
 
         private struct RenderCommandDrawBatch
@@ -1408,6 +1417,11 @@ namespace Robust.Client.Graphics.Clyde
             public ClearBufferMask Mask;
         }
 
+        private struct RenderCommandPushDebugGroup
+        {
+            public int NameIndex;
+        }
+
         private enum RenderCommandType : byte
         {
             DrawBatch,
@@ -1421,22 +1435,10 @@ namespace Robust.Client.Graphics.Clyde
             Scissor,
             RenderTarget,
 
-            Clear
-        }
+            Clear,
 
-        private struct PopDebugGroup : IDisposable
-        {
-            private readonly Clyde _clyde;
-
-            public PopDebugGroup(Clyde clyde)
-            {
-                _clyde = clyde;
-            }
-
-            public void Dispose()
-            {
-                _clyde.PopDebugGroupMaybe();
-            }
+            PushDebugGroup,
+            PopDebugGroup
         }
 
         private readonly struct BatchMetaData

@@ -206,6 +206,7 @@ internal sealed partial class AudioManager : IAudioInternal
         _cfg.OnValueChanged(CVars.AudioMuteUnfocused, OnMuteUnfocusedChanged, true);
         _cfg.OnValueChanged(CVars.AudioDevice, OnAudioDeviceChanged);
         _clyde.OnWindowFocused += OnWindowFocused;
+        InitializeDeviceEvents();
 
         _reload.Register("/Audio", "*.ogg");
         _reload.Register("/Audio", "*.wav");

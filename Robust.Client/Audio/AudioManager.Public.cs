@@ -46,6 +46,7 @@ internal partial class AudioManager
 
     public void Shutdown()
     {
+        ShutdownDeviceEvents();
         _clyde.OnWindowFocused -= OnWindowFocused;
         _cfg.UnsubValueChanged(CVars.AudioMasterVolume, SetMasterGain);
         _cfg.UnsubValueChanged(CVars.AudioMuteUnfocused, OnMuteUnfocusedChanged);
@@ -90,6 +91,12 @@ internal partial class AudioManager
     }
 
     public void FrameUpdate(float frameTime)
+    {
+        UpdateDeviceEvents();
+        UpdateMasterFade(frameTime);
+    }
+
+    private void UpdateMasterFade(float frameTime)
     {
         if (MathF.Abs(FadeGain - _masterFadeTargetGain) < 0.001f)
             return;

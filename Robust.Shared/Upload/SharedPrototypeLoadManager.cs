@@ -21,6 +21,7 @@ public abstract partial class SharedPrototypeLoadManager : IGamePrototypeLoadMan
     [Dependency] private IReplayRecordingManager _replay = default!;
     [Dependency] private IPrototypeManagerInternal _prototypeManager = default!;
     [Dependency] private ILocalizationManager _localizationManager = default!;
+    // TODO: change it to IUnfreezeDuringPrototypeLoading when injecting IEnumerable<T> will be possible
     [Dependency] private IPaletteManagerInternal _paletteManager = default!;
     [Dependency] protected INetManager NetManager = default!;
 

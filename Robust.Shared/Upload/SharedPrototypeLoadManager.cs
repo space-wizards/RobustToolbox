@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Robust.Shared.ColorNaming;
 using Robust.Shared.Configuration;
 using Robust.Shared.IoC;
 using Robust.Shared.Localization;
@@ -20,6 +21,7 @@ public abstract partial class SharedPrototypeLoadManager : IGamePrototypeLoadMan
     [Dependency] private IReplayRecordingManager _replay = default!;
     [Dependency] private IPrototypeManagerInternal _prototypeManager = default!;
     [Dependency] private ILocalizationManager _localizationManager = default!;
+    [Dependency] private IPaletteManagerInternal _paletteManager = default!;
     [Dependency] protected INetManager NetManager = default!;
 
     [Access(typeof(SharedPrototypeLoadManager))]
@@ -45,6 +47,7 @@ public abstract partial class SharedPrototypeLoadManager : IGamePrototypeLoadMan
     {
         try
         {
+            _paletteManager.UnFreeze();
             LoadPrototypeData(data);
         }
         catch (Exception e)
@@ -53,6 +56,10 @@ public abstract partial class SharedPrototypeLoadManager : IGamePrototypeLoadMan
             // LoadString can leave partial prototype data behind before failing.
             TryReloadLoadedPrototypeData();
             return false;
+        }
+        finally
+        {
+            _paletteManager.Freeze();
         }
 
         // Add to replay recording after we have loaded the file, in case it contains bad yaml that throws exceptions.

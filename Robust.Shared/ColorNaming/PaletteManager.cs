@@ -26,6 +26,8 @@ public sealed partial class PaletteManager : IPaletteManagerInternal
     // If true, the _colors* dictionaries shouldn't be changed - they'll be changed on prototype reload.
     // FIXME: references to new color names added/changed values in prototype changes will fail.
     private bool _isFrozen;
+    // at moment of prototype reloading our hooks will be calling Add but there is no reason to react to it
+    private bool _isPrototypeLoading;
 
     /// <inheritdoc cref="PaletteManager"/>
     public PaletteManager()
@@ -34,6 +36,7 @@ public sealed partial class PaletteManager : IPaletteManagerInternal
         _colorsByQualifiedName = new();
     }
 
+    /// <inheritdoc/>
     [PublicAPI]
     public void Initialize()
     {
@@ -46,12 +49,14 @@ public sealed partial class PaletteManager : IPaletteManagerInternal
         _protoMan.PrototypesReloaded += OnPrototypesReloaded;
     }
 
+    /// <inheritdoc/>
     [PublicAPI]
     public Color GetQualifiedColor(string name)
     {
         return _colorsByQualifiedName[name];
     }
 
+    /// <inheritdoc/>
     [PublicAPI]
     public bool TryGetQualifiedColor(string name, [NotNullWhen(true)] out Color? color)
     {
@@ -65,12 +70,14 @@ public sealed partial class PaletteManager : IPaletteManagerInternal
         return true;
     }
 
+    /// <inheritdoc/>
     [PublicAPI]
     public IReadOnlyList<Color> GetPaletteColors(ProtoId<PalettePrototype> palette)
     {
         return _colorsByPalette[palette];
     }
 
+    /// <inheritdoc/>
     [PublicAPI]
     public bool TryGetPaletteColors(ProtoId<PalettePrototype> palette, [NotNullWhen(true)] out IReadOnlyList<Color>? colors)
     {
@@ -84,16 +91,16 @@ public sealed partial class PaletteManager : IPaletteManagerInternal
         return true;
     }
 
+    /// <inheritdoc/>
     public void Add(PalettePrototype proto)
     {
         // After being initialized, we'll catch this on the prototype reload, but it is fine -
         // we will have OnPrototypesReloaded handling it properly.
         if (_isFrozen)
         {
-            _sawmill.Warning(
-                $"Attempted to update PaletteManager stored data by adding {proto.ID} after initialization! "
-                + $"If you see this message as a result of 'loadprototype' command - this does not indicate failure."
-            );
+            if(!_isPrototypeLoading)
+                _sawmill.Warning($"Attempted to update PaletteManager stored data by adding {proto.ID} after initialization! ");
+
             return;
         }
 
@@ -102,6 +109,18 @@ public sealed partial class PaletteManager : IPaletteManagerInternal
         {
             _colorsByQualifiedName.Add(proto.ID + "." + name, color);
         }
+    }
+
+    /// <inheritdoc/>
+    public void Freeze()
+    {
+        _isPrototypeLoading = true;
+    }
+
+    /// <inheritdoc/>
+    public void UnFreeze()
+    {
+        _isPrototypeLoading = false;
     }
 
     /// <summary>

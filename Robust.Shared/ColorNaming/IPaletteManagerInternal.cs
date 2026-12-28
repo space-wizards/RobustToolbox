@@ -10,4 +10,14 @@ internal interface IPaletteManagerInternal : IPaletteManager
     /// Adds the colors in a given palette prototype into the palette manager.
     /// </summary>
     void Add(PalettePrototype palette);
+
+    /// <summary>
+    /// Unfreeze manager data for prototype reload.
+    /// </summary>
+    void UnFreeze();
+
+    /// <summary>
+    /// Freeze manager data after prototype reload.
+    /// </summary>
+    void Freeze();
 }

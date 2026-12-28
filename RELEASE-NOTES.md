@@ -39,7 +39,7 @@ END TEMPLATE-->
 
 ### New features
 
-*None yet*
+* PaletteManager enables using <palette name>.<palette color key> instead of plain color in prototypes, along with hex code and named option
 
 ### Bugfixes
 

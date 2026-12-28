@@ -96,7 +96,7 @@ public class FloatSpinBox : BoxContainer
         return _lineEdit.HasKeyboardFocus();
     }
 
-    private Button AddButton(string text, int pos, string style, bool inverted)
+    private Button AddButton(string text, int pos, string style, bool inverse)
     {
         var btn = new Button
         {
@@ -105,7 +105,7 @@ public class FloatSpinBox : BoxContainer
         };
         btn.OnPressed += _ =>
         {
-            Value += inverted ? -StepSize : StepSize;
+            Value += inverse ? -StepSize : StepSize;
             OnValueChanged?.Invoke(new FloatSpinBoxEventArgs(this, _value));
         };
         AddChild(btn);

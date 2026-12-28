@@ -1,6 +1,6 @@
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using JetBrains.Annotations;
 using Robust.Shared.IoC;
 using Robust.Shared.Log;
@@ -21,7 +21,7 @@ public sealed partial class PaletteManager : IPaletteManagerInternal
 
     // This should be a FrozenDictionary, but you'd need to freeze the dictionary after reading (only) the PalettePrototypes.
     private readonly Dictionary<string, Color> _colorsByQualifiedName;
-    private readonly Dictionary<ProtoId<PalettePrototype>, List<Color>> _colorsByPalette;
+    private readonly Dictionary<ProtoId<PalettePrototype>, IReadOnlyList<Color>> _colorsByPalette;
 
     // If true, the _colors* dictionaries shouldn't be changed - they'll be changed on prototype reload.
     // FIXME: references to new color names added/changed values in prototype changes will fail.
@@ -40,6 +40,8 @@ public sealed partial class PaletteManager : IPaletteManagerInternal
         _isFrozen = true;
 
         _sawmill = _logs.GetSawmill("palette");
+
+        
 
         _protoMan.PrototypesReloaded += OnPrototypesReloaded;
     }
@@ -95,7 +97,7 @@ public sealed partial class PaletteManager : IPaletteManagerInternal
             return;
         }
 
-        _colorsByPalette.Add(proto.ID, proto.Colors.Values.ToList());
+        _colorsByPalette.Add(proto.ID, ImmutableArray.CreateRange(proto.Colors.Values));
         foreach (var (name, color) in proto.Colors)
         {
             _colorsByQualifiedName.Add(proto.ID + "." + name, color);
@@ -125,7 +127,7 @@ public sealed partial class PaletteManager : IPaletteManagerInternal
                 paletteColors.Add(color.Value);
                 _colorsByQualifiedName.Add(palette.ID + "." + color.Key, color.Value);
             }
-            _colorsByPalette[palette.ID] = paletteColors;
+            _colorsByPalette[palette.ID] = ImmutableArray.CreateRange(paletteColors);
         }
     }
 }

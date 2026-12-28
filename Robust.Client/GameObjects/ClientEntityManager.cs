@@ -147,7 +147,7 @@ namespace Robust.Client.GameObjects
                 base.DirtyField(uid, comp, fieldName, metadata);
         }
 
-        public override void DirtyFields<T>(EntityUid uid, T comp, MetaDataComponent? meta, params string[] fields)
+        internal override void DirtyFieldsInternal<T>(EntityUid uid, T comp, MetaDataComponent? meta, ReadOnlySpan<string> fields)
         {
             // TODO Prediction
             // does the client actually need to dirty the field?
@@ -155,7 +155,7 @@ namespace Robust.Client.GameObjects
 
             // Client only dirties during prediction
             if (_gameTiming.InPrediction)
-                base.DirtyFields(uid, comp, meta, fields);
+                base.DirtyFieldsInternal(uid, comp, meta, fields);
         }
 
         /// <inheritdoc />

@@ -46,9 +46,17 @@ internal sealed partial class PvsSystem : EntitySystem
     // Main issue is that I CBF figuring out the logic for handling it changing mid-game.
     public const int DirtyBufferSize = 20;
 
+    /// <summary>
+    /// How many ticks of sent entities to remember for each session.
+    /// </summary>
+    /// <remarks>
+    /// If a client acks a tick that isn't in the history the server can't tell what they received and resends every
+    /// visible entity each tick. Acks older than <see cref="ForceAckThreshold"/> are ignored so this covers any ack
+    /// that can still be accepted.
+    /// </remarks>
+    public int SentHistorySize => Math.Max(ForceAckThreshold, DirtyBufferSize) + 1;
+
     private static readonly TimeSpan FullStateRequestCooldown = TimeSpan.FromSeconds(1);
-    // Note: If a client has ping higher than TickBuffer / TickRate, then the server will treat every entity as if it
-    // had entered PVS for the first time. Note that due to the PVS budget, this buffer is easily overwhelmed.
 
     /// <summary>
     /// See <see cref="CVars.NetForceAckThreshold"/>.
@@ -303,6 +311,14 @@ internal sealed partial class PvsSystem : EntitySystem
     private void OnForceAckChanged(int value)
     {
         ForceAckThreshold = value;
+
+        WaitSendTask();
+        WaitLeaveTask();
+
+        foreach (var session in PlayerData.Values)
+        {
+            ResizeSendHistory(session);
+        }
     }
 
     private void SetPvs(bool value)

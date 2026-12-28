@@ -1043,6 +1043,7 @@ namespace Robust.Client.GameStates
 
             // Detach entities to null space
             var lookupSys = _entitySystemManager.GetEntitySystem<EntityLookupSystem>();
+            var containerSys = _entitySystemManager.GetEntitySystem<ContainerSystem>();
             ProcessPvsDeparture(curState.ToSequence, metas, xforms, xformSys);
 
             // Check next state (AFTER having created new entities introduced in curstate)
@@ -1117,7 +1118,11 @@ namespace Robust.Client.GameStates
                 {
                     foreach (var (uid, xform) in _queuedBroadphaseUpdates)
                     {
-                        lookupSys.FindAndAddToEntityTree(uid, true, xform);
+                        // Contained entities aren't in lookup trees, but they were hidden while out of PVS.
+                        if (metas.TryGetComponent(uid, out var meta) && (meta.Flags & MetaDataFlags.InContainer) != 0)
+                            containerSys.QueueOcclusionUpdate(uid);
+                        else
+                            lookupSys.FindAndAddToEntityTree(uid, true, xform);
                     }
                 }
                 catch (Exception e)
@@ -1238,8 +1243,12 @@ namespace Robust.Client.GameStates
             // broadphase update. However, if this entity is parented to some other entity also re-entering PVS,
             // we only need to update it's parent (as it recursively updates children anyways).
             var xform = _entities.TransformQuery.Comp(data.Uid);
-            DebugTools.Assert(xform.Broadphase == BroadphaseData.Invalid);
-            xform.Broadphase = null;
+
+            // Entities that left PVS inside of a container kept their broadphase data, which is already up to date if
+            // they were taken out of the container by this state.
+            if (xform.Broadphase == BroadphaseData.Invalid)
+                xform.Broadphase = null;
+
             if (!_toApply.TryGetValue(xform.ParentUid, out var parent) || !parent.EnteringPvs)
                 _queuedBroadphaseUpdates.Add((data.Uid, xform));
         }
@@ -1597,6 +1606,23 @@ namespace Robust.Client.GameStates
                     continue;
                 }
 
+                // Contained entities stay in their containers when they leave PVS, whether or not the container's
+                // owner leaves too. Removing them would make content react as if they had been taken out, and they
+                // would have to be put back on re-entry. Contained entities aren't in lookup trees, and the container system
+                // hides them until they re-enter, even if the container shows its contents.
+                if ((metadata.Flags & MetaDataFlags.InContainer) != 0)
+                {
+                    metadata._flags |= MetaDataFlags.Detached;
+                    metadata.PauseTime = TimeSpan.Zero;
+
+                    // If the owner also left then it's either in null-space or hides its contents along with itself.
+                    if ((metas.GetComponent(xform.ParentUid).Flags & MetaDataFlags.Detached) == 0)
+                        containerSys.QueueOcclusionUpdate(uid);
+
+                    _detached.Add(netEntity);
+                    continue;
+                }
+
                 // TODO PVS DETACH
                 // Why is this if block here again? If a null-space entity gets sent to a player via some PVS override,
                 // and then later on it gets removed, you would assume that the client marks it as detached?
@@ -1610,18 +1636,6 @@ namespace Robust.Client.GameStates
                     }
 
                     xform.Broadphase = BroadphaseData.Invalid;
-
-                    // In some cursed scenarios an entity inside of a container can leave PVS without the container itself leaving PVS.
-                    // In those situations, we need to add the entity back to the list of expected entities after detaching.
-                    BaseContainer? container = null;
-                    if ((metadata.Flags & MetaDataFlags.InContainer) != 0 &&
-                        metas.TryGetComponent(xform.ParentUid, out var containerMeta) &&
-                        (containerMeta.Flags & MetaDataFlags.Detached) == 0 &&
-                        containerSys.TryGetContainingContainer(xform.ParentUid, uid, out container))
-                    {
-                        containerSys.Remove((uid, xform, metadata), container, false, true);
-                    }
-
                     metadata._flags |= MetaDataFlags.Detached;
                     xformSys.DetachEntity(uid, xform);
                     DebugTools.Assert((metadata.Flags & MetaDataFlags.InContainer) == 0);
@@ -1632,9 +1646,6 @@ namespace Robust.Client.GameStates
                     // getting networked anyway. And if its some client-side timer on a networked entity, the timer
                     // shouldn't actually be getting paused just because the entity has left the players view.
                     metadata.PauseTime = TimeSpan.Zero;
-
-                    if (container != null)
-                        containerSys.AddPvsDetachedEntity(netEntity, container);
                 }
 
                 _detached.Add(netEntity);

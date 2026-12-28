@@ -225,10 +225,11 @@ public sealed partial class FormattedMessage
     /// <returns></returns>
     private static List<MarkupNode> CreateTag(string name, MarkupParameter parameter, IEnumerable<TagInfo> attributesEnumerator,  bool selfClosing)
     {
-        var attributes = new Dictionary<string, MarkupParameter>();
+        Dictionary<string, MarkupParameter>? attributes = null;
 
         foreach (var attribute in attributesEnumerator)
         {
+            attributes ??= new Dictionary<string, MarkupParameter>();
             attributes.TryAdd(attribute.Name, attribute.Parameter);
         }
 

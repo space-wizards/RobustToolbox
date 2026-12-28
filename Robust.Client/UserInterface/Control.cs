@@ -574,12 +574,13 @@ namespace Robust.Client.UserInterface
 
         public ref struct ControlRenderArguments
         {
+            // Content could use the ref fields to keep references to its own stack.
             public IRenderHandle Handle;
-            public ref int Total;
+            internal ref int Total;
             public Vector2i Position;
             public Color Modulate;
             public UIBox2i? ScissorBox;
-            public ref Matrix3x2 CoordinateTransform;
+            internal ref Matrix3x2 CoordinateTransform;
         }
 
         protected void RenderControl(ref ControlRenderArguments args, int childIndex, Vector2i position)

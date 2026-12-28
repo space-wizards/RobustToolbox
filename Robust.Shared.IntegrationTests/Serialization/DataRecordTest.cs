@@ -537,4 +537,11 @@ public sealed partial class DataRecordTest : OurSerializationTest
             Assert.That(node!.Value, Is.EqualTo("3,0.4"));
         });
     }
+
+    [Test]
+    public void DelegateCannotBeInstantiated()
+    {
+        var serialization = (SerializationManager) Serialization;
+        Assert.That(() => serialization.GetOrCreateInstantiator<Action>(true), Throws.ArgumentException);
+    }
 }

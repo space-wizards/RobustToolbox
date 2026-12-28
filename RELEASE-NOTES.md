@@ -35,11 +35,11 @@ END TEMPLATE-->
 
 ### Breaking changes
 
-*None yet*
+* If you were using ColorPalettePrototype `type: palette` from Content - migrate it to engine version of this prototype - example https://github.com/space-wizards/space-station-14/pull/45826
 
 ### New features
 
-* PaletteManager enables using <palette name>.<palette color key> instead of plain color in prototypes, along with hex code and named option
+* Added PaletteManager which enables using <palette name>.<palette color key> instead of plain color in prototypes, along with hex code and named option
 
 ### Bugfixes
 

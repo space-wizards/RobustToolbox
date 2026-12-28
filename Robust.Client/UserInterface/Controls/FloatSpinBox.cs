@@ -86,8 +86,8 @@ public class FloatSpinBox : BoxContainer
         // step size can not be lesser than precision
         Precision = precision;
         StepSize = stepSize;
-        AddButton(-StepSize, "-", 0, SpinBox.LeftButtonStyle);
-        AddButton(StepSize, "+", ChildCount, SpinBox.RightButtonStyle);
+        AddButton("-", 0, SpinBox.LeftButtonStyle, true);
+        AddButton("+", ChildCount, SpinBox.RightButtonStyle, false);
     }
 
     /// <inheritdoc/>
@@ -96,7 +96,7 @@ public class FloatSpinBox : BoxContainer
         return _lineEdit.HasKeyboardFocus();
     }
 
-    private Button AddButton(float change, string text, int pos, string style)
+    private Button AddButton(string text, int pos, string style, bool inverted)
     {
         var btn = new Button
         {
@@ -105,7 +105,7 @@ public class FloatSpinBox : BoxContainer
         };
         btn.OnPressed += _ =>
         {
-            Value += change;
+            Value += inverted ? -StepSize : StepSize;
             OnValueChanged?.Invoke(new FloatSpinBoxEventArgs(this, _value));
         };
         AddChild(btn);

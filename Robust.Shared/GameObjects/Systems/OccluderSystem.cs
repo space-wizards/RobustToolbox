@@ -58,14 +58,110 @@ public abstract partial class OccluderSystem : ComponentTreeSystem<OccluderTreeC
     {
         DebugTools.Assert(entry.Transform.ParentUid == entry.Component.TreeUid);
         var position = entry.Transform.LocalPosition;
+        var local = GetTreeLocalBounds(entry.Component);
         return new Box2Rotated(
-            entry.Component.LocalBounds.Translated(position),
+            local.Translated(position),
             entry.Transform.LocalRotation,
             position).CalcBoundingBox();
     }
 
     protected override Box2 ExtractAabb(in ComponentTreeEntry<OccluderComponent> entry, Vector2 pos, Angle rot)
-        => new Box2Rotated(entry.Component.LocalBounds.Translated(pos), rot, pos).CalcBoundingBox();
+        => new Box2Rotated(GetTreeLocalBounds(entry.Component).Translated(pos), rot, pos).CalcBoundingBox();
+
+    /// <summary>
+    /// Local bounds used for tree queries. Expands to include any visual render hull so Clyde can find it.
+    /// </summary>
+    public static Box2 GetTreeLocalBounds(OccluderComponent occluder)
+    {
+        var bounds = occluder.LocalBounds;
+        if (occluder.VisualLocalBounds == Box2.Empty)
+            return bounds;
+
+        var extra = GetVisualExtraHeight(occluder);
+        if (occluder.AlignVisualToEye)
+            return bounds.Enlarged(extra);
+
+        // The north strip starts at the top edge of the gameplay polygon.
+        return new Box2(bounds.Left, bounds.Bottom, bounds.Right, bounds.Top + extra)
+            .Union(occluder.VisualLocalBounds);
+    }
+
+    /// <summary>
+    /// Extra height of the visual hull beyond <see cref="OccluderComponent.LocalBounds"/>.
+    /// </summary>
+    public static float GetVisualExtraHeight(OccluderComponent occluder)
+    {
+        if (occluder.VisualSize.Y <= 0f)
+            return 0f;
+
+        return MathF.Max(0f, occluder.VisualSize.Y - occluder.LocalBounds.Height);
+    }
+
+    /// <summary>
+    /// Extra-height strip on the <paramref name="tallAxis"/> face of <see cref="OccluderComponent.LocalBounds"/>.
+    /// Separate from the footprint so N/S (or E/W) neighbours do not overlap side faces.
+    /// Edge order is always N,E,S,W of the strip AABB.
+    /// </summary>
+    public static bool TryCopyExtraHeightStrip(
+        OccluderComponent occluder,
+        Span<Vector2> destination,
+        Direction tallAxis,
+        out int count)
+    {
+        count = 0;
+        if (destination.Length < 4)
+            return false;
+
+        var extra = GetVisualExtraHeight(occluder);
+        if (extra <= 0f)
+            return false;
+
+        var b = occluder.LocalBounds;
+        // NW → NE → SE → SW
+        switch (tallAxis)
+        {
+            case Direction.South:
+                destination[0] = new Vector2(b.Left, b.Bottom);
+                destination[1] = new Vector2(b.Right, b.Bottom);
+                destination[2] = new Vector2(b.Right, b.Bottom - extra);
+                destination[3] = new Vector2(b.Left, b.Bottom - extra);
+                break;
+            case Direction.East:
+                destination[0] = new Vector2(b.Right, b.Top);
+                destination[1] = new Vector2(b.Right + extra, b.Top);
+                destination[2] = new Vector2(b.Right + extra, b.Bottom);
+                destination[3] = new Vector2(b.Right, b.Bottom);
+                break;
+            case Direction.West:
+                destination[0] = new Vector2(b.Left - extra, b.Top);
+                destination[1] = new Vector2(b.Left, b.Top);
+                destination[2] = new Vector2(b.Left, b.Bottom);
+                destination[3] = new Vector2(b.Left - extra, b.Bottom);
+                break;
+            default: // North
+                destination[0] = new Vector2(b.Left, b.Top + extra);
+                destination[1] = new Vector2(b.Right, b.Top + extra);
+                destination[2] = new Vector2(b.Right, b.Top);
+                destination[3] = new Vector2(b.Left, b.Top);
+                break;
+        }
+
+        count = 4;
+        return true;
+    }
+
+    /// <summary>
+    /// Cardinal matching a <c>snapCardinals</c> sprite's texture-up after its entity matrix
+    /// (<c>worldRotation - RoundToCardinal(world+eye)</c>), in the occluder's local axes.
+    /// </summary>
+    public static Direction GetLocalScreenUpCardinal(Angle worldRotation, Angle eyeRotation)
+    {
+        // SpriteSystem SnapCardinals: entityMatrix rot = worldRotation - RoundToCardinal(world+eye).
+        var cardinal = (worldRotation + eyeRotation).RoundToCardinalAngle();
+        var tallWorld = (worldRotation - cardinal).RotateVec(new Vector2(0, 1));
+        var localTall = (-worldRotation).RotateVec(tallWorld);
+        return Angle.FromWorldVec(localTall).GetCardinalDir();
+    }
     #endregion
 
     #region Setters
@@ -97,6 +193,36 @@ public abstract partial class OccluderSystem : ComponentTreeSystem<OccluderTreeC
         Dirty(uid, comp, meta);
         QueueTreeUpdate(uid, comp);
     }
+
+    public virtual void SetVisualSize(
+        EntityUid uid,
+        Vector2 size,
+        Vector2 offset = default,
+        OccluderComponent? comp = null)
+    {
+        if (!Resolve(uid, ref comp))
+            return;
+
+        if (comp.VisualSize.Equals(size) && comp.VisualOffset.Equals(offset))
+            return;
+
+        comp.VisualSize = size;
+        comp.VisualOffset = offset;
+        UpdatePolygonCache(comp);
+        Dirty(uid, comp);
+        QueueTreeUpdate(uid, comp);
+    }
+
+    public virtual void SetAlignVisualToEye(EntityUid uid, bool align, OccluderComponent? comp = null)
+    {
+        if (!Resolve(uid, ref comp) || comp.AlignVisualToEye == align)
+            return;
+
+        comp.AlignVisualToEye = align;
+        UpdatePolygonCache(comp);
+        Dirty(uid, comp);
+        QueueTreeUpdate(uid, comp);
+    }
     #endregion
 
     protected override void OnCompStartup(EntityUid uid, OccluderComponent component, ComponentStartup args)
@@ -109,6 +235,22 @@ public abstract partial class OccluderSystem : ComponentTreeSystem<OccluderTreeC
     {
         occluder.LocalBounds = CalculateLocalBounds(occluder.Polygon);
         occluder.CachedShape = occluder.Polygon.Length >= 3 ? new Polygon(occluder.PolygonArray) : default;
+        occluder.VisualLocalBounds = Box2.Empty;
+
+        if (occluder.VisualSize.X > 0f && occluder.VisualSize.Y > 0f)
+        {
+            var half = occluder.VisualSize * 0.5f;
+            var o = occluder.VisualOffset;
+            occluder.VisualLocalBounds = new Box2(o.X - half.X, o.Y - half.Y, o.X + half.X, o.Y + half.Y);
+        }
+    }
+
+    /// <summary>
+    /// True when tall lighting is configured via <see cref="OccluderComponent.VisualSize"/>.
+    /// </summary>
+    public static bool HasVisualSize(OccluderComponent occluder)
+    {
+        return occluder.VisualSize.X > 0f && occluder.VisualSize.Y > 0f;
     }
 
     #region InRangeUnoccluded
@@ -136,6 +278,13 @@ public abstract partial class OccluderSystem : ComponentTreeSystem<OccluderTreeC
                 return false;
             }
 
+            if (!occluder.BlockVision)
+                continue;
+
+            // Tree AABB includes the tall visual hull for Clyde; vision only uses the gameplay polygon.
+            if (!RayHitsVisionHull(occluder, xform, ray, length))
+                continue;
+
             if (!ignore(new Entity<OccluderComponent, TransformComponent>(rayResult.HitEntity, occluder, xform), state))
                 return false;
         }
@@ -155,14 +304,20 @@ public abstract partial class OccluderSystem : ComponentTreeSystem<OccluderTreeC
         IntersectRay(_raycastResults, origin.MapId, ray, length);
         foreach (var rayResult in _raycastResults)
         {
-            if (!ignoreTouching)
-                return false;
-
             if (!_occluderQuery.TryComp(rayResult.HitEntity, out var occluder) ||
                 !_xformQuery.TryComp(rayResult.HitEntity, out var xform))
             {
                 return false;
             }
+
+            if (!occluder.BlockVision)
+                continue;
+
+            if (!RayHitsVisionHull(occluder, xform, ray, length))
+                continue;
+
+            if (!ignoreTouching)
+                return false;
 
             if (ContainsPoint(occluder, xform, origin.Position) ||
                 ContainsPoint(occluder, xform, other.Position))
@@ -174,6 +329,90 @@ public abstract partial class OccluderSystem : ComponentTreeSystem<OccluderTreeC
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Tests whether a ray intersects the gameplay polygon, ignoring the shadow strip.
+    /// </summary>
+    public bool RayHitsVisionHull(
+        OccluderComponent occluder,
+        TransformComponent xform,
+        in Ray worldRay,
+        float maxLength)
+    {
+        var (worldPos, worldRot) = XformSystem.GetWorldPositionRotation(xform);
+        var invRot = -worldRot;
+        var localOrigin = invRot.RotateVec(worldRay.Position - worldPos);
+        var localDir = invRot.RotateVec(worldRay.Direction);
+        return RayIntersectsAabb(occluder.LocalBounds, localOrigin, localDir, maxLength) &&
+               RayIntersectsPolygon(occluder.CachedShape, localOrigin, localDir, maxLength);
+    }
+
+    internal static bool RayIntersectsPolygon(Polygon polygon, Vector2 origin, Vector2 direction, float maxLength)
+    {
+        if (polygon.VertexCount < 3)
+            return false;
+
+        var vertices = polygon._vertices.AsSpan;
+        var normals = polygon._normals.AsSpan;
+        var enter = 0f;
+        var exit = maxLength;
+
+        // Clip the segment against the polygon's inner half-planes.
+        for (var i = 0; i < polygon.VertexCount; i++)
+        {
+            var distance = Vector2.Dot(normals[i], vertices[i] - origin);
+            var projection = Vector2.Dot(normals[i], direction);
+            if (projection == 0f)
+            {
+                if (distance < 0f)
+                    return false;
+
+                continue;
+            }
+
+            var t = distance / projection;
+            if (projection < 0f)
+                enter = MathF.Max(enter, t);
+            else
+                exit = MathF.Min(exit, t);
+
+            if (enter > exit)
+                return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Slab test: ray vs axis-aligned box in the same space.
+    /// </summary>
+    private static bool RayIntersectsAabb(Box2 box, Vector2 origin, Vector2 direction, float maxLength)
+    {
+        var tMin = 0f;
+        var tMax = maxLength;
+
+        if (!ClipSlab(origin.X, direction.X, box.Left, box.Right, ref tMin, ref tMax) ||
+            !ClipSlab(origin.Y, direction.Y, box.Bottom, box.Top, ref tMin, ref tMax))
+            return false;
+
+        return tMax >= tMin && tMax >= 0f && tMin <= maxLength;
+    }
+
+    private static bool ClipSlab(float origin, float dir, float min, float max, ref float tMin, ref float tMax)
+    {
+        const float epsilon = 1e-6f;
+        if (MathF.Abs(dir) < epsilon)
+            return origin >= min && origin <= max;
+
+        var t1 = (min - origin) / dir;
+        var t2 = (max - origin) / dir;
+        if (t1 > t2)
+            (t1, t2) = (t2, t1);
+
+        tMin = MathF.Max(tMin, t1);
+        tMax = MathF.Min(tMax, t2);
+        return tMin <= tMax;
     }
 
     private bool GetRay(MapCoordinates origin, MapCoordinates other, float range, out float length, out Ray ray, out bool result)
@@ -209,7 +448,7 @@ public abstract partial class OccluderSystem : ComponentTreeSystem<OccluderTreeC
 
     public bool ContainsPoint(OccluderComponent occluder, TransformComponent xform, Vector2 point)
     {
-        // Broadphase check
+        // Broadphase check — gameplay bounds only (not tall visual).
         var (worldPosition, worldRotation) = XformSystem.GetWorldPositionRotation(xform);
         var worldBounds = new Box2Rotated(
             occluder.LocalBounds.Translated(worldPosition),

@@ -112,7 +112,8 @@ public sealed partial class ClientOccluderSystem : OccluderSystem
 
     private void QueueSharedEdgeUpdate(EntityUid uid, OccluderComponent occluder, TransformComponent? xform = null)
     {
-        occluder.OccludingEdges = 0;
+        occluder.FovOccludingEdges = 0;
+        occluder.LightOccludingEdges = 0;
         _dirtyEntities.Add(uid);
 
         if (occluder.LastTreeBounds is { } lastBounds)
@@ -139,7 +140,8 @@ public sealed partial class ClientOccluderSystem : OccluderSystem
             if (!occluder.Enabled)
                 return true;
 
-            occluder.OccludingEdges = 0;
+            occluder.FovOccludingEdges = 0;
+            occluder.LightOccludingEdges = 0;
             _dirtyEntities.Add(entry.Uid);
             return true;
         }, treeBounds);
@@ -150,7 +152,8 @@ public sealed partial class ClientOccluderSystem : OccluderSystem
         OccluderComponent occluder,
         TransformComponent xform)
     {
-        occluder.OccludingEdges = 0;
+        occluder.FovOccludingEdges = 0;
+        occluder.LightOccludingEdges = 0;
         occluder.LastTreeBounds = null;
 
         if (!TryGetTreeTransform(occluder, xform, out var treeUid, out var treeTransform, out var treeBounds))
@@ -183,7 +186,7 @@ public sealed partial class ClientOccluderSystem : OccluderSystem
                     return true;
 
                 var other = entry.Component;
-                if (!other.Enabled || other.Polygon.Length < 3)
+                if (!other.Enabled || other.Polygon.Length < 3 || (!other.DrawFov && !other.BlockLight))
                     return true;
 
                 var otherTransform = state.System.GetTreeTransform(entry.Transform, state.TreeUid);
@@ -192,9 +195,13 @@ public sealed partial class ClientOccluderSystem : OccluderSystem
                 if (otherEdgeCount == 0)
                     return true;
 
-                state.Occluder.OccludingEdges |= CalculateSharedEdgeMask(
+                var sharedEdges = CalculateSharedEdgeMask(
                     state.Edges.AsSpan(0, state.EdgeCount),
                     otherEdges.AsSpan(0, otherEdgeCount));
+                if (other.DrawFov)
+                    state.Occluder.FovOccludingEdges |= sharedEdges;
+                if (other.BlockLight)
+                    state.Occluder.LightOccludingEdges |= sharedEdges;
                 return true;
             },
             queryBounds);
@@ -247,7 +254,7 @@ public sealed partial class ClientOccluderSystem : OccluderSystem
         {
             for (var j = 0; j < otherEdges.Length; j++)
             {
-                if (!EdgeKeysMatch(edgeKeys[i], otherEdgeKeys[j]))
+                if (!OppositeEdgeKeysMatch(edgeKeys[i], otherEdgeKeys[j]))
                     continue;
 
                 mask = (byte) (mask | 1 << i);
@@ -306,12 +313,15 @@ public sealed partial class ClientOccluderSystem : OccluderSystem
         return new Vector4(a.X, a.Y, b.X, b.Y);
     }
 
-    private static bool EdgeKeysMatch(OccluderEdgeKey a, OccluderEdgeKey b)
+    private static bool OppositeEdgeKeysMatch(OccluderEdgeKey a, OccluderEdgeKey b)
     {
-        return Math.Abs(a.AX - b.AX) <= 1
-               && Math.Abs(a.AY - b.AY) <= 1
-               && Math.Abs(a.BX - b.BX) <= 1
-               && Math.Abs(a.BY - b.BY) <= 1;
+        var dot = ((double) a.BX - a.AX) * ((double) b.BX - b.AX)
+                  + ((double) a.BY - a.AY) * ((double) b.BY - b.AY);
+        return dot < 0
+               && Math.Abs(a.AX - b.BX) <= 1
+               && Math.Abs(a.AY - b.BY) <= 1
+               && Math.Abs(a.BX - b.AX) <= 1
+               && Math.Abs(a.BY - b.AY) <= 1;
     }
 
     private readonly record struct OccluderEdgeKey(long AX, long AY, long BX, long BY)
@@ -327,9 +337,6 @@ public sealed partial class ClientOccluderSystem : OccluderSystem
             var ay = Quantize(a.Y);
             var bx = Quantize(b.X);
             var by = Quantize(b.Y);
-
-            if (ax > bx || ax == bx && ay > by)
-                return new OccluderEdgeKey(bx, by, ax, ay);
 
             return new OccluderEdgeKey(ax, ay, bx, by);
         }

@@ -79,10 +79,7 @@ public sealed partial class SpriteSystem
 
         if (snapToCardinals)
         {
-            // Snapping to cardinals only makes sense for 1-directional layers/sprites
-            DebugTools.Assert(layer._actualState == null || layer._actualState.RsiDirections == RsiDirectionType.Dir1);
-
-            // We won't know the actual direction it snaps to, so we ahve to assume the box is given by the longest side.
+            // A square covers all four 90-degree rotations.
             size = new Vector2(longestSide, longestSide);
             return Box2.CenteredAround(layer.Offset, size * Vector2.Abs(layer._scale));
         }

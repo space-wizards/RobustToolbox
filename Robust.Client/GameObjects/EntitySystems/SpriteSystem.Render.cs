@@ -65,15 +65,16 @@ public sealed partial class SpriteSystem
         var angle = worldRotation + eyeRotation; // angle on-screen. Used to decide the direction of 4/8 directional RSIs
         angle = angle.Reduced().FlipPositive();  // Reduce the angles to fix math shenanigans
 
-        var cardinal = Angle.Zero;
-
-        // If we have a 1-directional sprite then snap it to try and always face it south if applicable.
-        if (sprite.Comp is {NoRotation: false, SnapCardinals: true})
-            cardinal = angle.RoundToCardinalAngle();
+        var snapSprite = sprite.Comp is {NoRotation: false, SnapCardinals: true};
+        var cardinal = snapSprite || sprite.Comp.GranularLayersRendering ? angle.RoundToCardinalAngle() : Angle.Zero;
+        var snappedAngle = cardinal.Reduced().FlipPositive();
+        var dirAngle = snapSprite ? snappedAngle : angle;
+        var skipSpriteDirectionMatrix = snapSprite || sprite.Comp.NoRotation;
 
         // worldRotation + eyeRotation should be the angle of the entity on-screen. If no-rot is enabled this is just set to zero.
         // However, at some point later the eye-matrix is applied separately, so we subtract -eye rotation for now:
-        var entityMatrix = Matrix3Helpers.CreateTransform(worldPosition, sprite.Comp.NoRotation ? -eyeRotation : worldRotation - cardinal);
+        var entityMatrix = Matrix3Helpers.CreateTransform(worldPosition,
+            sprite.Comp.NoRotation ? -eyeRotation : worldRotation - (snapSprite ? cardinal : Angle.Zero));
         var spriteMatrix = Matrix3x2.Multiply(sprite.Comp.LocalMatrix, entityMatrix);
 
         // Fast path for when all sprites use the same transform matrix
@@ -81,7 +82,7 @@ public sealed partial class SpriteSystem
         {
             foreach (var layer in sprite.Comp.Layers)
             {
-                RenderLayer(layer, drawingHandle, ref spriteMatrix, angle, overrideDirection);
+                RenderLayer(layer, drawingHandle, ref spriteMatrix, dirAngle, overrideDirection, skipSpriteDirectionMatrix);
             }
             return;
         }
@@ -91,7 +92,7 @@ public sealed partial class SpriteSystem
         var transformDefault = Matrix3x2.Multiply(sprite.Comp.LocalMatrix, entityMatrix);
 
         //Snap to cardinals
-        entityMatrix = Matrix3Helpers.CreateTransform(worldPosition, worldRotation - angle.RoundToCardinalAngle());
+        entityMatrix = Matrix3Helpers.CreateTransform(worldPosition, worldRotation - cardinal);
         var transformSnap = Matrix3x2.Multiply(sprite.Comp.LocalMatrix, entityMatrix);
 
         //No rotation
@@ -103,16 +104,16 @@ public sealed partial class SpriteSystem
             switch (layer.RenderingStrategy)
             {
                 case LayerRenderingStrategy.UseSpriteStrategy:
-                    RenderLayer(layer, drawingHandle, ref spriteMatrix, angle, overrideDirection);
+                    RenderLayer(layer, drawingHandle, ref spriteMatrix, dirAngle, overrideDirection, skipSpriteDirectionMatrix);
                     break;
                 case LayerRenderingStrategy.Default:
-                    RenderLayer(layer, drawingHandle, ref transformDefault, angle, overrideDirection);
+                    RenderLayer(layer, drawingHandle, ref transformDefault, angle, overrideDirection, false);
                     break;
                 case LayerRenderingStrategy.NoRotation:
-                    RenderLayer(layer, drawingHandle, ref transformNoRot, angle, overrideDirection);
+                    RenderLayer(layer, drawingHandle, ref transformNoRot, angle, overrideDirection, true);
                     break;
                 case LayerRenderingStrategy.SnapToCardinals:
-                    RenderLayer(layer, drawingHandle, ref transformSnap, angle, overrideDirection);
+                    RenderLayer(layer, drawingHandle, ref transformSnap, snappedAngle, overrideDirection, true);
                     break;
                 default:
                     Log.Error($"Tried to render a layer with unknown rendering stragegy: {layer.RenderingStrategy}");
@@ -124,7 +125,13 @@ public sealed partial class SpriteSystem
     /// <summary>
     /// Render a layer. This assumes that the input angle is between 0 and 2pi.
     /// </summary>
-    private void RenderLayer(Layer layer, DrawingHandleWorld drawingHandle, ref Matrix3x2 spriteMatrix, Angle angle, Direction? overrideDirection)
+    private void RenderLayer(
+        Layer layer,
+        DrawingHandleWorld drawingHandle,
+        ref Matrix3x2 spriteMatrix,
+        Angle angle,
+        Direction? overrideDirection,
+        bool skipDirectionMatrix)
     {
         if (!layer.Visible || layer.Blank)
             return;
@@ -132,8 +139,7 @@ public sealed partial class SpriteSystem
         var state = layer._actualState;
         var dir = state == null ? RsiDirection.South : Layer.GetDirection(state.RsiDirections, angle);
 
-        // Set the drawing transform for this layer
-        layer.GetLayerDrawMatrix(dir, out var layerMatrix, layer.Owner.Comp.NoRotation);
+        layer.GetLayerDrawMatrix(dir, out var layerMatrix, skipDirectionMatrix);
 
         // The direction used to draw the sprite can differ from the one that the angle would naively suggest,
         // due to direction overrides or offsets.

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Buffers;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -116,28 +117,7 @@ namespace Robust.Shared.Log
                 if (System.Console.OutputEncoding.CodePage == WindowsConsole.NativeMethods.CodePageUtf8)
                 {
                     // Fast path: if we can output as UTF-8, do it.
-                    Span<byte> buf = stackalloc byte[1024];
-                    var totalChars = _line.Length;
-                    foreach (var chunk in _line.GetChunks())
-                    {
-                        var chunkSize = chunk.Length;
-                        var totalRead = 0;
-                        var span = chunk.Span;
-                        for (;;)
-                        {
-                            var finalChunk = totalRead + chunkSize >= totalChars;
-                            Utf8.FromUtf16(span, buf, out var read, out var wrote, isFinalBlock: finalChunk);
-                            _stream.Write(buf.Slice(0, wrote));
-                            totalRead += read;
-                            if (read >= chunkSize)
-                            {
-                                break;
-                            }
-
-                            span = span[read..];
-                            chunkSize -= read;
-                        }
-                    }
+                    WriteUtf8(_line, _stream);
                 }
                 else
                 {
@@ -154,6 +134,25 @@ namespace Robust.Shared.Log
                     }
                 }
             }
+        }
+
+        internal static void WriteUtf8(StringBuilder text, Stream stream)
+        {
+            // Copy out of the builder first, as its chunks can split surrogate pairs.
+            var chars = ArrayPool<char>.Shared.Rent(text.Length);
+            text.CopyTo(0, chars, text.Length);
+            ReadOnlySpan<char> remaining = chars.AsSpan(0, text.Length);
+
+            Span<byte> buf = stackalloc byte[1024];
+            while (!remaining.IsEmpty)
+            {
+                // Invalid surrogates get replaced, so this always makes progress.
+                Utf8.FromUtf16(remaining, buf, out var read, out var wrote);
+                stream.Write(buf[..wrote]);
+                remaining = remaining[read..];
+            }
+
+            ArrayPool<char>.Shared.Return(chars);
         }
 
         internal static string LogLevelToString(LogLevel level)

@@ -48,7 +48,7 @@ namespace Robust.Shared.Testing
             // Nada.
         }
 
-        public bool SandboxingEnabled { get; set; }
+        public bool SandboxingEnabled => false;
 
         public Func<string, Stream?>? VerifierExtraLoadHandler { get; set; }
 

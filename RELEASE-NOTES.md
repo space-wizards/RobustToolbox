@@ -39,11 +39,11 @@ END TEMPLATE-->
 
 ### New features
 
-*None yet*
+* Added `Tile.WithRotationMirroring(byte)`
 
 ### Bugfixes
 
-*None yet*
+* `Tile.WithVariant(byte)` and `Tile.WithFlag(byte)` now properly copy RotationMirroring from the original tile.
 
 ### Other
 

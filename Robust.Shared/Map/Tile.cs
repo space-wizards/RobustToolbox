@@ -142,16 +142,31 @@ public readonly struct Tile : IEquatable<Tile>, ISpanFormattable
         }
     }
 
+    /// <summary>
+    /// Creates a new <see cref="Tile"/> from this with a specified <see cref="Variant"/>
+    /// </summary>
     [Pure]
     public Tile WithVariant(byte variant)
     {
-        return new Tile(TypeId, Flags, variant);
+        return new Tile(TypeId, Flags, variant, RotationMirroring);
     }
 
+    /// <summary>
+    /// Creates a new <see cref="Tile"/> from this with the specified <see cref="Flags"/>
+    /// </summary>
     [Pure]
     public Tile WithFlag(byte flag)
     {
-        return new Tile(TypeId, flags: flag, variant: Variant);
+        return new Tile(TypeId, flag, Variant, RotationMirroring);
+    }
+
+    /// <summary>
+    /// Creates a new <see cref="Tile"/> from this with a specified <see cref="RotationMirroring"/>
+    /// </summary>
+    [Pure]
+    public Tile WithRotationMirroring(byte rotationMirroring)
+    {
+        return new Tile(TypeId, Flags, Variant, rotationMirroring);
     }
 }
 

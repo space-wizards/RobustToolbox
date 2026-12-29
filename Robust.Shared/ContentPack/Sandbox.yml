@@ -2,6 +2,7 @@
 # Yes, I typed most of this out by hand.
 
 # ILVerify errors that are allowed.
+# ILVerify stops verifying a method after any error, so methods with these get verified again with the error ignored.
 AllowedVerifierErrors:
 # InitOnly happens a lot when calling e.g. ToString() on a readonly field.
 # It's fine and doesn't break anything runtime related so...

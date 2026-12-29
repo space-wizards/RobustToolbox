@@ -78,6 +78,11 @@ namespace Robust.Shared.ContentPack
         void SetUseLoadContext(bool useLoadContext);
         void SetEnableSandboxing(bool sandboxing);
 
+        /// <summary>
+        ///     Whether loaded content is sandboxed.
+        /// </summary>
+        bool SandboxingEnabled { get; }
+
         Func<string, Stream?>? VerifierExtraLoadHandler { get; set; }
 
         void AddEngineModuleDirectory(string dir);

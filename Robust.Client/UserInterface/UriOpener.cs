@@ -50,7 +50,8 @@ namespace Robust.Client.UserInterface
             }
 
             // Never use virtual members (ToString()) of the passed instance!! content may have overridden them.
-            var safeUri = new Uri(uri.AbsoluteUri, UriKind.Absolute);
+            // Copy the string too: AbsoluteUri can return the instance content passed in, and it's used on another thread.
+            var safeUri = new Uri(new string(uri.AbsoluteUri.AsSpan()), UriKind.Absolute);
             if (safeUri.Scheme != Uri.UriSchemeHttp && safeUri.Scheme != Uri.UriSchemeHttps)
             {
                 throw new ArgumentException("URI must be for HTTP or HTTPS.");

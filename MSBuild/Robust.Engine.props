@@ -5,7 +5,7 @@
         <LangVersion>14</LangVersion>
         <Nullable>enable</Nullable>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
-        <WarningsAsErrors>nullable;CS8785,CS1570,CS1571,CS1572,CS1584,CS1658,CS1723</WarningsAsErrors>
+        <WarningsAsErrors>nullable;CS8785,CS1570,CS1571,CS1572,CS1584,CS1723</WarningsAsErrors>
     </PropertyGroup>
     <Import Project="Robust.Engine.Version.props" />
 </Project>

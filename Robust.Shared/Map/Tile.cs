@@ -57,6 +57,11 @@ public readonly struct Tile : IEquatable<Tile>, ISpanFormattable
         RotationMirroring = rotationMirroring;
     }
 
+    /// <summary>
+    /// Converts a <see cref="Direction"/> into a tile direction.
+    /// </summary>
+    /// <param name="direction">The <see cref="Direction"/> to convert.</param>
+    /// <param name="throwIfDiagonal">Whether or not to throw if s diagonal <see cref="Direction"/> is passed in.</param>
     public static byte DirectionToByte(Direction direction, bool throwIfDiagonal = false)
     {
         switch (direction)
@@ -102,11 +107,13 @@ public readonly struct Tile : IEquatable<Tile>, ISpanFormattable
         return $"Tile {TypeId}, {Flags}, {Variant}, {RotationMirroring}";
     }
 
+    /// <inheritdoc />
     public string ToString(string? format, IFormatProvider? formatProvider)
     {
         return ToString();
     }
 
+    /// <inheritdoc />
     public bool TryFormat(
         Span<char> destination,
         out int charsWritten,

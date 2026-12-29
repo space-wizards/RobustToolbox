@@ -56,6 +56,7 @@ END TEMPLATE-->
 * Fixed a server crash when a player disconnects while the PVS data of deleted entities is still being cleared.
 * Entity network messages from clients can no longer be queued forever on the server. Messages stamped too far in the future or exceeding a per-client queue limit now disconnect the client, and queued messages are dropped when a client disconnects. See the new `net.entity_msg_max_tick_lead` and `net.entity_msg_max_queued_per_client` CVars.
 * Fixed sandbox checks being skipped for parts of some methods.
+* Sandboxed content can no longer register engine types to `IDependencyCollection` without a factory.
 * Fixed memory growing throughout a round from archetypes that no longer have any entities.
 * Fixed `gl_FrontFacing` being inverted in shaders after lighting is drawn.
 

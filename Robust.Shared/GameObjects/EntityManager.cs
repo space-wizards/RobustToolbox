@@ -875,6 +875,9 @@ namespace Robust.Shared.GameObjects
             if (Entities.Count != 0)
                 throw new Exception($"Failed to flush all entities. Entity count: {Entities.Count}");
 
+            ResetArchetypes();
+            EventBusInternal.ClearArchetypeCaches();
+
             AfterEntityFlush?.Invoke();
         }
 

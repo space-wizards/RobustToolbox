@@ -243,11 +243,22 @@ namespace Robust.Server.GameObjects
                 }
             }
 
+            message.SourceTick = ClampSourceTick(message.SourceTick);
+
             TryEnqueueMessage(message);
         }
 
         /// <summary>
-        /// Adds a message to the queue, disconnecting the client if it exceeds the queue limits.
+        /// Clamps client message ticks so they cannot stay queued indefinitely when the server stalls.
+        /// </summary>
+        private GameTick ClampSourceTick(GameTick tick)
+        {
+            var max = new GameTick(_gameTiming.CurTick.Value + (uint) Math.Max(_maxTickLead, 0));
+            return tick > max ? max : tick;
+        }
+
+        /// <summary>
+        /// Adds a message to the queue, disconnecting the client if it has too many messages queued.
         /// </summary>
         /// <returns>False if the message was not queued.</returns>
         private bool TryEnqueueMessage(MsgEntity message)
@@ -255,16 +266,6 @@ namespace Robust.Server.GameObjects
             var channel = message.MsgChannel;
             if (!channel.IsConnected)
                 return false;
-
-            // Messages are held until the server reaches their tick, and the tick comes from the client.
-            // Without a limit a far future tick would keep the message in the queue forever.
-            if (message.SourceTick.Value > (long) _gameTiming.CurTick.Value + _maxTickLead)
-            {
-                _netEntSawmill.Warning(
-                    $"Got MsgEntity too far in the future! Diff: {message.SourceTick.Value - (long) _gameTiming.CurTick.Value}, max: {_maxTickLead}, msgT: {message.SourceTick}, cT: {_gameTiming.CurTick}, player: {channel.UserName}, endpoint: {channel.RemoteEndPoint}, msg: {message.SystemMessage}");
-                channel.Disconnect("Sent entity message too far in the future");
-                return false;
-            }
 
             var count = _queuedMsgCounts.GetValueOrDefault(channel);
             if (count >= _maxQueuedPerClient)

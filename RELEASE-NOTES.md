@@ -35,11 +35,12 @@ END TEMPLATE-->
 
 ### Breaking changes
 
-*None yet*
+* The `loadgrid`, `loadmap`, `savegrid` and `savemap` commands had their parameters reordered. Path is now before MapId/GridId. Any code that calls these commands must be updated to use the new order.
 
 ### New features
 
-*None yet*
+* The `savegrid` and `savemap` commands can now be used with just a filepath parameter, to save the map or grid that the user is currently on.
+* The `loadgrid` and `loadmap` commands can now be used with just a map prototype parameter. Grids are loaded at the user's current position. Maps are loaded as the next new MapID.
 
 ### Bugfixes
 

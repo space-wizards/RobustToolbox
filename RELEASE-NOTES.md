@@ -56,6 +56,7 @@ END TEMPLATE-->
 * Fixed a server crash when a player disconnects while the PVS data of deleted entities is still being cleared.
 * Entity network messages from clients can no longer be queued forever on the server. Messages stamped too far in the future or exceeding a per-client queue limit now disconnect the client, and queued messages are dropped when a client disconnects. See the new `net.entity_msg_max_tick_lead` and `net.entity_msg_max_queued_per_client` CVars.
 * Fixed sandbox checks being skipped for parts of some methods.
+* The `loglevel` command can no longer create sawmills.
 * The status host no longer tries to generate ACZ data if `build.download_url` is set, and errors while packaging assets no longer crash the process.
 * Sandboxed content can no longer clear or create dependency collections, mount content roots, or construct and inherit some engine managers.
 * Sandboxed content can no longer use `ISerializationManager` to create engine types that are not data definitions.

@@ -69,14 +69,23 @@ namespace Robust.Server.ServerStatus
             _aczPrepareAttempted = false;
         }
 
+        /// <summary>
+        /// ACZ is only served when the server does not point clients at an external build (zip or manifest).
+        /// </summary>
+        private bool AczEnabled()
+        {
+            return string.IsNullOrEmpty(_cfg.GetCVar(CVars.BuildManifestUrl))
+                   && string.IsNullOrEmpty(_cfg.GetCVar(CVars.BuildDownloadUrl));
+        }
+
         private async Task<bool> HandleAczManifest(IStatusHandlerContext context)
         {
             if (!context.IsGetLike || context.Url!.AbsolutePath != "/manifest.txt")
                 return false;
 
-            if (!string.IsNullOrEmpty(_cfg.GetCVar(CVars.BuildManifestUrl)))
+            if (!AczEnabled())
             {
-                await context.RespondAsync("This server has a build manifest URL.", HttpStatusCode.NotFound);
+                await context.RespondAsync("This server has an external build download.", HttpStatusCode.NotFound);
                 return true;
             }
 
@@ -130,9 +139,9 @@ namespace Robust.Server.ServerStatus
                     HttpStatusCode.BadRequest);
             }
 
-            if (!string.IsNullOrEmpty(_cfg.GetCVar(CVars.BuildManifestUrl)))
+            if (!AczEnabled())
             {
-                await context.RespondAsync("This server has a build manifest URL.", HttpStatusCode.NotFound);
+                await context.RespondAsync("This server has an external build download.", HttpStatusCode.NotFound);
                 return true;
             }
 

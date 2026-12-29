@@ -86,6 +86,9 @@ public class AssetPass
     internal int JobsRunning;
     internal bool ReadyToFinish;
 
+    // First exception thrown by a job or finish handler of this pass, or propagated from a dependency
+    private Exception? _failure;
+
     public IPackageLogger? Logger { get; set; }
 
     /// <summary>
@@ -233,6 +236,10 @@ public class AssetPass
     /// <remarks>
     /// The finished signal does not get sent from a
     /// </remarks>
+    /// <remarks>
+    /// Exceptions thrown by the job fail this pass and everything depending on it. They are reported through
+    /// <see cref="FinishedTask"/> and must be caught here to prevent an unhandled thread-pool exception.
+    /// </remarks>
     /// <param name="a">Callback to run for this job.</param>
     public void RunJob(Action a)
     {
@@ -243,7 +250,14 @@ public class AssetPass
 
         ThreadPool.QueueUserWorkItem(_ =>
         {
-            a();
+            try
+            {
+                a();
+            }
+            catch (Exception e)
+            {
+                Fail(e);
+            }
 
             lock (_countersLock)
             {
@@ -268,7 +282,18 @@ public class AssetPass
     {
         Logger?.Debug($"{Name}: finishing");
 
-        AcceptFinished();
+        // Don't process a partial file set if something upstream or in one of our jobs already failed.
+        if (Volatile.Read(ref _failure) == null)
+        {
+            try
+            {
+                AcceptFinished();
+            }
+            catch (Exception e)
+            {
+                Fail(e);
+            }
+        }
 
         lock (_countersLock)
         {
@@ -294,13 +319,28 @@ public class AssetPass
         }
     }
 
+    private void Fail(Exception e)
+    {
+        Logger?.Error($"{Name}: failed: {e}");
+        Interlocked.CompareExchange(ref _failure, e, null);
+    }
+
     private void SendFinished()
     {
+        var failure = Volatile.Read(ref _failure);
+
         Logger?.Debug($"{Name}: finished");
-        _finishedTcs.TrySetResult();
+
+        if (failure != null)
+            _finishedTcs.TrySetException(failure);
+        else
+            _finishedTcs.TrySetResult();
 
         foreach (var dependent in Dependents)
         {
+            if (failure != null)
+                dependent.Fail(failure);
+
             dependent.DecrementFinished();
         }
     }

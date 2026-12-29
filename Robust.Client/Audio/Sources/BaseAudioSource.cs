@@ -26,6 +26,11 @@ public abstract class BaseAudioSource : IAudioSource
     /// </summary>
     protected int FilterHandle;
 
+    /// <summary>
+    /// Auxiliary effect slot this source is sending to, or 0 if there is none.
+    /// </summary>
+    internal int AuxiliaryHandle;
+
     internal readonly AudioManager Master;
 
     /// <summary>
@@ -372,15 +377,8 @@ public abstract class BaseAudioSource : IAudioSource
         if (!IsEfxSupported)
             return;
 
-        if (audio is AuxiliaryAudio impAudio)
-        {
-            ALC.EFX.Source(SourceHandle, EFXSourceInteger3.AuxiliarySendFilter, impAudio.Handle, 0, 0);
-        }
-        else
-        {
-            ALC.EFX.Source(SourceHandle, EFXSourceInteger3.AuxiliarySendFilter, 0, 0, 0);
-        }
-
+        AuxiliaryHandle = audio is AuxiliaryAudio impAudio ? impAudio.Handle : 0;
+        ALC.EFX.Source(SourceHandle, EFXSourceInteger3.AuxiliarySendFilter, AuxiliaryHandle, 0, 0);
         Master._checkAlError();
     }
 

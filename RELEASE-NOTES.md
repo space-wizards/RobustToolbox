@@ -43,7 +43,10 @@ END TEMPLATE-->
 
 ### Bugfixes
 
-*None yet*
+* Fixed audio effects set by the server not being applied to newly played audio on the client.
+* Fixed auxiliary audio slots never being freed, which broke all audio effects once OpenAL ran out of them.
+* Fixed changes to an audio effect not doing anything until it was set on the auxiliary slot again.
+* Fixed audio effects still calling into OpenAL on headless clients, or if the audio device doesn't support them.
 
 ### Other
 

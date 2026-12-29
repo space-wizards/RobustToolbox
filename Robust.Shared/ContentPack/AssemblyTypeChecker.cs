@@ -258,7 +258,7 @@ namespace Robust.Shared.ContentPack
         {
             _sawmill.Debug($"{name}: Verifying IL...");
             var sw = Stopwatch.StartNew();
-            var bag = new ConcurrentBag<VerificationResult>();
+            var bag = new ConcurrentBag<VerifyError>();
             var partitioner = Partitioner.Create(reader.TypeDefinitions);
 
             Parallel.ForEach(partitioner.GetPartitions(Environment.ProcessorCount), handle =>
@@ -267,27 +267,45 @@ namespace Robust.Shared.ContentPack
                 ver.SetSystemModuleName(new AssemblyNameInfo(SystemAssemblyName));
                 while (handle.MoveNext())
                 {
-                    foreach (var result in ver.Verify(peReader, handle.Current, verifyMethods: true))
+                    var results = ver.Verify(peReader, handle.Current, verifyMethods: true).ToArray();
+                    if (results.Length == 0)
+                        continue;
+
+#pragma warning disable RA0004
+                    var allowedErrors = _config.Result.AllowedVerifierErrors;
+#pragma warning restore RA0004
+
+                    var reverify = new HashSet<MethodDefinitionHandle>();
+                    foreach (var result in results)
                     {
-                        bag.Add(result);
+                        if (!result.Method.IsNil && allowedErrors.Contains(result.Code))
+                            reverify.Add(result.Method);
+                    }
+
+                    foreach (var result in results)
+                    {
+                        if (result.Method.IsNil ? allowedErrors.Contains(result.Code) : reverify.Contains(result.Method))
+                            continue;
+
+                        var message = result.Args == null ? result.Message : string.Format(result.Message, result.Args);
+                        bag.Add(new VerifyError(message, result.Method, result.Type, result.ErrorArguments));
+                    }
+
+                    // These methods have only been partially verified.
+                    foreach (var method in reverify)
+                    {
+                        foreach (var result in MethodReverifier.Verify(ver, peReader, method, allowedErrors))
+                        {
+                            bag.Add(result);
+                        }
                     }
                 }
             });
 
-#pragma warning disable RA0004
-            var loadedCfg = _config.Result;
-#pragma warning restore RA0004
-
             var verifyErrors = false;
             foreach (var res in bag)
             {
-                if (loadedCfg.AllowedVerifierErrors.Contains(res.Code))
-                {
-                    continue;
-                }
-
-                var formatted = res.Args == null ? res.Message : string.Format(res.Message, res.Args);
-                var msg = $"{name}: ILVerify: {formatted}";
+                var msg = $"{name}: ILVerify: {res.Message}";
 
                 try
                 {

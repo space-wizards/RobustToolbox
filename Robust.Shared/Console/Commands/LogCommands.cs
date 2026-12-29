@@ -22,6 +22,15 @@ internal sealed partial class LogSetLevelCommand : LocalizedCommands
 
         var name = args[0];
         var levelname = args[1];
+
+        // Sawmills are never removed, so don't let this command create new ones.
+        var sawmill = _logManager.AllSawmills.FirstOrDefault(s => s.Name == name);
+        if (sawmill == null)
+        {
+            shell.WriteError("Sawmill does not exist.");
+            return;
+        }
+
         LogLevel? level;
         if (levelname == LevelNull)
         {
@@ -38,7 +47,7 @@ internal sealed partial class LogSetLevelCommand : LocalizedCommands
             level = result;
         }
 
-        Logger.GetSawmill(name).Level = level;
+        sawmill.Level = level;
     }
 
     public override CompletionResult GetCompletion(IConsoleShell shell, string[] args)

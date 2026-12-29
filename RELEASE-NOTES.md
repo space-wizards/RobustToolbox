@@ -43,7 +43,7 @@ END TEMPLATE-->
 
 ### Bugfixes
 
-*None yet*
+* Fixed a server crash when a player disconnects while the PVS data of deleted entities is still being cleared.
 
 ### Other
 

@@ -16,7 +16,7 @@ namespace Robust.Server.Network.Transfer;
 
 internal sealed class ServerTransferManager : BaseTransferManager, ITransferManager
 {
-    internal const string TransferApiUrl = "/rt_transfer_init";
+    internal const string TransferApiUrl = TransferImplWebSocket.ApiPath;
 
     private readonly IConfigurationManager _cfg;
     private readonly IStatusHost _statusHost;

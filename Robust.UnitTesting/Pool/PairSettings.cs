@@ -34,7 +34,7 @@ public class PairSettings
 
     /// <summary>
     /// This will return a server-client pair that has not loaded test prototypes.
-    /// Try avoiding this whenever possible, as this will always  create and destroy a new pair.
+    /// Try avoiding this whenever possible, as this will always create and destroy a new pair.
     /// Use <see cref="RobustTestPair.IsTestPrototype(EntityPrototype)"/> if you need to
     /// exclude test prototypes.
     /// </summary>

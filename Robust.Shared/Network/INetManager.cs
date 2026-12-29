@@ -121,7 +121,6 @@ namespace Robust.Shared.Network
         ///     Registers a NetMessage to be sent or received.
         /// </summary>
         /// <typeparam name="T">Type to register.</typeparam>
-        /// <param name="name">String ID of the message.</param>
         /// <param name="rxCallback">Callback function to process the received message.</param>
         /// <param name="accept">
         /// The side of the network this message is accepted on.

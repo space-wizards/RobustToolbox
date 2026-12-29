@@ -6,7 +6,7 @@ using Robust.Shared.Toolshed.TypeParsers;
 namespace Robust.Shared.Prototypes;
 
 /// <summary>
-///     Wrapper type for a prototype id of kind <see cref="T"/>.
+///     Wrapper type for a prototype id of kind <typeparamref name="T"/>.
 /// </summary>
 /// <param name="Id">The id of the prototype.</param>
 /// <typeparam name="T">The kind of prototype to wrap, for example <see cref="TileAliasPrototype"/></typeparam>

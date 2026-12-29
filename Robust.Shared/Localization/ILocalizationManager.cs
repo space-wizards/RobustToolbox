@@ -65,7 +65,7 @@ namespace Robust.Shared.Localization
         string GetString(string messageId, (string, object) arg, (string, object) arg2);
 
         /// <summary>
-        ///     Try- version of <see cref="GetString(string, (string, object)[])"/>
+        ///     Try- version of <see cref="GetString(string, ValueTuple{string, object})"/>
         /// </summary>
         /// <remarks>
         ///     Does not log a warning if the message does not exist.
@@ -74,7 +74,7 @@ namespace Robust.Shared.Localization
         bool TryGetString(string messageId, [NotNullWhen(true)] out string? value, (string, object) arg);
 
         /// <summary>
-        ///     Try- version of <see cref="GetString(string, (string, object)[])"/>
+        ///     Try- version of <see cref="GetString(string, ValueTuple{string, object}, ValueTuple{string, object})"/>
         /// </summary>
         /// <remarks>
         ///     Does not log a warning if the message does not exist.
@@ -83,7 +83,7 @@ namespace Robust.Shared.Localization
         bool TryGetString(string messageId, [NotNullWhen(true)] out string? value, (string, object) arg1, (string, object) arg2);
 
         /// <summary>
-        ///     Try- version of <see cref="GetString(string, (string, object)[])"/>
+        ///     Try- version of <see cref="GetString(string, ValueTuple{string, object}[])"/>
         /// </summary>
         /// <remarks>
         ///     Does not log a warning if the message does not exist.

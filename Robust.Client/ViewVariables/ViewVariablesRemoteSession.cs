@@ -1,7 +1,7 @@
 namespace Robust.Client.ViewVariables
 {
     /// <summary>
-    ///     A session allowing the client to read & write on an object on the server.
+    /// A session allowing the client to read and write on an object on the server.
     /// </summary>
     public sealed class ViewVariablesRemoteSession
     {

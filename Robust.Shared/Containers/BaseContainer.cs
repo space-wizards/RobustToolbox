@@ -111,7 +111,7 @@ namespace Robust.Shared.Containers
         /// </summary>
         /// <param name="entMan"></param>
         /// <param name="system"></param>
-        /// <param name=isClient"></param>
+        /// <param name="isClient"></param>
         [Access(typeof(SharedContainerSystem))]
         protected internal abstract void InternalShutdown(IEntityManager entMan, SharedContainerSystem system, bool isClient);
     }

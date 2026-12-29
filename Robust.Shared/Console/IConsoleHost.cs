@@ -134,7 +134,7 @@ namespace Robust.Shared.Console
 
         /// <summary>
         /// Registers a console command into the console system. This is an alternative to creating an <see
-        /// cref="IConsoleCommand"/> class. This override will try to automatically resolve localized help & description
+        /// cref="IConsoleCommand"/> class. This override will try to automatically resolve localized help and description
         /// strings based on the command name.
         /// </summary>
         /// <param name="command">A string as identifier for this command.</param>
@@ -148,7 +148,7 @@ namespace Robust.Shared.Console
 
         /// <summary>
         /// Registers a console command into the console system. This is an alternative to creating an <see
-        /// cref="IConsoleCommand"/> class. This override will try to automatically resolve localized help & description
+        /// cref="IConsoleCommand"/> class. This override will try to automatically resolve localized help and description
         /// strings based on the command name.
         /// </summary>
         /// <param name="command">A string as identifier for this command.</param>
@@ -166,7 +166,7 @@ namespace Robust.Shared.Console
 
         /// <summary>
         /// Registers a console command into the console system. This is an alternative to creating an <see
-        /// cref="IConsoleCommand"/> class. This override will try to automatically resolve localized help & description
+        /// cref="IConsoleCommand"/> class. This override will try to automatically resolve localized help and description
         /// strings based on the command name.
         /// </summary>
         /// <param name="command">A string as identifier for this command.</param>

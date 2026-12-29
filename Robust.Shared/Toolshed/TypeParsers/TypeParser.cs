@@ -83,7 +83,7 @@ public abstract partial class BaseParser<T> : ITypeParser, IPostInjectInit where
 public abstract class CustomTypeParser<T> : BaseParser<T> where T : notnull;
 
 /// <summary>
-/// Inheritors of this class are used as the default parsers when trying to resolve arguments of type <see cref="T"/>.
+/// Inheritors of this class are used as the default parsers when trying to resolve arguments of type <typeparamref name="T"/>.
 /// Inheritors need to have a parameterless constructor, so that <see cref="ToolshedManager"/> can create a parser
 /// instance.
 /// </summary>

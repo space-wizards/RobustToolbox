@@ -90,7 +90,7 @@ internal sealed class PvsChunk
     /// <remarks>
     /// Note that the chunk will not be re-populated if an entity gets (un)anchored, or if their metadata flags changes.
     /// So if somebody anchors an occluder and it starts occluding, it won't become a high priority entity untill
-    /// the chunk gets dirtied & rebuilt.
+    /// the chunk gets dirtied and rebuilt.
     /// </remarks>
     /// </summary>
     public readonly int[] LodCounts = new int[5];

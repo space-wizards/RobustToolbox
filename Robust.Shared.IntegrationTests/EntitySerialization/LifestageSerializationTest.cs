@@ -13,7 +13,7 @@ namespace Robust.UnitTesting.Shared.EntitySerialization;
 internal sealed partial class LifestageSerializationTest : RobustIntegrationTest
 {
     /// <summary>
-    /// Check that whether or not an entity has been paused or map-initialized is preserved across saves & loads.
+    /// Check that if an entity has been paused or map-initialized is preserved across saves and loads.
     /// </summary>
     [Test]
     public async Task TestLifestageSerialization()

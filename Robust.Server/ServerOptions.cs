@@ -6,7 +6,7 @@ namespace Robust.Server
     public sealed class ServerOptions
     {
         /// <summary>
-        ///     Whether content sandboxing will be enabled & enforced.
+        ///     Whether content sandboxing will be enabled and enforced.
         /// </summary>
         public bool Sandboxing { get; init; } = false;
 

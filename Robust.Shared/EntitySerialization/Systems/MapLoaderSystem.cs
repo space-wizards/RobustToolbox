@@ -19,7 +19,7 @@ namespace Robust.Shared.EntitySerialization.Systems;
 /// This class provides methods for saving and loading maps and grids.
 /// </summary>
 /// <remarks>
-/// The save & load methods are basically wrappers around <see cref="EntitySerializer"/> and
+/// The save and load methods are basically wrappers around <see cref="EntitySerializer"/> and
 /// <see cref="EntityDeserializer"/>, which can be used for more control over serialization.
 /// </remarks>
 public sealed partial class MapLoaderSystem : EntitySystem

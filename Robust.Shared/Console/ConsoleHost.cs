@@ -303,7 +303,6 @@ namespace Robust.Shared.Console
             /// <param name="description">Short description of the command.</param>
             /// <param name="help">Extended description for the command.</param>
             /// <param name="callback">Callback function that is ran when the command is executed.</param>
-            /// <param name="completionCallback">Callback function to get console completions.</param>
             public RegisteredCommand(
                 string command,
                 string description,

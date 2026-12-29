@@ -556,7 +556,6 @@ public sealed partial class AudioSystem : SharedAudioSystem
     /// <summary>
     ///     Play an audio file globally, without position.
     /// </summary>
-    /// <param name="filename">The resource path to the OGG Vorbis file to play.</param>
     /// <param name="audioParams"></param>
     private (EntityUid Entity, AudioComponent Component)? PlayGlobal(ResolvedSoundSpecifier? specifier, AudioParams? audioParams = null, bool recordReplay = true)
     {
@@ -592,7 +591,6 @@ public sealed partial class AudioSystem : SharedAudioSystem
     /// <summary>
     ///     Play an audio file following an entity.
     /// </summary>
-    /// <param name="filename">The resource path to the OGG Vorbis file to play.</param>
     /// <param name="entity">The entity "emitting" the audio.</param>
     private (EntityUid Entity, AudioComponent Component)? PlayEntity(ResolvedSoundSpecifier? specifier, EntityUid entity, AudioParams? audioParams = null, bool recordReplay = true)
     {
@@ -640,7 +638,6 @@ public sealed partial class AudioSystem : SharedAudioSystem
     /// <summary>
     ///     Play an audio file at a static position.
     /// </summary>
-    /// <param name="filename">The resource path to the OGG Vorbis file to play.</param>
     /// <param name="coordinates">The coordinates at which to play the audio.</param>
     /// <param name="audioParams"></param>
     private (EntityUid Entity, AudioComponent Component)? PlayStatic(ResolvedSoundSpecifier? specifier, EntityCoordinates coordinates, AudioParams? audioParams = null, bool recordReplay = true)

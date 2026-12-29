@@ -14,7 +14,7 @@ namespace Robust.UnitTesting.Shared.EntitySerialization;
 internal sealed partial class EntitySaveTestComponent : Component
 {
     /// <summary>
-    /// Give each entity a unique id to identify them across map saves & loads.
+    /// Give each entity a unique id to identify them across map saves and loads.
     /// </summary>
     [DataField] public string? Id;
 

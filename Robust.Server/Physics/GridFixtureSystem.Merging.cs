@@ -39,7 +39,6 @@ public sealed partial class GridFixtureSystem
     /// <summary>
     /// Merges GridB into GridA.
     /// </summary>
-    /// <param name="offset">Origin of GridB relative to GridA</param>
     /// <param name="matrix">Matrix to apply to gridB when being merged.
     /// Note that rotation is applied first and then offset so the offset itself will be rotated.</param>
     public void Merge(

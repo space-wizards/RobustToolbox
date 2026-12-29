@@ -38,7 +38,7 @@ namespace Robust.Shared.Utility
         /// </summary>
         /// <param name="self">The list to shallow clone.</param>
         /// <typeparam name="T">The type of the list's elements.</typeparam>
-        /// <returns>A new list with the same elements as <paramref name="list" />.</returns>
+        /// <returns>A new list with the same elements as <paramref name="self" />.</returns>
         public static List<T> ShallowClone<T>(this List<T> self)
         {
             return new List<T>(self);
@@ -291,7 +291,7 @@ namespace Robust.Shared.Utility
         /// <summary>
         /// Tries to get a value from a dictionary and checks if that value is of type T
         /// </summary>
-        /// <typeparam name="T">The type that sould be casted to</typeparam>
+        /// <typeparam name="T">The type that should be cast to</typeparam>
         /// <returns>Whether the value was present in the dictionary and of the required type</returns>
         public static bool TryCastValue<T, TKey, TValue>(this Dictionary<TKey, TValue> dict, TKey key, [NotNullWhen(true)] out T? value) where TKey : notnull
         {

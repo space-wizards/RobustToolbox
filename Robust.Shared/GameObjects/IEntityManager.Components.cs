@@ -380,7 +380,6 @@ namespace Robust.Shared.GameObjects
         /// <param name="source">The source entity to copy from.</param>
         /// <param name="target">The target entity to copy to.</param>
         /// <param name="sourceComponent">The source component instance to copy.</param>
-        /// <param name="component">The copied component if successful.</param>
         /// <param name="meta">Optional metadata of the target entity.</param>
         IComponent CopyComponent(EntityUid source, EntityUid target, IComponent sourceComponent, MetaDataComponent? meta = null);
 
@@ -391,7 +390,6 @@ namespace Robust.Shared.GameObjects
         /// <param name="source">The source entity to copy from.</param>
         /// <param name="target">The target entity to copy to.</param>
         /// <param name="sourceComponent">The source component instance to copy.</param>
-        /// <param name="component">The copied component if successful.</param>
         /// <param name="meta">Optional metadata of the target entity.</param>
         T CopyComponent<T>(EntityUid source, EntityUid target, T sourceComponent, MetaDataComponent? meta = null) where T : IComponent;
 

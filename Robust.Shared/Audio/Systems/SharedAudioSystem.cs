@@ -630,7 +630,7 @@ public abstract partial class SharedAudioSystem : EntitySystem
     /// <summary>
     /// Play an audio file at the specified EntityCoordinates for every entity in PVS range.
     /// </summary>
-    /// <param name="sound">The sound specifier that points the audio file(s) that should be played.</param>
+    /// <param name="filename">The resource path to the OGG Vorbis file to play.</param>
     /// <param name="coordinates">The EntityCoordinates to attach the audio source to.</param>
     public abstract (EntityUid Entity, Components.AudioComponent Component)? PlayPvs(ResolvedSoundSpecifier? filename,
         EntityCoordinates coordinates, AudioParams? audioParams = null);

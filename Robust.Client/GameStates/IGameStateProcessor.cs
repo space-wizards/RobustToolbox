@@ -60,7 +60,6 @@ namespace Robust.Client.GameStates
         /// <summary>
         ///     Calculates the current and next state to apply for a given game tick.
         /// </summary>
-        /// <param name="curTick">Tick to get the states for.</param>
         /// <param name="curState">Current state for the given tick. This can be null.</param>
         /// <param name="nextState">Current state for tick + 1. This can be null.</param>
         /// <returns>Was the function able to correctly calculate the states for the given tick?</returns>

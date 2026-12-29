@@ -6,7 +6,7 @@ namespace Robust.Client
     public sealed class GameControllerOptions
     {
         /// <summary>
-        ///     Whether content sandboxing will be enabled & enforced.
+        ///     Whether content sandboxing will be enabled and enforced.
         /// </summary>
         public bool Sandboxing { get; init; } = true;
 

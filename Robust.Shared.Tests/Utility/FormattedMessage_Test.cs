@@ -128,7 +128,7 @@ namespace Robust.Shared.Tests.Utility
         }
 
         /// <summary>
-        /// Test that the given formatted message string provides equal result when output & parsed again.
+        /// Test that the given formatted message string provides equal result when output and parsed again.
         /// </summary>
         [Test]
         [TestCase("\\[whaaaaa")]

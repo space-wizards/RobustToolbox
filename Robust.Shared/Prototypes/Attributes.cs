@@ -14,7 +14,6 @@ namespace Robust.Shared.Prototypes;
 /// <include file='../Serialization/Manager/Attributes/Docs.xml' path='entries/entry[@name="ImpliesDataDefinition"]/*'/>
 /// <seealso cref="PrototypeRecordAttribute"/>
 /// <seealso cref="IdDataFieldAttribute"/>
-/// <seealso cref=""/>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
 #if !ROBUST_ANALYZERS_TEST
 [BaseTypeRequired(typeof(IPrototype))]

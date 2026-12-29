@@ -104,7 +104,7 @@ namespace Robust.Client.Input
         string GetKeyName(Keyboard.Key key);
 
         /// <summary>
-        ///     Gets a user-presentable, localized & keyboard-adjusted string for which combination
+        ///     Gets a user-presentable, localized and keyboard-adjusted string for which combination
         ///     of buttons is bound to the specified key function.
         /// </summary>
         string GetKeyFunctionButtonString(BoundKeyFunction function);

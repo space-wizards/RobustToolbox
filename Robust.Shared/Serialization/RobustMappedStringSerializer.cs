@@ -216,9 +216,6 @@ namespace Robust.Shared.Serialization
         ///
         /// NOTE: Verification failure flow is currently not implemented.
         /// </remarks>
-        /// <param name="net">
-        /// The <see cref="INetManager"/> to perform the protocol steps over.
-        /// </param>
         /// <seealso cref="MsgMapStrServerHandshake"/>
         /// <seealso cref="MsgMapStrClientHandshake"/>
         /// <seealso cref="MsgMapStrStrings"/>

@@ -25,7 +25,7 @@ internal sealed partial class OrphanSerializationTest : RobustIntegrationTest
     ";
 
     /// <summary>
-    /// Check that we can save & load a file containing multiple orphaned (non-grid) entities.
+    /// Check that we can save and load a file containing multiple orphaned (non-grid) entities.
     /// </summary>
     [Test]
     public async Task TestMultipleOrphanSerialization()
@@ -118,7 +118,7 @@ internal sealed partial class OrphanSerializationTest : RobustIntegrationTest
     }
 
     /// <summary>
-    /// Check that we can save & load a file containing multiple orphaned grid entities.
+    /// Check that we can save and load a file containing multiple orphaned grid entities.
     /// </summary>
     [Test]
     public async Task TestOrphanedGridSerialization()

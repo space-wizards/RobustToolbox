@@ -172,12 +172,12 @@ public abstract partial class TileDebugOverlay : Overlay, IPostInjectInit
     /// Get tooltip text that will be shown next to the mouse.
     /// </summary>
     /// <param name="mousePos">The mouse's position relative to the grid.</param>
-    /// <param name="gridIndices">The grid indices corresponding to the mouse's position</param>
+    /// <param name="indices">The grid indices corresponding to the mouse's position</param>
     /// <param name="grid">The grid that the mouse is over.</param>
     protected abstract string? GetTooltip(Vector2 mousePos, Vector2i indices, Entity<MapGridComponent> grid);
 
     /// <summary>
-    /// Get a border & fill color that will be used to draw a grid tile.
+    /// Get a border and fill color that will be used to draw a grid tile.
     /// </summary>
     protected abstract (Color Fill, Color Border)? GetColor(Vector2i indices, Entity<MapGridComponent> grid);
 }

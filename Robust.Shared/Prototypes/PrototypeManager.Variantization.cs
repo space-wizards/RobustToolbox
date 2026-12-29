@@ -81,7 +81,7 @@ public partial class PrototypeManager
     /// <summary>
     /// Registers a collection of prototype variants for later reference.
     /// </summary>
-    /// <param name="kind">The prototype kind.</param>
+    /// <param name="kindData">The prototype kind.</param>
     /// <param name="collectionVariants">A list of prototype variants derived from the same source prototype.</param>
     private void RegisterVariantCollection(KindData kindData, List<string> collectionVariants)
     {

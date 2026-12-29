@@ -116,7 +116,7 @@ internal sealed partial class PvsSystem : EntitySystem
     private readonly HashSet<EntityUid> _toDelete = new();
 
     /// <summary>
-    /// The sessions that are currently being processed. Note that this is in general used by parallel & async tasks.
+    /// The sessions that are currently being processed. Note that this is in general used by parallel and async tasks.
     /// Hence player disconnection processing is deferred and only run via <see cref="ProcessDisconnections"/>.
     /// </summary>
     private PvsSession[] _sessions = default!;
@@ -565,7 +565,7 @@ public struct ExpandPvsEvent(ICommonSession session, int mask)
     /// Visibility mask to use when adding entities. Defaults to the usual visibility mask for that client.
     /// </summary>
     /// <remarks>
-    /// Note that this mask will affect all global & session overrides from <see cref="PvsOverrideSystem"/> for this
+    /// Note that this mask will affect all global and session overrides from <see cref="PvsOverrideSystem"/> for this
     /// client, not just the entities in <see cref="Entities"/> and <see cref="RecursiveEntities"/>.
     /// </remarks>
     public int VisMask = mask;

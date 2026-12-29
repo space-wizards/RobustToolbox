@@ -359,7 +359,7 @@ public interface IPrototypeManager
     bool TryGetMapping<T>(string id, [NotNullWhen(true)] out MappingDataNode? mappings);
 
     /// <summary>
-    ///     Returns whether a prototype kind <param name="kind"/> exists.
+    ///     Returns whether a prototype kind <paramref name="kind"/> exists.
     /// </summary>
     /// <param name="kind">Identifier for the prototype kind.</param>
     /// <returns>Whether the prototype kind exists.</returns>
@@ -528,7 +528,7 @@ public interface IPrototypeManager
     /// <summary>
     /// Loads several prototype kinds into the manager. Note that this will re-build a frozen dictionary and should be avoided if possible.
     /// </summary>
-    /// <param name="kind">
+    /// <param name="kinds">
     /// The type of the prototype kind that implements <see cref="IPrototype"/>. This type also
     /// requires a <see cref="PrototypeAttribute"/> with a non-empty class string.
     /// </param>

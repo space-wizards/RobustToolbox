@@ -130,7 +130,7 @@ public abstract partial class SharedMapSystem
     }
 
     /// <summary>
-    /// Generate & reserve a map-id for a map-entity before it is actually given the component.
+    /// Generate and reserve a map-id for a map-entity before it is actually given the component.
     /// </summary>
     internal MapId AllocateMapId(EntityUid ent)
     {

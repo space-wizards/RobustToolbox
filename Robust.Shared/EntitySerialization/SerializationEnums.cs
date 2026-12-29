@@ -50,7 +50,7 @@ public enum MissingEntityBehaviour
     Ignore,
 
     /// <summary>
-    /// Automatically include & serialize any referenced null-space entities and their children.
+    /// Automatically include and serialize any referenced null-space entities and their children.
     /// I.e., entities that are not attached to any parent and are not maps. Any non-nullspace entities will result in
     /// an error.
     /// </summary>
@@ -63,7 +63,7 @@ public enum MissingEntityBehaviour
     IncludeNullspace,
 
     /// <summary>
-    /// Automatically include & serialize any referenced entity. Note that this means that the missing entity's
+    /// Automatically include and serialize any referenced entity. Note that this means that the missing entity's
     /// parents will (generally) also be included, however this will not include other children. E.g., if serializing a
     /// grid that references an entity on the map, this will also cause the map to get serialized, but will not necessarily
     /// serialize everything on the map.

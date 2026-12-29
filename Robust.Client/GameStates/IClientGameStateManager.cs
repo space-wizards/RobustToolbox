@@ -19,7 +19,7 @@ namespace Robust.Client.GameStates
         ///     Minimum number of states needed in the buffer for everything to work.
         /// </summary>
         /// <remarks>
-        ///     With interpolation enabled the minimum is 2 states (current & next tick). Without interpolation the
+        ///     With interpolation enabled the minimum is 2 states (current and next tick). Without interpolation the
         ///     minimum is just 1.
         /// </remarks>
         int MinBufferSize { get; }
@@ -166,7 +166,7 @@ namespace Robust.Client.GameStates
             bool deleteClientChildren = true);
 
         /// <summary>
-        /// Queue a collection of entities that are to be detached to null-space & marked as PVS-detached.
+        /// Queue a collection of entities that are to be detached to null-space and marked as PVS-detached.
         /// This store and modify the list given to it.
         /// </summary>
         void QueuePvsDetach(List<NetEntity> entities, GameTick tick, List<NetEntity>? chunkEntities = null);

@@ -21,8 +21,8 @@ using Robust.Shared.Timing;
 namespace Robust.UnitTesting.Shared.Physics;
 
 /// <summary>
-/// This test is meant to check that collision start & stop events are raised correctly by the client.
-/// The expectation is that start & stop events are only raised if the client predicts that two entities will move into
+/// This test is meant to check that collision start and stop events are raised correctly by the client.
+/// The expectation is that start and stop events are only raised if the client predicts that two entities will move into
 /// contact. They do not get raised as a result of applying component states received from the server.
 /// I.e., the assumption is that if a collision results in changes to data on a component, then that data will already
 /// have been sent to clients in the component's state, so we don't want to "double count" collisions.

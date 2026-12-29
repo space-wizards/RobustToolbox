@@ -39,11 +39,15 @@ internal static class HappyEyeballsHttp
     // * Look I wanted to keep this simple OK?
     //   We don't do any fancy shit like statefulness or incremental sorting
     //   or incremental DNS updates who cares about that.
-    public static SocketsHttpHandler CreateHttpHandler(bool autoRedirect = true)
+    /// <param name="autoRedirect">Whether to follow redirects.</param>
+    /// <param name="addressFilter">If given, only connect to resolved addresses that this returns true for.</param>
+    public static SocketsHttpHandler CreateHttpHandler(
+        bool autoRedirect = true,
+        Func<IPAddress, bool>? addressFilter = null)
     {
         return new SocketsHttpHandler
         {
-            ConnectCallback = OnConnect,
+            ConnectCallback = (context, cancel) => OnConnect(context, addressFilter, cancel),
             AutomaticDecompression = DecompressionMethods.All,
             AllowAutoRedirect = autoRedirect,
             // PooledConnectionLifetime = TimeSpan.FromSeconds(1)
@@ -52,6 +56,7 @@ internal static class HappyEyeballsHttp
 
     private static async ValueTask<Stream> OnConnect(
         SocketsHttpConnectionContext context,
+        Func<IPAddress, bool>? addressFilter,
         CancellationToken cancellationToken)
     {
         // Get IPs via DNS.
@@ -68,6 +73,13 @@ internal static class HappyEyeballsHttp
         var resolvedAddresses = await GetIpsForHost(endPoint, cancellationToken).ConfigureAwait(false);
         if (resolvedAddresses.Length == 0)
             throw new Exception($"Host {context.DnsEndPoint.Host} resolved to no IPs!");
+
+        if (addressFilter != null)
+        {
+            resolvedAddresses = resolvedAddresses.Where(addressFilter).ToArray();
+            if (resolvedAddresses.Length == 0)
+                throw new Exception($"Host {context.DnsEndPoint.Host} resolved to no allowed IPs!");
+        }
 
         // Sort as specified in the RFC, interleaving.
         var ips = SortInterleaved(resolvedAddresses);

@@ -564,6 +564,22 @@ namespace Robust.Shared.ContentPack
                         Push(Pop() | Pop());
                         return;
 
+                    // Converting a reference to a pointer doesn't make it writable.
+                    case ILOpCode.Conv_i:
+                    case ILOpCode.Conv_u:
+                    case ILOpCode.Conv_i8:
+                    case ILOpCode.Conv_u8:
+                    case ILOpCode.Conv_ovf_i:
+                    case ILOpCode.Conv_ovf_u:
+                    case ILOpCode.Conv_ovf_i8:
+                    case ILOpCode.Conv_ovf_u8:
+                    case ILOpCode.Conv_ovf_i_un:
+                    case ILOpCode.Conv_ovf_u_un:
+                    case ILOpCode.Conv_ovf_i8_un:
+                    case ILOpCode.Conv_ovf_u8_un:
+                        Push(Pop());
+                        return;
+
                     case ILOpCode.Stfld:
                     case ILOpCode.Stobj:
                     case ILOpCode.Cpobj:

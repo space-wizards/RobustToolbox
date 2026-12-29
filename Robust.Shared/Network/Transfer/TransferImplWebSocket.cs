@@ -15,6 +15,7 @@ namespace Robust.Shared.Network.Transfer;
 
 internal abstract class TransferImplWebSocket : BaseTransferImpl
 {
+    internal const string ApiPath = "/rt_transfer_init";
     internal const string KeyHeaderName = "RT-Key";
     internal const string UserIdHeaderName = "RT-UserId";
 

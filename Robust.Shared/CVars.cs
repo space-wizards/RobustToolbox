@@ -342,10 +342,10 @@ namespace Robust.Shared
             CVarDef.Create("net.log_late_msg", true);
 
         /// <summary>
-        /// How many ticks ahead of the server's current tick an entity network message from a client may be stamped.
+        /// How many ticks ahead of the server's current tick an entity network message from a client may be scheduled.
         /// </summary>
         /// <remarks>
-        /// Clients are disconnected if they exceed this limit.
+        /// Messages stamped further ahead than this are moved back to the limit.
         /// </remarks>
         public static readonly CVarDef<int> NetEntityMsgMaxTickLead =
             CVarDef.Create("net.entity_msg_max_tick_lead", 100, CVar.SERVERONLY);

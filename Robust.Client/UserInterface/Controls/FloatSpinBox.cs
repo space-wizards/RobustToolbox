@@ -42,6 +42,9 @@ public class FloatSpinBox : BoxContainer
         {
             field = value;
             StepSize = StepSize;
+
+            Value = MathF.Round(Value, Precision);
+            OnValueChanged?.Invoke(new FloatSpinBoxEventArgs(this, _value));
         }
     }
 

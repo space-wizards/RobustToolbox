@@ -54,7 +54,7 @@ END TEMPLATE-->
 * Fix PVS disconnections not being cleared.
 * Fix body inertia losing precision for fixtures far from the body origin e.g. grid chunks.
 * Fixed a server crash when a player disconnects while the PVS data of deleted entities is still being cleared.
-* Entity network messages from clients can no longer be queued forever on the server. Messages stamped too far in the future or exceeding a per-client queue limit now disconnect the client, and queued messages are dropped when a client disconnects. See the new `net.entity_msg_max_tick_lead` and `net.entity_msg_max_queued_per_client` CVars.
+* Entity network messages from clients can no longer be queued forever on the server. Messages stamped too far in the future are now moved back to a limit, exceeding a per-client queue limit disconnects the client, and queued messages are dropped when a client disconnects. See the new `net.entity_msg_max_tick_lead` and `net.entity_msg_max_queued_per_client` CVars.
 * Fixed sandbox checks being skipped for parts of some methods.
 * The client now validates the transfer channel endpoint sent by the server. Endpoints on a private or loopback address only work if the server itself is on one.
 * Fixed the console log handler hanging on some messages containing emoji.

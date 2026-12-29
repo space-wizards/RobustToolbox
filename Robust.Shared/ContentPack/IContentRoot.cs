@@ -9,6 +9,7 @@ namespace Robust.Shared.ContentPack
     /// <summary>
     ///     Common interface for mounting various things in the VFS.
     /// </summary>
+    [NotContentImplementable]
     public interface IContentRoot
     {
         /// <summary>

@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Reflection.Emit;
+using Robust.Shared.ContentPack;
 
 namespace Robust.Shared.Serialization.Manager;
 
@@ -143,6 +144,18 @@ public partial class SerializationManager
         generator.Emit(OpCodes.Ret);
     }
 
+    /// <summary>
+    /// Content can ask for any type to be instantiated, so only allow what is actually meant to be serialized.
+    /// </summary>
+    private bool CanInstantiate(Type type)
+    {
+        return type.IsValueType
+               || type == typeof(object)
+               || type.IsAssignableTo(typeof(ISerializationGenerated<>).MakeGenericType(type))
+               || type.Namespace?.StartsWith("System.Collections", StringComparison.Ordinal) == true
+               || DependencyCollection.IsSandboxConstructionAllowed(type);
+    }
+
     internal ISerializationManager.InstantiationDelegate<T> GetOrCreateInstantiator<T>(bool isDataRecord, Type? actualType = null)
     {
         if (actualType != null && !actualType.IsAssignableTo(typeof(T)))
@@ -156,6 +169,9 @@ public partial class SerializationManager
 
         if (type.IsAssignableTo(typeof(Delegate)))
             throw new ArgumentException($"Cannot instantiate delegate type {type}.");
+
+        if (!_instantiators.ContainsKey(type) && !CanInstantiate(type))
+            throw new SandboxArgumentException($"Instantiating type {type} is not allowed.");
 
         return (ISerializationManager.InstantiationDelegate<T>)_instantiators.GetOrAdd(type, static (type, isRecord) =>
         {

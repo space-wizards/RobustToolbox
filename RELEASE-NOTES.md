@@ -44,6 +44,7 @@ END TEMPLATE-->
 ### Bugfixes
 
 * Fix PVS disconnections not being cleared.
+* Fixed a server crash when a player disconnects while the PVS data of deleted entities is still being cleared.
 
 ### Other
 

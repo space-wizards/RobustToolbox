@@ -469,6 +469,9 @@ internal sealed partial class PvsSystem : EntitySystem
         WaitSendTask();
         WaitLeaveTask();
 
+        // The deletion job writes to the memory of every session, which gets freed below.
+        WaitDeletionTask();
+
         foreach (var session in _disconnected)
         {
             if (PlayerData.Remove(session, out var pvsSession))

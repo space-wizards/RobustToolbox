@@ -44,6 +44,7 @@ END TEMPLATE-->
 ### Bugfixes
 
 * Fixed contained entities ending up outside of their containers on the client when they were moved between containers while out of PVS range.
+* Fixed a server crash when a player disconnects while the PVS data of deleted entities is still being cleared.
 
 ### Other
 

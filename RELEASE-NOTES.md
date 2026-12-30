@@ -43,7 +43,7 @@ END TEMPLATE-->
 
 ### Bugfixes
 
-*None yet*
+* Fixed contained entities ending up outside of their containers on the client when they were moved between containers while out of PVS range.
 
 ### Other
 

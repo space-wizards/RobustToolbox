@@ -43,7 +43,7 @@ END TEMPLATE-->
 
 ### Bugfixes
 
-*None yet*
+* Fix PVS disconnections not being cleared.
 
 ### Other
 

@@ -14,7 +14,7 @@ namespace Robust.Client.Graphics.Clyde
     {
         private unsafe delegate* unmanaged<int, int, byte, float*, void> _glUniformMatrix3fv;
 
-        private void GLClearColor(Color color)
+        private void GLClearColor(LinearColor color)
         {
             GL.ClearColor(color.R, color.G, color.B, color.A);
             CheckGlError();
@@ -62,6 +62,7 @@ namespace Robust.Client.Graphics.Clyde
             return format switch
             {
                 PixelInternalFormat.Rgba8 => 4,
+                PixelInternalFormat.Rgba32f => 16,
                 PixelInternalFormat.Rgba16f => 8,
                 PixelInternalFormat.Srgb8Alpha8 => 4,
                 PixelInternalFormat.R11fG11fB10f => 4,

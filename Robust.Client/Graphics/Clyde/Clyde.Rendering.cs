@@ -128,6 +128,29 @@ namespace Robust.Client.Graphics.Clyde
             }
         }
 
+        private bool IsDepthTesting
+        {
+            get => (_glCaps & GLCaps.DepthTesting) == GLCaps.DepthTesting;
+            set
+            {
+                if (value == IsDepthTesting)
+                    return;
+
+                if (value)
+                {
+                    _glCaps |= GLCaps.DepthTesting;
+                    GL.Enable(EnableCap.DepthTest);
+                }
+                else
+                {
+                    _glCaps &= ~GLCaps.DepthTesting;
+                    GL.Disable(EnableCap.DepthTest);
+                }
+
+                CheckGlError();
+            }
+        }
+
         private bool IsBlending
         {
             get => (_glCaps & GLCaps.Blending) == GLCaps.Blending;
@@ -267,8 +290,17 @@ namespace Robust.Client.Graphics.Clyde
                         CheckGlError();
                         GL.ClearStencil(command.Clear.Stencil);
                         CheckGlError();
+                        PrepareDepthClear(command.Clear.Mask);
                         GL.Clear(command.Clear.Mask);
                         CheckGlError();
+                        break;
+
+                    case RenderCommandType.PushDebugGroup:
+                        EmitPushDebugGroup(_queuedDebugGroupNames[command.PushDebugGroup.NameIndex]);
+                        break;
+
+                    case RenderCommandType.PopDebugGroup:
+                        EmitPopDebugGroup();
                         break;
 
                     default:
@@ -281,7 +313,7 @@ namespace Robust.Client.Graphics.Clyde
         {
             var loadedTexture = _loadedTextures[command.TextureId];
 
-            BindVertexArray(BatchVAO.Handle);
+            BindVertexArray(command.VertexArray);
             CheckGlError();
 
             var (program, loaded) = ActivateShaderInstance(command.ShaderInstance);
@@ -382,6 +414,7 @@ namespace Robust.Client.Graphics.Clyde
             _queuedShaderInstance = _defaultShader;
             _queuedScreenUvRect = DefaultScreenUvRect;
             SetScissorFull(null);
+            IsDepthTesting = false;
         }
 
         private void FlushBatchQueue()
@@ -409,7 +442,7 @@ namespace Robust.Client.Graphics.Clyde
             }
 
             ProcessRenderCommands();
-            _queuedRenderCommands.Clear();
+            ClearQueuedRenderCommands();
         }
 
         private void SetScissorFull(UIBox2i? state)
@@ -461,7 +494,20 @@ namespace Robust.Client.Graphics.Clyde
             CheckGlError();
             GL.ClearStencil(stencil);
             CheckGlError();
+            PrepareDepthClear(mask);
             GL.Clear(mask);
+            CheckGlError();
+        }
+
+        private void PrepareDepthClear(ClearBufferMask mask)
+        {
+            if ((mask & ClearBufferMask.DepthBufferBit) == 0)
+                return;
+
+            // Depth clears are masked by the depth write mask.
+            GL.DepthMask(true);
+            CheckGlError();
+            GL.ClearDepth(1);
             CheckGlError();
         }
 
@@ -490,6 +536,16 @@ namespace Robust.Client.Graphics.Clyde
                 GL.StencilFunc(ToGLStencilFunc(instance.Stencil.Func), instance.Stencil.Ref, instance.Stencil.ReadMask);
                 CheckGlError();
                 GL.StencilOp(TKStencilOp.Keep, TKStencilOp.Keep, ToGLStencilOp(instance.Stencil.Op));
+                CheckGlError();
+            }
+
+            IsDepthTesting = instance.Depth.Enabled;
+
+            if (instance.Depth.Enabled)
+            {
+                GL.DepthMask(instance.Depth.WriteEnabled);
+                CheckGlError();
+                GL.DepthFunc(ToGLDepthFunc(instance.Depth.Func));
                 CheckGlError();
             }
 
@@ -920,19 +976,7 @@ namespace Robust.Client.Graphics.Clyde
 
             BatchVertexIndex += vertices.Length;
 
-            ref var command = ref AllocRenderCommand(RenderCommandType.DrawBatch);
-
-            command.DrawBatch.Indexed = true;
-            command.DrawBatch.StartIndex = BatchIndexIndex;
-            command.DrawBatch.PrimitiveType = MapDrawToBatchPrimitiveType(primitiveTopology);
-            command.DrawBatch.TextureId = textureId;
-            command.DrawBatch.ShaderInstance = _queuedShader;
-
-            command.DrawBatch.Count = indices.Length;
-            command.DrawBatch.ModelMatrix = _currentMatrixModel;
-
-            _debugStats.LastBatches += 1;
-            _debugStats.LastClydeDrawCalls += 1;
+            QueuePrimitives(primitiveTopology, textureId, BatchVAO.Handle, true, BatchIndexIndex, indices.Length);
             BatchIndexIndex += indices.Length;
         }
 
@@ -946,20 +990,26 @@ namespace Robust.Client.Graphics.Clyde
 
             vertices.CopyTo(BatchVertexData.AsSpan(BatchVertexIndex));
 
-            ref var command = ref AllocRenderCommand(RenderCommandType.DrawBatch);
+            QueuePrimitives(primitiveTopology, textureId, BatchVAO.Handle, false, BatchVertexIndex, vertices.Length);
+            BatchVertexIndex += vertices.Length;
+        }
 
-            command.DrawBatch.Indexed = false;
-            command.DrawBatch.StartIndex = BatchVertexIndex;
-            command.DrawBatch.PrimitiveType = MapDrawToBatchPrimitiveType(primitiveTopology);
+        private void QueuePrimitives(DrawPrimitiveTopology topology, ClydeHandle textureId, uint vertexArray,
+            bool indexed, int start, int count)
+        {
+            var primitiveType = MapDrawToBatchPrimitiveType(topology);
+            ref var command = ref AllocRenderCommand(RenderCommandType.DrawBatch);
+            command.DrawBatch.VertexArray = vertexArray;
+            command.DrawBatch.Indexed = indexed;
+            command.DrawBatch.StartIndex = start;
+            command.DrawBatch.PrimitiveType = primitiveType;
             command.DrawBatch.TextureId = textureId;
             command.DrawBatch.ShaderInstance = _queuedShader;
-
-            command.DrawBatch.Count = vertices.Length;
+            command.DrawBatch.Count = count;
             command.DrawBatch.ModelMatrix = _currentMatrixModel;
 
             _debugStats.LastBatches += 1;
             _debugStats.LastClydeDrawCalls += 1;
-            BatchVertexIndex += vertices.Length;
         }
 
         private static BatchPrimitiveType MapDrawToBatchPrimitiveType(DrawPrimitiveTopology topology)
@@ -1124,6 +1174,7 @@ namespace Robust.Client.Graphics.Clyde
 
             ref var command = ref AllocRenderCommand(RenderCommandType.DrawBatch);
 
+            command.DrawBatch.VertexArray = BatchVAO.Handle;
             command.DrawBatch.Indexed = indexed;
             command.DrawBatch.StartIndex = metaData.StartIndex;
             command.DrawBatch.PrimitiveType = metaData.PrimitiveType;
@@ -1150,6 +1201,22 @@ namespace Robust.Client.Graphics.Clyde
                 StencilOp.DecrementWrap => TKStencilOp.DecrWrap,
                 StencilOp.Invert => TKStencilOp.Invert,
                 _ => throw new NotSupportedException()
+            };
+        }
+
+        private static DepthFunction ToGLDepthFunc(DepthFunc func)
+        {
+            return func switch
+            {
+                DepthFunc.Never => DepthFunction.Never,
+                DepthFunc.Always => DepthFunction.Always,
+                DepthFunc.Less => DepthFunction.Less,
+                DepthFunc.LessOrEqual => DepthFunction.Lequal,
+                DepthFunc.Greater => DepthFunction.Greater,
+                DepthFunc.GreaterOrEqual => DepthFunction.Gequal,
+                DepthFunc.NotEqual => DepthFunction.Notequal,
+                DepthFunc.Equal => DepthFunction.Equal,
+                _ => throw new ArgumentOutOfRangeException(nameof(func), func, null)
             };
         }
 
@@ -1205,6 +1272,7 @@ namespace Robust.Client.Graphics.Clyde
 
             IsStencilling = (state.GLCaps & GLCaps.Stencilling) == GLCaps.Stencilling;
             IsBlending = (state.GLCaps & GLCaps.Blending) == GLCaps.Blending;
+            IsDepthTesting = (state.GLCaps & GLCaps.DepthTesting) == GLCaps.DepthTesting;
 
             SetScissorFull(state.ScissorState);
 
@@ -1223,7 +1291,7 @@ namespace Robust.Client.Graphics.Clyde
         {
             BatchVertexIndex = 0;
             BatchIndexIndex = 0;
-            _queuedRenderCommands.Clear();
+            ClearQueuedRenderCommands();
             _currentViewport = null;
             _lightingReady = false;
             DrawSetModelTransform(Matrix3x2.Identity);
@@ -1296,12 +1364,14 @@ namespace Robust.Client.Graphics.Clyde
             [FieldOffset(4)] public RenderCommandRenderTarget RenderTarget;
             [FieldOffset(4)] public RenderCommandViewport Viewport;
             [FieldOffset(4)] public RenderCommandClear Clear;
+            [FieldOffset(4)] public RenderCommandPushDebugGroup PushDebugGroup;
         }
 
         private struct RenderCommandDrawBatch
         {
             public ClydeHandle TextureId;
             public ClydeHandle ShaderInstance;
+            public uint VertexArray;
 
             public int StartIndex;
             public int Count;
@@ -1343,6 +1413,11 @@ namespace Robust.Client.Graphics.Clyde
             public ClearBufferMask Mask;
         }
 
+        private struct RenderCommandPushDebugGroup
+        {
+            public int NameIndex;
+        }
+
         private enum RenderCommandType : byte
         {
             DrawBatch,
@@ -1356,22 +1431,10 @@ namespace Robust.Client.Graphics.Clyde
             Scissor,
             RenderTarget,
 
-            Clear
-        }
+            Clear,
 
-        private struct PopDebugGroup : IDisposable
-        {
-            private readonly Clyde _clyde;
-
-            public PopDebugGroup(Clyde clyde)
-            {
-                _clyde = clyde;
-            }
-
-            public void Dispose()
-            {
-                _clyde.PopDebugGroupMaybe();
-            }
+            PushDebugGroup,
+            PopDebugGroup
         }
 
         private readonly struct BatchMetaData
@@ -1451,6 +1514,8 @@ namespace Robust.Client.Graphics.Clyde
             Blending = 1 << 0,
 
             Stencilling = 1 << 2,
+
+            DepthTesting = 1 << 3,
         }
     }
 }

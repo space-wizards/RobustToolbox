@@ -12,7 +12,7 @@ namespace Robust.Client.Placement.Modes
         public override bool HasLineMode => true;
         public override bool HasGridMode => true;
 
-        public SnapgridBorder(PlacementManager pMan) : base(pMan)
+        public SnapgridBorder(PlacementSystem pMan) : base(pMan)
         {
         }
 
@@ -21,12 +21,12 @@ namespace Robust.Client.Placement.Modes
         {
             MouseCoords = ScreenToCursorGrid(mouseScreen);
 
-            var transformSys = pManager.EntityManager.System<SharedTransformSystem>();
+            var transformSys = EntityManager.System<SharedTransformSystem>();
             var gridIdOpt = transformSys.GetGrid(MouseCoords);
             SnapSize = 1f;
             if (gridIdOpt is EntityUid gridId && gridId.IsValid())
             {
-                Grid = pManager.EntityManager.GetComponent<MapGridComponent>(gridId);
+                Grid = EntityManager.GetComponent<MapGridComponent>(gridId);
                 SnapSize = Grid.TileSize; //Find snap size for the grid.
             }
             else

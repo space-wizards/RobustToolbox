@@ -74,8 +74,7 @@ public sealed partial class ReplayLoadManager
         GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
 
         _sawmill.Info($"[BUFFER] Streamed load done. Managed heap now {GC.GetTotalMemory(false) / 1024.0 / 1024.0:N0} MB " +
-                      $"({blocks.Count} data blocks indexed, window={_loadedBlockWindow}, checkpoints={checkpoints.Length}). " +
-                      $"Remaining growth during playback is the live entity world, not replay history.");
+                      $"({blocks.Count} data blocks indexed, window={_loadedBlockWindow}, checkpoints={checkpoints.Length}). ");
 
         return new ReplayData(
             provider,

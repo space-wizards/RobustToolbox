@@ -30,6 +30,12 @@
             </BoxContainer>
             <CheckBox Name="DynamicScrubbingCheckbox" Access="Public"
                       Text="{Loc 'replay-time-box-scrubbing-label'}"/>
+            <BoxContainer Orientation="Horizontal" Margin="4 4 4 0">
+                <Label Name="SpeedLabel" Access="Public" MinWidth="90"/>
+                <DiscreteSlider Name="SpeedSlider" Access="Public"
+                                SetWidth="150"
+                                SetHeight="26.5"/>
+            </BoxContainer>
         </BoxContainer>
     </PanelContainer>
 </tardis:ReplayControlWidget>

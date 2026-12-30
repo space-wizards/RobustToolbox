@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Robust.Client.Graphics;
 using Robust.Shared.Console;
@@ -22,12 +23,12 @@ internal sealed class FileDialogManager(IClydeInternal clyde) : IFileDialogManag
         return realShare;
     }
 
-    private async Task<string?> Prompt(bool isSave, FileDialogFilters? filters)
+    private async Task<(string? Path, int FilterIndex)> Prompt(bool isSave, FileDialogFilters? filters)
     {
         if (clyde.FileDialogImpl is { } impl)
             return isSave ? await impl.SaveFile(filters) : await impl.OpenFile(filters);
 
-        return null;
+        return (null, -1);
     }
 
     public async Task<(Stream?, string?)> GetFileAndName(
@@ -35,7 +36,7 @@ internal sealed class FileDialogManager(IClydeInternal clyde) : IFileDialogManag
         FileAccess access = FileAccess.ReadWrite,
         FileShare? share = null)
     {
-        var name = await Prompt(false, filters);
+        var (name, _) = await Prompt(false, filters);
 
         if (name == null) return (null, null);
 
@@ -49,7 +50,7 @@ internal sealed class FileDialogManager(IClydeInternal clyde) : IFileDialogManag
         FileShare? share = null)
     {
         Validate(access, share);
-        var name = await Prompt(false, filters);
+        var (name, _) = await Prompt(false, filters);
 
         return name == null ? null : Path.GetFileName(name);
     }
@@ -60,7 +61,7 @@ internal sealed class FileDialogManager(IClydeInternal clyde) : IFileDialogManag
         FileShare? share = null)
     {
         var realShare = Validate(access, share);
-        var name = await Prompt(false, filters);
+        var (name, _) = await Prompt(false, filters);
 
         return name == null ? null : File.Open(name, FileMode.Open, access, realShare);
     }
@@ -69,12 +70,19 @@ internal sealed class FileDialogManager(IClydeInternal clyde) : IFileDialogManag
         FileDialogFilters? filters,
         bool truncate = true,
         FileAccess access = FileAccess.ReadWrite,
-        FileShare share = FileShare.None)
+        FileShare share = FileShare.None,
+        bool appendExtension = false)
     {
         Validate(access, share);
-        var name = await Prompt(true, filters);
+
+        // Content could change the filters while the dialog is open.
+        filters = CopyFilters(filters);
+        var (name, filter) = await Prompt(true, filters);
 
         if (name == null) return null;
+
+        if (appendExtension)
+            name = AppendExtension(name, filters, filter);
 
         try
         {
@@ -84,6 +92,52 @@ internal sealed class FileDialogManager(IClydeInternal clyde) : IFileDialogManag
         {
             return (File.Open(name, FileMode.Create, access, share), false);
         }
+    }
+
+    private static FileDialogFilters? CopyFilters(FileDialogFilters? filters)
+    {
+        if (filters == null)
+            return null;
+
+        return new FileDialogFilters(filters.Groups
+            .Select(g => new FileDialogFilters.Group(g.Extensions.ToArray()))
+            .ToArray());
+    }
+
+    private static bool IsValidExtension(string extension)
+    {
+        return extension.Length != 0
+               && extension.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '.');
+    }
+
+    private static string AppendExtension(string name, FileDialogFilters? filters, int filterIndex)
+    {
+        if (filters == null || filterIndex < 0 || filterIndex >= filters.Groups.Count)
+            return name;
+
+        var group = filters.Groups[filterIndex];
+
+        if (group.Extensions.Count == 0 || group.Extensions.Contains("*"))
+            return name;
+
+        foreach (var filterGroup in filters.Groups)
+        {
+            foreach (var ext in filterGroup.Extensions)
+            {
+                if (name.EndsWith("." + ext, StringComparison.OrdinalIgnoreCase))
+                    return name;
+            }
+        }
+
+        if (File.Exists(name))
+            return name;
+
+        // Don't let the extension change which folder gets written to.
+        if (!IsValidExtension(group.Extensions[0]))
+            return name;
+
+        var appended = $"{name}.{group.Extensions[0]}";
+        return File.Exists(appended) ? name : appended;
     }
 }
 

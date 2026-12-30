@@ -33,7 +33,7 @@ namespace Robust.Shared.Physics.Dynamics
         /// The position of the shape's centroid relative to the shape's origin.
         public Vector2 Center;
 
-        /// The rotational inertia of the shape about the local origin.
+        /// The rotational inertia of the shape about its centroid.
         public float I;
     }
 }

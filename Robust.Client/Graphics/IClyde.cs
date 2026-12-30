@@ -62,6 +62,13 @@ namespace Robust.Client.Graphics
 
         event Action<WindowContentScaleEventArgs> OnWindowScaleChanged;
 
+        /// <summary>
+        ///     Uploads indexed geometry for repeated draws. Dispose the buffer when done.
+        ///     Provide at least one index and between 1 and 65535 vertices. Each index must refer to a vertex.
+        ///     Primitive restart is not supported.
+        /// </summary>
+        PrimitiveBuffer CreatePrimitiveBuffer(ReadOnlySpan<ushort> indices, ReadOnlySpan<DrawVertexUV2DColor> vertices);
+
         OwnedTexture LoadTextureFromPNGStream(Stream stream, string? name = null,
             TextureLoadParameters? loadParams = null);
 
@@ -92,7 +99,7 @@ namespace Robust.Client.Graphics
             where T : unmanaged, IPixel<T>;
 
         /// <summary>
-        /// Gets the clear color for the specified map viewport.
+        /// Gets the clear color for the specified map viewport, in sRGB.
         /// </summary>
         [Pure]
         Color GetClearColor(EntityUid mapUid);

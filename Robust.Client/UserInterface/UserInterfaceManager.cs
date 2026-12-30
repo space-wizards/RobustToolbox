@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Robust.Client.GameStates;
 using Robust.Client.Graphics;
 using Robust.Client.Input;
 using Robust.Client.ResourceManagement;
@@ -34,6 +35,7 @@ namespace Robust.Client.UserInterface
         /// </summary>
         public static readonly Type XamlHotReloadWarmupType = typeof(DropDownDebugConsole);
 
+        [Dependency] private IClientGameStateManager _gameState = default!;
         [Dependency] private IDependencyCollection _rootDependencies = default!;
         [Dependency] private IInputManager _inputManager = default!;
         [Dependency] private IFontManager _fontManager = default!;
@@ -108,6 +110,9 @@ namespace Robust.Client.UserInterface
 
         public void Initialize()
         {
+            if (_gameState is ClientGameStateManager gameState)
+                gameState.OnStateError += OnStateError;
+
             _dependencies = new DependencyCollection(_rootDependencies);
             _configurationManager.OnValueChanged(CVars.DisplayUIScale, _uiScaleChanged, true);
 #if DEBUG
@@ -144,6 +149,11 @@ namespace Robust.Client.UserInterface
             _initThemes();
 
             _stylesheet = new DefaultStylesheet(_resourceCache, this).Stylesheet;
+        }
+
+        private void OnStateError()
+        {
+            DebugConsole.ShowWithoutGrab();
         }
 
         private void _uiObeyUpdateLimitsChanged(bool newValue, in CVarChangeInfo info)
@@ -360,6 +370,40 @@ namespace Robust.Client.UserInterface
         }
 
         public void RenderControl(IRenderHandle renderHandle, ref int total, Control control, Vector2i position, Color modulate,
+            UIBox2i? scissorBox, Matrix3x2 coordinateTransform)
+        {
+            if (!_clyde.DebugGroupsEnabled || !HasDebugGroup(control))
+            {
+                RenderControlCore(renderHandle, ref total, control, position, modulate, scissorBox, coordinateTransform);
+                return;
+            }
+
+            var type = control.GetType().Name;
+            _clyde.PushDebugGroup(control.Name == null || control.Name == type ? type : $"{control.Name} ({type})");
+            try
+            {
+                RenderControlCore(renderHandle, ref total, control, position, modulate, scissorBox, coordinateTransform);
+            }
+            finally
+            {
+                _clyde.PopDebugGroup();
+            }
+        }
+        private bool HasDebugGroup(Control control)
+        {
+            if (control is UIWidget)
+                return true;
+
+            // The layers themselves don't draw anything, so group what's in them instead.
+            return control.Parent is UIRoot ? !IsLayer(control) : IsLayer(control.Parent);
+
+            bool IsLayer(Control? layer)
+            {
+                return layer != null && (layer == StateRoot || layer == ScreenRoot || layer == WindowRoot);
+            }
+        }
+
+        private void RenderControlCore(IRenderHandle renderHandle, ref int total, Control control, Vector2i position, Color modulate,
             UIBox2i? scissorBox, Matrix3x2 coordinateTransform)
         {
             if (!control.Visible)

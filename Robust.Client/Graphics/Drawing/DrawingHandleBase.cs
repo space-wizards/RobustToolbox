@@ -116,10 +116,9 @@ namespace Robust.Client.Graphics
 
         private void PadVerticesV2(ReadOnlySpan<Vector2> input, Span<DrawVertexUV2DColor> output, Color color)
         {
-            Color colorLinear = Color.FromSrgb(color);
             for (var i = 0; i < output.Length; i++)
             {
-                output[i] = new DrawVertexUV2DColor(input[i], new Vector2(0.5f, 0.5f), colorLinear);
+                output[i] = new DrawVertexUV2DColor(input[i], new Vector2(0.5f, 0.5f), color);
             }
         }
 
@@ -166,10 +165,9 @@ namespace Robust.Client.Graphics
 
         private void PadVerticesUV(ReadOnlySpan<DrawVertexUV2D> input, Span<DrawVertexUV2DColor> output, Color color)
         {
-            Color colorLinear = Color.FromSrgb(color);
             for (var i = 0; i < output.Length; i++)
             {
-                output[i] = new DrawVertexUV2DColor(input[i], colorLinear);
+                output[i] = new DrawVertexUV2DColor(input[i], color);
             }
         }
 
@@ -196,6 +194,21 @@ namespace Robust.Client.Graphics
         public abstract void DrawPrimitives(DrawPrimitiveTopology primitiveTopology, Texture texture,
             ReadOnlySpan<ushort> indices,
             ReadOnlySpan<DrawVertexUV2DColor> vertices);
+
+        /// <summary>
+        ///     Draws a range of indices from a primitive buffer using the current shader and transform.
+        ///     Vertex colors are used directly, ignoring <see cref="Modulate"/>.
+        /// </summary>
+        /// <param name="primitiveTopology">The topology of the primitives to draw.</param>
+        /// <param name="texture">The texture to render with.</param>
+        /// <param name="buffer">The geometry to draw.</param>
+        /// <param name="startIndex">The zero-based index offset, in elements.</param>
+        /// <param name="indexCount">The number of indices to draw.</param>
+        public virtual void DrawPrimitives(DrawPrimitiveTopology primitiveTopology, Texture texture,
+            PrimitiveBuffer buffer, int startIndex, int indexCount)
+        {
+            throw new NotSupportedException();
+        }
 
         [DebuggerStepThrough]
         protected void CheckDisposed()
@@ -231,7 +244,7 @@ namespace Robust.Client.Graphics
     }
 
     /// <summary>
-    ///     2D Vertex that contains position and UV coordinates, and a modulation colour (Linear!!!)
+    ///     2D Vertex that contains position and UV coordinates, and a modulation colour (sRGB, the vertex shader converts it to linear).
     ///     NOTE: This is directly cast into Clyde Vertex2D!!!!
     /// </summary>
     [StructLayout(LayoutKind.Sequential)]
@@ -243,13 +256,13 @@ namespace Robust.Client.Graphics
 
         /// <summary>
         ///     Modulation colour for this vertex.
-        ///     Note that this color is in linear space.
+        ///     Note that this color is in sRGB, the vertex shader converts it to linear.
         /// </summary>
         public Color Color;
 
         /// <param name="position">The location.</param>
         /// <param name="uv">The texture coordinate.</param>
-        /// <param name="col">Modulation colour (In linear space, use Color.FromSrgb if needed)</param>
+        /// <param name="col">Modulation colour (in sRGB)</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public DrawVertexUV2DColor(Vector2 position, Vector2 uv, Color col)
         {
@@ -259,7 +272,7 @@ namespace Robust.Client.Graphics
         }
 
         /// <param name="position">The location.</param>
-        /// <param name="col">Modulation colour (In linear space, use Color.FromSrgb if needed)</param>
+        /// <param name="col">Modulation colour (in sRGB)</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public DrawVertexUV2DColor(Vector2 position, Color col)
         {
@@ -269,7 +282,7 @@ namespace Robust.Client.Graphics
         }
 
         /// <param name="b">The existing position/UV pair.</param>
-        /// <param name="col">Modulation colour (In linear space, use Color.FromSrgb if needed)</param>
+        /// <param name="col">Modulation colour (in sRGB)</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public DrawVertexUV2DColor(DrawVertexUV2D b, Color col)
         {

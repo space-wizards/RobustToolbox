@@ -141,7 +141,7 @@ internal sealed partial class UserInterfaceManager
 
             foreach (var root in _roots)
             {
-                if (root.Window != _clyde.MainWindow)
+                if (root.Window != _clyde.MainWindow && root.Window.IsVisible)
                 {
                     using var _ = _prof.Group("Window");
                     _prof.WriteValue("ID", ProfData.Int32((int) root.Window.Id));
@@ -160,6 +160,7 @@ internal sealed partial class UserInterfaceManager
 
         void DoRender(WindowRoot root)
         {
+            _clyde.PushDebugGroup(root.Window == _clyde.MainWindow ? "Main window" : "Secondary window");
             try
             {
                 var total = 0;
@@ -175,6 +176,10 @@ internal sealed partial class UserInterfaceManager
             {
                 _sawmillUI.Error($"Caught exception while trying to draw a UI element: {root}");
                 _runtime.LogException(e, nameof(UserInterfaceManager));
+            }
+            finally
+            {
+                _clyde.PopDebugGroup();
             }
         }
     }

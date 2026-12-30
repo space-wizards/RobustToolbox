@@ -67,12 +67,17 @@ public interface IFileDialogManager
     /// Null if the user canceled the action.
     /// </returns>
     /// <param name="truncate">Should we truncate an existing file to 0-size then write or append.</param>
+    /// <param name="appendExtension">
+    /// Should we append the first extension of the selected filter if the file name does not match any filter.
+    /// Ignored if the extension contains anything other than ASCII letters, digits, '_', '-' or '.'.
+    /// </param>
     /// <inheritdoc cref = "GetFileAndName"/>
     Task<(Stream fileStream, bool alreadyExisted)?> SaveFile(
         FileDialogFilters? filters = null,
         bool truncate = true,
         FileAccess access = FileAccess.ReadWrite,
-        FileShare share = FileShare.None);
+        FileShare share = FileShare.None,
+        bool appendExtension = false);
 }
 
 /// <summary>
@@ -80,6 +85,6 @@ public interface IFileDialogManager
 /// </summary>
 internal interface IFileDialogManagerImplementation
 {
-    Task<string?> OpenFile(FileDialogFilters? filters);
-    Task<string?> SaveFile(FileDialogFilters? filters);
+    Task<(string? Path, int FilterIndex)> OpenFile(FileDialogFilters? filters);
+    Task<(string? Path, int FilterIndex)> SaveFile(FileDialogFilters? filters);
 }

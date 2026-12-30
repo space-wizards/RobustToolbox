@@ -102,16 +102,11 @@ internal abstract partial class ViewVariablesManager
         if (segments.Length > 1)
             return null;
 
-        if (segments.Length == 1
-            && NetEntity.TryParse(segments[0], out var uNet)
-            && _entMan.TryGetEntity(uNet, out var u)
-            && _entMan.EntityExists(u))
-        {
-            return null;
-        }
+        var ents = _entMan.GetEntities().Select(uid => uid.ToString());
+        if (segments.Length == 1)
+            ents = ents.Where(uid => uid.StartsWith(segments[0], StringComparison.InvariantCultureIgnoreCase));
 
-        return _entMan.GetEntities()
-            .Select(uid => uid.ToString());
+        return ents.Take(_config.GetCVar(CVars.ToolshedPrototypesAutocompleteLimit));
     }
 
 

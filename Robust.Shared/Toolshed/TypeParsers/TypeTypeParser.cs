@@ -64,6 +64,9 @@ public sealed partial class TypeTypeParser : TypeParser<Type>
         {
             foreach (var exported in mod.ExportedTypes)
             {
+                if (exported.IsByRefLike)
+                    continue;
+
                 var name = exported.Name;
                 if (_ambiguousTypes.Contains(name))
                     continue;
@@ -80,6 +83,24 @@ public sealed partial class TypeTypeParser : TypeParser<Type>
     }
 
     public override bool TryParse(ParserContext ctx, [NotNullWhen(true)] out Type? result)
+    {
+        if (!ctx.TryEnterNested())
+        {
+            result = null;
+            return false;
+        }
+
+        try
+        {
+            return TryParseInner(ctx, out result);
+        }
+        finally
+        {
+            ctx.ExitNested();
+        }
+    }
+
+    private bool TryParseInner(ParserContext ctx, [NotNullWhen(true)] out Type? result)
     {
         var firstWord = ctx.GetWord(Rune.IsLetterOrDigit);
         if (firstWord is null)
@@ -135,7 +156,17 @@ public sealed partial class TypeTypeParser : TypeParser<Type>
                 return false;
             }
 
-            ty = ty.MakeGenericType(args);
+            try
+            {
+                ty = ty.MakeGenericType(args);
+            }
+            catch (ArgumentException)
+            {
+                // Generic constraint violation.
+                ctx.Error = new UnknownType(firstWord);
+                result = null;
+                return false;
+            }
         }
 
         if (ctx.EatMatch('['))

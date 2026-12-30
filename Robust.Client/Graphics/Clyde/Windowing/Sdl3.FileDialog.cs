@@ -13,34 +13,36 @@ internal partial class Clyde
 {
     private sealed partial class Sdl3WindowingImpl : IFileDialogManagerImplementation
     {
-        public async Task<string?> OpenFile(FileDialogFilters? filters)
+        public async Task<(string? Path, int FilterIndex)> OpenFile(FileDialogFilters? filters)
         {
             return await ShowFileDialogOfType(SDL.SDL_FILEDIALOG_OPENFILE, filters);
         }
 
-        public async Task<string?> SaveFile(FileDialogFilters? filters)
+        public async Task<(string? Path, int FilterIndex)> SaveFile(FileDialogFilters? filters)
         {
             return await ShowFileDialogOfType(SDL.SDL_FILEDIALOG_SAVEFILE, filters);
         }
 
-        private unsafe Task<string?> ShowFileDialogOfType(int type, FileDialogFilters? filters)
+        private unsafe Task<(string? Path, int FilterIndex)> ShowFileDialogOfType(int type, FileDialogFilters? filters)
         {
             var props = SDL.SDL_CreateProperties();
 
             SDL.SDL_DialogFileFilter* filtersAlloc = null;
-            if (filters != null)
+            // Content can implement these lists, so only read them once.
+            var groups = filters?.Groups.Select(ConvertFilterGroup).ToArray();
+            if (groups != null)
             {
                 filtersAlloc = (SDL.SDL_DialogFileFilter*)NativeMemory.Alloc(
-                    (UIntPtr)filters.Groups.Count,
+                    (UIntPtr)groups.Length,
                     (UIntPtr)sizeof(SDL.SDL_DialogFileFilter));
 
-                SDL.SDL_SetNumberProperty(props, SDL.SDL_PROP_FILE_DIALOG_NFILTERS_NUMBER, filters.Groups.Count);
+                SDL.SDL_SetNumberProperty(props, SDL.SDL_PROP_FILE_DIALOG_NFILTERS_NUMBER, groups.Length);
                 SDL.SDL_SetPointerProperty(props, SDL.SDL_PROP_FILE_DIALOG_FILTERS_POINTER, (nint)filtersAlloc);
 
                 // All these mallocs aren't gonna win any performance awards, but oh well.
-                for (var i = 0; i < filters.Groups.Count; i++)
+                for (var i = 0; i < groups.Length; i++)
                 {
-                    var (name, pattern) = ConvertFilterGroup(filters.Groups[i]);
+                    var (name, pattern) = groups[i];
                     filtersAlloc[i].name = StringToNative(name);
                     filtersAlloc[i].pattern = StringToNative(pattern);
                 }
@@ -56,7 +58,7 @@ internal partial class Clyde
 
             if (filtersAlloc != null)
             {
-                for (var i = 0; i < filters!.Groups.Count; i++)
+                for (var i = 0; i < groups!.Length; i++)
                 {
                     var filter = filtersAlloc[i];
                     NativeMemory.Free(filter.name);
@@ -87,9 +89,9 @@ internal partial class Clyde
             return (name, pattern);
         }
 
-        private unsafe Task<string?> ShowFileDialogWithProperties(int type, uint properties)
+        private unsafe Task<(string? Path, int FilterIndex)> ShowFileDialogWithProperties(int type, uint properties)
         {
-            var tcs = new TaskCompletionSource<string?>();
+            var tcs = new TaskCompletionSource<(string? Path, int FilterIndex)>();
 
             var gcHandle = GCHandle.Alloc(new FileDialogState
             {
@@ -117,19 +119,19 @@ internal partial class Clyde
             {
                 // Error
                 state.Parent._sawmill.Error("File dialog failed: {error}", SDL.SDL_GetError());
-                state.Tcs.SetResult(null);
+                state.Tcs.SetResult((null, -1));
                 return;
             }
 
             // Handles null (cancelled/none selected) transparently.
             var str = Marshal.PtrToStringUTF8((nint) filelist[0]);
-            state.Tcs.SetResult(str);
+            state.Tcs.SetResult((str, filter));
         }
 
         private sealed class FileDialogState
         {
             public required Sdl3WindowingImpl Parent;
-            public required TaskCompletionSource<string?> Tcs;
+            public required TaskCompletionSource<(string? Path, int FilterIndex)> Tcs;
         }
     }
 }

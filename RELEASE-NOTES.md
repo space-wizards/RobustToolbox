@@ -18,7 +18,7 @@ Don't change the format without looking at the script!
 
 ### Bugfixes
 
-*None yet*
+* XAML compile diagnostics (such as unresolved xmlns prefixes) now include the `.xaml` file path when MSBuild reports them.
 
 ### Other
 
@@ -46,6 +46,7 @@ END TEMPLATE-->
 
 ### Bugfixes
 
+* XAML compile diagnostics (such as unresolved xmlns prefixes) now include the `.xaml` file path when MSBuild reports them.
 * Fix PVS disconnections not being cleared.
 * Fix body inertia losing precision for fixtures far from the body origin e.g. grid chunks.
 * Fixed a server crash when a player disconnects while the PVS data of deleted entities is still being cleared.

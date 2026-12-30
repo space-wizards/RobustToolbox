@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../MSBuild/Robust.Engine.props" />
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <SkipRobustAnalyzer>true</SkipRobustAnalyzer>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Fixtures/**" />
+    <None Include="Fixtures/**" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Build.Framework" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+    <PackageReference Include="NUnit.Analyzers" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Robust.Xaml/Robust.Xaml.csproj" />
+    <ProjectReference Include="Fixtures/UnresolvedNamespace/UnresolvedNamespace.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="../MSBuild/Robust.Properties.targets" />
+</Project>

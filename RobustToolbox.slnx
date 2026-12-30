@@ -151,4 +151,5 @@
     <BuildType Solution="DebugOpt|*" Project="Debug" />
     <BuildType Solution="Tools|*" Project="Release" />
   </Project>
+  <Project Path="Robust.Xaml.Tests/Robust.Xaml.Tests.csproj" />
 </Solution>

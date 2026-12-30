@@ -87,14 +87,19 @@ internal partial class XamlAotCompiler
     {
         var asm = typeSystem.TargetAssemblyDefinition!;
         var embrsc = new EmbeddedResources(asm);
+        string? currentResourceFilePath = null;
 
         void LogDiagnostic(XamlDiagnostic diagnostic)
         {
+            var diagnosticFile = diagnostic.Document;
+            if (string.IsNullOrEmpty(diagnosticFile))
+                diagnosticFile = currentResourceFilePath ?? "";
+
             if (diagnostic.Severity == XamlDiagnosticSeverity.Warning)
             {
                 engine.LogWarningEvent(new BuildWarningEventArgs("Xaml",
                     diagnostic.Code,
-                    diagnostic.Document ?? "",
+                    diagnosticFile,
                     diagnostic.LineNumber ?? 0,
                     diagnostic.LinePosition ?? 0,
                     diagnostic.LineNumber ?? 0,
@@ -107,7 +112,7 @@ internal partial class XamlAotCompiler
             {
                 engine.LogErrorEvent(new BuildErrorEventArgs("Xaml",
                     diagnostic.Code,
-                    diagnostic.Document ?? "",
+                    diagnosticFile,
                     diagnostic.LineNumber ?? 0,
                     diagnostic.LinePosition ?? 0,
                     diagnostic.LineNumber ?? 0,
@@ -138,6 +143,7 @@ internal partial class XamlAotCompiler
 
             foreach (var res in group.Resources.Where(CheckXamlName))
             {
+                currentResourceFilePath = res.FilePath;
                 try
                 {
                     engine.LogMessage($"XAMLIL: {res.Name} -> {res.Uri}", MessageImportance.Low);
@@ -202,6 +208,10 @@ internal partial class XamlAotCompiler
                 {
                     engine.LogErrorEvent(new BuildErrorEventArgs("XAMLIL", "", res.FilePath, 0, 0, 0, 0,
                         $"{res.FilePath}: {e.Message}", "", "CompileRobustXaml"));
+                }
+                finally
+                {
+                    currentResourceFilePath = null;
                 }
                 res.Remove();
             }

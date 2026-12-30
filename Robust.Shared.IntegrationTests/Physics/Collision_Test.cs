@@ -96,7 +96,8 @@ internal sealed class Collision_Test
         Assert.That(Math.Abs(polygon2.Centroid.Y - center.Y), Is.LessThan(absTol + relTol * Math.Abs(center.Y)));
 
         const float mass = 4.0f * hx * hy;
-        var inertia = (mass / 3.0f) * (hx * hx + hy * hy) + mass * Vector2.Dot(center, center);
+        // About the centroid
+        var inertia = (mass / 3.0f) * (hx * hx + hy * hy);
 
         var massData1 = FixtureSystem.GetMassData(polygon1, 1f);
 

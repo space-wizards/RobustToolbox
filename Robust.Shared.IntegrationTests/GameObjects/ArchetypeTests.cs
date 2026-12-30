@@ -187,7 +187,7 @@ internal sealed partial class ArchetypeTests
         {
             args.Count++;
             if (Mode == TestMode.Delete)
-                EntityManager.DeleteEntity(uid);
+                Del(uid);
         }
 
         private void OnOrderedA(EntityUid uid, ArchAComponent comp, ref ArchOrderedTestEvent args)
@@ -207,13 +207,13 @@ internal sealed partial class ArchetypeTests
             switch (Mode)
             {
                 case TestMode.RemoveOther:
-                    EntityManager.RemoveComponent(uid, removeOther);
+                    RemComp(uid, removeOther);
                     break;
                 case TestMode.AddCu:
-                    EntityManager.EnsureComponent<ArchCComponent>(uid);
+                    EnsureComp<ArchCComponent>(uid);
                     break;
                 case TestMode.Delete:
-                    EntityManager.DeleteEntity(uid);
+                    Del(uid);
                     break;
             }
         }

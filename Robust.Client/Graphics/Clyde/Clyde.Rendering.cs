@@ -295,6 +295,14 @@ namespace Robust.Client.Graphics.Clyde
                         CheckGlError();
                         break;
 
+                    case RenderCommandType.PushDebugGroup:
+                        EmitPushDebugGroup(_queuedDebugGroupNames[command.PushDebugGroup.NameIndex]);
+                        break;
+
+                    case RenderCommandType.PopDebugGroup:
+                        EmitPopDebugGroup();
+                        break;
+
                     default:
                         throw new ArgumentOutOfRangeException();
                 }
@@ -305,7 +313,7 @@ namespace Robust.Client.Graphics.Clyde
         {
             var loadedTexture = _loadedTextures[command.TextureId];
 
-            BindVertexArray(BatchVAO.Handle);
+            BindVertexArray(command.VertexArray);
             CheckGlError();
 
             var (program, loaded) = ActivateShaderInstance(command.ShaderInstance);
@@ -434,7 +442,7 @@ namespace Robust.Client.Graphics.Clyde
             }
 
             ProcessRenderCommands();
-            _queuedRenderCommands.Clear();
+            ClearQueuedRenderCommands();
         }
 
         private void SetScissorFull(UIBox2i? state)
@@ -968,19 +976,7 @@ namespace Robust.Client.Graphics.Clyde
 
             BatchVertexIndex += vertices.Length;
 
-            ref var command = ref AllocRenderCommand(RenderCommandType.DrawBatch);
-
-            command.DrawBatch.Indexed = true;
-            command.DrawBatch.StartIndex = BatchIndexIndex;
-            command.DrawBatch.PrimitiveType = MapDrawToBatchPrimitiveType(primitiveTopology);
-            command.DrawBatch.TextureId = textureId;
-            command.DrawBatch.ShaderInstance = _queuedShader;
-
-            command.DrawBatch.Count = indices.Length;
-            command.DrawBatch.ModelMatrix = _currentMatrixModel;
-
-            _debugStats.LastBatches += 1;
-            _debugStats.LastClydeDrawCalls += 1;
+            QueuePrimitives(primitiveTopology, textureId, BatchVAO.Handle, true, BatchIndexIndex, indices.Length);
             BatchIndexIndex += indices.Length;
         }
 
@@ -994,20 +990,26 @@ namespace Robust.Client.Graphics.Clyde
 
             vertices.CopyTo(BatchVertexData.AsSpan(BatchVertexIndex));
 
-            ref var command = ref AllocRenderCommand(RenderCommandType.DrawBatch);
+            QueuePrimitives(primitiveTopology, textureId, BatchVAO.Handle, false, BatchVertexIndex, vertices.Length);
+            BatchVertexIndex += vertices.Length;
+        }
 
-            command.DrawBatch.Indexed = false;
-            command.DrawBatch.StartIndex = BatchVertexIndex;
-            command.DrawBatch.PrimitiveType = MapDrawToBatchPrimitiveType(primitiveTopology);
+        private void QueuePrimitives(DrawPrimitiveTopology topology, ClydeHandle textureId, uint vertexArray,
+            bool indexed, int start, int count)
+        {
+            var primitiveType = MapDrawToBatchPrimitiveType(topology);
+            ref var command = ref AllocRenderCommand(RenderCommandType.DrawBatch);
+            command.DrawBatch.VertexArray = vertexArray;
+            command.DrawBatch.Indexed = indexed;
+            command.DrawBatch.StartIndex = start;
+            command.DrawBatch.PrimitiveType = primitiveType;
             command.DrawBatch.TextureId = textureId;
             command.DrawBatch.ShaderInstance = _queuedShader;
-
-            command.DrawBatch.Count = vertices.Length;
+            command.DrawBatch.Count = count;
             command.DrawBatch.ModelMatrix = _currentMatrixModel;
 
             _debugStats.LastBatches += 1;
             _debugStats.LastClydeDrawCalls += 1;
-            BatchVertexIndex += vertices.Length;
         }
 
         private static BatchPrimitiveType MapDrawToBatchPrimitiveType(DrawPrimitiveTopology topology)
@@ -1172,6 +1174,7 @@ namespace Robust.Client.Graphics.Clyde
 
             ref var command = ref AllocRenderCommand(RenderCommandType.DrawBatch);
 
+            command.DrawBatch.VertexArray = BatchVAO.Handle;
             command.DrawBatch.Indexed = indexed;
             command.DrawBatch.StartIndex = metaData.StartIndex;
             command.DrawBatch.PrimitiveType = metaData.PrimitiveType;
@@ -1288,7 +1291,7 @@ namespace Robust.Client.Graphics.Clyde
         {
             BatchVertexIndex = 0;
             BatchIndexIndex = 0;
-            _queuedRenderCommands.Clear();
+            ClearQueuedRenderCommands();
             _currentViewport = null;
             _lightingReady = false;
             DrawSetModelTransform(Matrix3x2.Identity);
@@ -1361,12 +1364,14 @@ namespace Robust.Client.Graphics.Clyde
             [FieldOffset(4)] public RenderCommandRenderTarget RenderTarget;
             [FieldOffset(4)] public RenderCommandViewport Viewport;
             [FieldOffset(4)] public RenderCommandClear Clear;
+            [FieldOffset(4)] public RenderCommandPushDebugGroup PushDebugGroup;
         }
 
         private struct RenderCommandDrawBatch
         {
             public ClydeHandle TextureId;
             public ClydeHandle ShaderInstance;
+            public uint VertexArray;
 
             public int StartIndex;
             public int Count;
@@ -1408,6 +1413,11 @@ namespace Robust.Client.Graphics.Clyde
             public ClearBufferMask Mask;
         }
 
+        private struct RenderCommandPushDebugGroup
+        {
+            public int NameIndex;
+        }
+
         private enum RenderCommandType : byte
         {
             DrawBatch,
@@ -1421,22 +1431,10 @@ namespace Robust.Client.Graphics.Clyde
             Scissor,
             RenderTarget,
 
-            Clear
-        }
+            Clear,
 
-        private struct PopDebugGroup : IDisposable
-        {
-            private readonly Clyde _clyde;
-
-            public PopDebugGroup(Clyde clyde)
-            {
-                _clyde = clyde;
-            }
-
-            public void Dispose()
-            {
-                _clyde.PopDebugGroupMaybe();
-            }
+            PushDebugGroup,
+            PopDebugGroup
         }
 
         private readonly struct BatchMetaData

@@ -1,7 +1,6 @@
 using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.Linq;
 using Robust.Shared.IoC;
 using Robust.Shared.Serialization.Manager;
 using Robust.Shared.Serialization.Manager.Attributes;
@@ -16,11 +15,13 @@ namespace Robust.Shared.Serialization.TypeSerializers.Implementations.Generic
     public sealed class HashSetSerializer<T> :
         BaseTypeSerializer,
         ITypeSerializer<HashSet<T>, SequenceDataNode>,
-        ITypeSerializer<FrozenSet<T>, SequenceDataNode>,
         ITypeSerializer<ImmutableHashSet<T>, SequenceDataNode>,
+        ITypeSerializer<FrozenSet<T>, SequenceDataNode>,
+        ITypeSerializer<IReadOnlySet<T>, SequenceDataNode>,
         ITypeCopier<HashSet<T>>,
         ITypeCopyCreator<ImmutableHashSet<T>>,
-        ITypeCopyCreator<FrozenSet<T>>
+        ITypeCopyCreator<FrozenSet<T>>,
+        ITypeCopyCreator<IReadOnlySet<T>>
     {
         #region Read
 
@@ -32,6 +33,23 @@ namespace Robust.Shared.Serialization.TypeSerializers.Implementations.Generic
             ISerializationManager.InstantiationDelegate<HashSet<T>>? instanceProvider)
         {
             var set = instanceProvider != null ? instanceProvider() : new HashSet<T>(node.Sequence.Count);
+
+            foreach (var dataNode in node.Sequence)
+            {
+                set.Add(serializationManager.Read<T>(dataNode, hookCtx, context));
+            }
+
+            return set;
+        }
+
+        IReadOnlySet<T> ITypeReader<IReadOnlySet<T>, SequenceDataNode>.Read(ISerializationManager serializationManager,
+            SequenceDataNode node,
+            IDependencyCollection dependencies,
+            SerializationHookContext hookCtx,
+            ISerializationContext? context,
+            ISerializationManager.InstantiationDelegate<IReadOnlySet<T>>? instanceProvider)
+        {
+            var set = new HashSet<T>(node.Sequence.Count);
 
             foreach (var dataNode in node.Sequence)
             {
@@ -103,6 +121,12 @@ namespace Robust.Shared.Serialization.TypeSerializers.Implementations.Generic
             return Validate(serializationManager, node, context);
         }
 
+        ValidationNode ITypeValidator<IReadOnlySet<T>, SequenceDataNode>.Validate(ISerializationManager serializationManager,
+            SequenceDataNode node, IDependencyCollection dependencies, ISerializationContext? context)
+        {
+            return Validate(serializationManager, node, context);
+        }
+
         ValidationNode Validate(ISerializationManager serializationManager, SequenceDataNode node,
             ISerializationContext? context)
         {
@@ -134,6 +158,13 @@ namespace Robust.Shared.Serialization.TypeSerializers.Implementations.Generic
         }
 
         public DataNode Write(ISerializationManager serializationManager, HashSet<T> value,
+            IDependencyCollection dependencies, bool alwaysWrite = false,
+            ISerializationContext? context = null)
+        {
+            return WriteInternal(serializationManager, value, value.Count, alwaysWrite, context);
+        }
+
+        public DataNode Write(ISerializationManager serializationManager, IReadOnlySet<T> value,
             IDependencyCollection dependencies, bool alwaysWrite = false,
             ISerializationContext? context = null)
         {
@@ -174,6 +205,19 @@ namespace Robust.Shared.Serialization.TypeSerializers.Implementations.Generic
         }
 
         public ImmutableHashSet<T> CreateCopy(ISerializationManager serializationManager, ImmutableHashSet<T> source,
+            IDependencyCollection dependencies, SerializationHookContext hookCtx, ISerializationContext? context = null)
+        {
+            var target = new HashSet<T>(source.Count);
+
+            foreach (var val in source)
+            {
+                target.Add(serializationManager.CreateCopy(val, hookCtx, context));
+            }
+
+            return target.ToImmutableHashSet();
+        }
+
+        public IReadOnlySet<T> CreateCopy(ISerializationManager serializationManager, IReadOnlySet<T> source,
             IDependencyCollection dependencies, SerializationHookContext hookCtx, ISerializationContext? context = null)
         {
             var target = new HashSet<T>(source.Count);

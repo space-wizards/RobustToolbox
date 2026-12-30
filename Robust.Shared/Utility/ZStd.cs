@@ -108,6 +108,9 @@ internal sealed class ZStdException : Exception
 
 public sealed unsafe class ZStdCompressionContext : IDisposable
 {
+    // Native contexts aren't thread safe, and must not be freed while in use.
+    private readonly object _lock = new();
+
     public ZSTD_CCtx* Context { get; private set; }
 
     private bool Disposed => Context == null;
@@ -119,18 +122,22 @@ public sealed unsafe class ZStdCompressionContext : IDisposable
 
     public void SetParameter(ZSTD_cParameter parameter, int value)
     {
-        CheckDisposed();
+        lock (_lock)
+        {
+            CheckDisposed();
 
-        ZSTD_CCtx_setParameter(Context, parameter, value);
+            ZSTD_CCtx_setParameter(Context, parameter, value);
+        }
     }
 
     public int Compress(Span<byte> destination, ReadOnlySpan<byte> source, int compressionLevel = ZSTD_CLEVEL_DEFAULT)
     {
-        CheckDisposed();
-
+        lock (_lock)
         fixed (byte* dst = destination)
         fixed (byte* src = source)
         {
+            CheckDisposed();
+
             var ret = ZSTD_compressCCtx(
                 Context,
                 dst, (nuint)destination.Length,
@@ -144,11 +151,12 @@ public sealed unsafe class ZStdCompressionContext : IDisposable
 
     public int Compress2(Span<byte> destination, ReadOnlySpan<byte> source)
     {
-        CheckDisposed();
-
+        lock (_lock)
         fixed (byte* dst = destination)
         fixed (byte* src = source)
         {
+            CheckDisposed();
+
             var ret = ZSTD_compress2(
                 Context,
                 dst, (nuint)destination.Length,
@@ -159,6 +167,18 @@ public sealed unsafe class ZStdCompressionContext : IDisposable
         }
     }
 
+    internal nuint CompressStream(ZSTD_outBuffer* output, ZSTD_inBuffer* input, ZSTD_EndDirective directive)
+    {
+        lock (_lock)
+        {
+            CheckDisposed();
+
+            var ret = ZSTD_compressStream2(Context, output, input, directive);
+            ZStdException.ThrowIfError(ret);
+            return ret;
+        }
+    }
+
     ~ZStdCompressionContext()
     {
         Dispose();
@@ -166,11 +186,15 @@ public sealed unsafe class ZStdCompressionContext : IDisposable
 
     public void Dispose()
     {
-        if (Disposed)
-            return;
+        lock (_lock)
+        {
+            if (Disposed)
+                return;
 
-        ZSTD_freeCCtx(Context);
-        Context = null;
+            ZSTD_freeCCtx(Context);
+            Context = null;
+        }
+
         GC.SuppressFinalize(this);
     }
 
@@ -187,6 +211,8 @@ public sealed class ZStdDecompressStream : Stream
     private readonly bool _ownStream;
     private readonly unsafe ZSTD_DCtx* _ctx;
     private readonly byte[] _buffer;
+    // Protects the native context and buffer state. Not held while reading from the base stream.
+    private readonly object _lock = new();
     private int _bufferPos;
     private int _bufferSize;
     private bool _disposed;
@@ -201,11 +227,14 @@ public sealed class ZStdDecompressStream : Stream
 
     protected override unsafe void Dispose(bool disposing)
     {
-        if (_disposed)
-            return;
+        lock (_lock)
+        {
+            if (_disposed)
+                return;
 
-        _disposed = true;
-        ZSTD_freeDCtx(_ctx);
+            _disposed = true;
+            ZSTD_freeDCtx(_ctx);
+        }
 
         if (disposing)
         {
@@ -233,19 +262,67 @@ public sealed class ZStdDecompressStream : Stream
         return Read(buf) == 0 ? -1 : buf[0];
     }
 
-    public override unsafe int Read(Span<byte> buffer)
+    public override int Read(Span<byte> buffer)
     {
         ThrowIfDisposed();
         do
         {
-            if (_bufferSize == 0 || _bufferPos == _bufferSize)
+            if (_bufferPos == _bufferSize)
             {
-                _bufferPos = 0;
-                _bufferSize = _baseStream.Read(_buffer);
-
-                if (_bufferSize == 0)
+                var read = _baseStream.Read(_buffer);
+                if (read == 0)
                     return 0;
+
+                SetInput(read);
             }
+
+            var ret = DecompressChunk(buffer);
+            if (ret > 0)
+                return ret;
+        } while (true);
+    }
+
+    public override async ValueTask<int> ReadAsync(
+        Memory<byte> buffer,
+        CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        do
+        {
+            if (_bufferPos == _bufferSize)
+            {
+                var read = await _baseStream.ReadAsync(_buffer, cancellationToken);
+                if (read == 0)
+                    return 0;
+
+                SetInput(read);
+            }
+
+            var ret = DecompressChunk(buffer.Span);
+            if (ret > 0)
+                return ret;
+
+        } while (true);
+    }
+
+    private void SetInput(int size)
+    {
+        // Don't trust the base stream to not return garbage, this gets passed to native code.
+        if (size < 0 || size > _buffer.Length)
+            throw new IOException("Base stream returned an invalid read length.");
+
+        lock (_lock)
+        {
+            _bufferPos = 0;
+            _bufferSize = size;
+        }
+    }
+
+    private unsafe int DecompressChunk(Span<byte> buffer)
+    {
+        lock (_lock)
+        {
+            ThrowIfDisposed();
 
             fixed (byte* inputPtr = _buffer)
             fixed (byte* outputPtr = buffer)
@@ -257,54 +334,7 @@ public sealed class ZStdDecompressStream : Stream
                 _bufferPos = (int)inputBuf.pos;
                 ZStdException.ThrowIfError(ret);
 
-                if (outputBuf.pos > 0)
-                    return (int)outputBuf.pos;
-            }
-        } while (true);
-    }
-
-    public override async ValueTask<int> ReadAsync(
-        Memory<byte> buffer,
-        CancellationToken cancellationToken = default)
-    {
-        ThrowIfDisposed();
-        do
-        {
-            if (_bufferSize == 0 || _bufferPos == _bufferSize)
-            {
-                _bufferPos = 0;
-                _bufferSize = await _baseStream.ReadAsync(_buffer, cancellationToken);
-
-                if (_bufferSize == 0)
-                    return 0;
-            }
-
-            var ret = DecompressChunk(this, buffer.Span);
-            if (ret > 0)
-                return (int)ret;
-
-        } while (true);
-
-        static unsafe nuint DecompressChunk(ZStdDecompressStream stream, Span<byte> buffer)
-        {
-            fixed (byte* inputPtr = stream._buffer)
-            fixed (byte* outputPtr = buffer)
-            {
-                ZSTD_outBuffer outputBuf = default;
-                outputBuf.dst = outputPtr;
-                outputBuf.pos = 0;
-                outputBuf.size = (nuint)buffer.Length;
-                ZSTD_inBuffer inputBuf = default;
-                inputBuf.src = inputPtr;
-                inputBuf.pos = (nuint)stream._bufferPos;
-                inputBuf.size = (nuint)stream._bufferSize;
-
-                var ret = ZSTD_decompressStream(stream._ctx, &outputBuf, &inputBuf);
-
-                stream._bufferPos = (int)inputBuf.pos;
-                ZStdException.ThrowIfError(ret);
-
-                return outputBuf.pos;
+                return (int)outputBuf.pos;
             }
         }
     }
@@ -384,8 +414,7 @@ public sealed class ZStdCompressStream : Stream
 
             while (true)
             {
-                var err = ZSTD_compressStream2(Context.Context, &outBuf, &inBuf, directive);
-                ZStdException.ThrowIfError(err);
+                var err = Context.CompressStream(&outBuf, &inBuf, directive);
                 _bufferPos = (int)outBuf.pos;
 
                 _baseStream.Write(_buffer.AsSpan(0, (int)outBuf.pos));
@@ -441,8 +470,7 @@ public sealed class ZStdCompressStream : Stream
 
             while (true)
             {
-                var err = ZSTD_compressStream2(Context.Context, &outBuf, &inBuf, ZSTD_EndDirective.ZSTD_e_continue);
-                ZStdException.ThrowIfError(err);
+                Context.CompressStream(&outBuf, &inBuf, ZSTD_EndDirective.ZSTD_e_continue);
                 _bufferPos = (int)outBuf.pos;
 
                 if (inBuf.pos >= inBuf.size)
@@ -471,7 +499,7 @@ public sealed class ZStdCompressStream : Stream
     {
         base.Dispose(disposing);
 
-        if (_disposed)
+        if (Interlocked.Exchange(ref _disposed, true))
             return;
 
         if (disposing)
@@ -485,8 +513,6 @@ public sealed class ZStdCompressStream : Stream
             ArrayPool<byte>.Shared.Return(_buffer);
             Context.Dispose();
         }
-
-        _disposed = true;
     }
 
     private void ThrowIfDisposed()

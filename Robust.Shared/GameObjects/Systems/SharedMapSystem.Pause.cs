@@ -51,7 +51,13 @@ public abstract partial class SharedMapSystem
 
     internal void RecursiveSetPaused(EntityUid entity, bool paused)
     {
-        _meta.SetEntityPaused(entity, paused);
+        var meta = MetaData(entity);
+
+        // Contained entities stay in their containers on the client when they leave PVS. They need to stay paused until
+        // they re-enter, even if the map gets unpaused in the meantime.
+        if ((meta.Flags & MetaDataFlags.Detached) == 0)
+            _meta.SetEntityPaused(entity, paused, meta);
+
         foreach (var child in Transform(entity)._children)
         {
             RecursiveSetPaused(child, paused);

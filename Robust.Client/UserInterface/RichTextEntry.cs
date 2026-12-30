@@ -246,6 +246,11 @@ namespace Robust.Client.UserInterface
             entry.LineWidths.Clear();
             entry.LineWidths.Add(0);
 
+            // Unbalanced tags from word-wrap pass can leave it with cooked entries so reset it the same way DrawPass does.
+            context.Clear();
+            context.Font.Push(defaultFont);
+            context.Color.Push(entry._defaultColor);
+
             var globalBreakCounter = 0;
             var lineBreakIndex = 0;
             var currentLine = 0;

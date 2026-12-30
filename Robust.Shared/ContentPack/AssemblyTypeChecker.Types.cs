@@ -46,13 +46,16 @@ namespace Robust.Shared.ContentPack
             public readonly MType ReturnType;
             public readonly int GenericParameterCount;
             public readonly ImmutableArray<MType> ParameterTypes;
+            public readonly SignatureHeader Header;
 
             public MMemberRefMethod(MType parentType, string name, MType returnType,
-                int genericParameterCount, ImmutableArray<MType> parameterTypes) : base(parentType, name)
+                int genericParameterCount, ImmutableArray<MType> parameterTypes, SignatureHeader header = default)
+                : base(parentType, name)
             {
                 ReturnType = returnType;
                 GenericParameterCount = genericParameterCount;
                 ParameterTypes = parameterTypes;
+                Header = header;
             }
 
             public override string ToString()

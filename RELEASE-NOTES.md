@@ -35,7 +35,7 @@ END TEMPLATE-->
 
 ### Breaking changes
 
-*None yet*
+* `MassData.I` from `FixtureSystem.GetMassData` is now the inertia about the shape's centroid instead of the body origin.
 
 ### New features
 
@@ -43,7 +43,7 @@ END TEMPLATE-->
 
 ### Bugfixes
 
-*None yet*
+* Fix body inertia losing precision for fixtures far from the body origin e.g. grid chunks.
 
 ### Other
 

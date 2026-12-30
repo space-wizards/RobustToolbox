@@ -480,6 +480,8 @@ internal sealed partial class PvsSystem : EntitySystem
                 FreeSessionDataMemory(pvsSession);
             }
         }
+
+        _disconnected.Clear();
     }
 
     private WaitHandle? _sendTask;

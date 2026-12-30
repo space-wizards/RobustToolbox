@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
@@ -10,6 +11,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Network;
+using Robust.Shared.Network.Messages;
 using Robust.Shared.Player;
 using cIPlayerManager = Robust.Client.Player.IPlayerManager;
 using sIPlayerManager = Robust.Server.Player.IPlayerManager;
@@ -97,6 +99,28 @@ internal sealed class DisconnectTest : RobustIntegrationTest
         await client.WaitPost(() => cNetMan.ClientDisconnect(""));
         await server.WaitRunTicks(5);
         await client.WaitRunTicks(5);
+    }
+
+    [Test]
+    [TestOf(typeof(IntegrationNetManager))]
+    public async Task TestSendAfterDisconnect()
+    {
+        await using var pair = await StartConnectedPair();
+        var server = pair.Server;
+        var client = pair.Client;
+        await RunTicksSync(server, client, 10);
+
+        var channel = server.ResolveDependency<sIPlayerManager>().Sessions.Single().Channel;
+        await DisconnectClient(server, client);
+        Assert.That(channel.IsConnected, Is.False);
+
+        await server.WaitAssertion(() =>
+        {
+            var state = new MsgState();
+            Assert.DoesNotThrow(() => channel.SendMessage(state));
+            Assert.That(state.HasWritten, Is.False);
+            Assert.Throws<InvalidOperationException>(() => channel.SendMessage(new MsgConCmd()));
+        });
     }
 }
 

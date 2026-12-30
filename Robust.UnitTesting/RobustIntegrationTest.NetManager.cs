@@ -10,6 +10,7 @@ using Lidgren.Network;
 using Robust.Shared.Asynchronous;
 using Robust.Shared.IoC;
 using Robust.Shared.Network;
+using Robust.Shared.Network.Messages;
 using Robust.Shared.Player;
 using Robust.Shared.Serialization;
 using Robust.Shared.Timing;
@@ -265,7 +266,15 @@ namespace Robust.UnitTesting
                 var channel = (IntegrationNetChannel) recipient;
 
                 if (!channel.IsConnected)
+                {
+                    // PVS sends states async so the client may disconnect after PVS checks the channel.
+                    // We COULD put this in PVS but you still may rarely hit it. In this case we're just suppressing
+                    // an exception that we know doesn't really matter.
+                    if (message is MsgState)
+                        return;
+
                     throw new InvalidOperationException("Channel is not connected!");
+                }
 
                 channel.OtherChannel.TryWrite(SerializeNetMessage(message, channel.RemoteUid));
             }

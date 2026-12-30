@@ -36,10 +36,12 @@ END TEMPLATE-->
 ### Breaking changes
 
 * `MassData.I` from `FixtureSystem.GetMassData` is now the inertia about the shape's centroid instead of the body origin.
+* The container spawn methods now raise `MapInitEvent` after the entity has been inserted or dropped instead of before while it was still in nullspace. Container and parent change eventbus handlers may now see these entities before they are map-initialized.
 
 ### New features
 
-*None yet*
+* Added `TrySpawnInContainer` and `SpawnInContainerOrDrop` overloads that take a `BaseContainer`.
+* Added a `SharedContainerSystem.InsertOrDrop` overload that takes a container ID.
 
 ### Bugfixes
 

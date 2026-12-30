@@ -102,7 +102,6 @@ public partial interface IEntityManager
         string? protoName,
         BaseContainer container,
         TransformComponent? xform = null,
-        ContainerManagerComponent? containerComp = null,
         ComponentRegistry? overrides = null);
 
     /// <inheritdoc cref="SpawnInContainerOrDrop(string?,Robust.Shared.GameObjects.EntityUid,string,Robust.Shared.GameObjects.TransformComponent?,Robust.Shared.Containers.ContainerManagerComponent?,Robust.Shared.Prototypes.ComponentRegistry?)"/>
@@ -111,7 +110,6 @@ public partial interface IEntityManager
         BaseContainer container,
         out bool inserted,
         TransformComponent? xform = null,
-        ContainerManagerComponent? containerComp = null,
         ComponentRegistry? overrides = null);
 
     /// <summary>

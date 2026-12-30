@@ -195,8 +195,7 @@ public partial class EntityManager
             return false;
         }
 
-        if (_mapSystem.IsInitialized(mapUid))
-            RunMapInit(uid.Value, meta);
+        MapInitSpawned(uid.Value, meta, mapUid);
 
         return true;
     }
@@ -211,8 +210,7 @@ public partial class EntityManager
         InitializeAndStartEntity((uid, meta), doMapInit: false);
         _xforms.DropNextTo(uid, target);
 
-        if (_mapSystem.IsInitialized(xform.MapUid))
-            RunMapInit(uid, meta);
+        MapInitSpawned(uid, meta, xform.MapUid);
 
         return uid;
     }
@@ -243,8 +241,7 @@ public partial class EntityManager
 
         inserted = _containers.InsertOrDrop((containerUid, containerComp, xform), uid, containerId);
 
-        if (_mapSystem.IsInitialized(xform.MapUid))
-            RunMapInit(uid, meta);
+        MapInitSpawned(uid, meta, xform.MapUid);
 
         return uid;
     }
@@ -253,10 +250,9 @@ public partial class EntityManager
         string? protoName,
         BaseContainer container,
         TransformComponent? xform = null,
-        ContainerManagerComponent? containerComp = null,
         ComponentRegistry? overrides = null)
     {
-        return SpawnInContainerOrDrop(protoName, container, out _, xform, containerComp, overrides);
+        return SpawnInContainerOrDrop(protoName, container, out _, xform, overrides);
     }
 
     public EntityUid SpawnInContainerOrDrop(
@@ -264,7 +260,6 @@ public partial class EntityManager
         BaseContainer container,
         out bool inserted,
         TransformComponent? xform = null,
-        ContainerManagerComponent? containerComp = null,
         ComponentRegistry? overrides = null)
     {
         xform ??= TransformQuery.Comp(container.Owner);
@@ -272,10 +267,22 @@ public partial class EntityManager
         InitializeAndStartEntity((uid, meta), doMapInit: false);
 
         inserted = _containers.InsertOrDrop(uid, container);
-        if (_mapSystem.IsInitialized(xform.MapUid))
-            RunMapInit(uid, meta);
+        MapInitSpawned(uid, meta, xform.MapUid);
 
         return uid;
+    }
+
+    /// <summary>
+    /// Map-initializes a newly spawned entity after it has been moved to its destination, if the map is initialized.
+    /// </summary>
+    private void MapInitSpawned(EntityUid uid, MetaDataComponent meta, EntityUid? mapUid)
+    {
+        // Event handlers may have deleted the entity while it was being inserted or dropped.
+        if (meta.EntityLifeStage >= EntityLifeStage.Terminating)
+            return;
+
+        if (_mapSystem.IsInitialized(mapUid))
+            RunMapInit(uid, meta);
     }
 
     #region Prediction
@@ -383,10 +390,9 @@ public partial class EntityManager
         string? protoName,
         BaseContainer container,
         TransformComponent? xform = null,
-        ContainerManagerComponent? containerComp = null,
         ComponentRegistry? overrides = null)
     {
-        return SpawnInContainerOrDrop(protoName, container, xform, containerComp, overrides);
+        return SpawnInContainerOrDrop(protoName, container, xform, overrides);
     }
 
     public virtual EntityUid PredictedSpawnInContainerOrDrop(
@@ -394,14 +400,12 @@ public partial class EntityManager
         BaseContainer container,
         out bool inserted,
         TransformComponent? xform = null,
-        ContainerManagerComponent? containerComp = null,
         ComponentRegistry? overrides = null)
     {
         return SpawnInContainerOrDrop(protoName,
             container,
             out inserted,
             xform,
-            containerComp,
             overrides);
     }
 

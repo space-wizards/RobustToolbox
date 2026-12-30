@@ -148,10 +148,9 @@ public sealed partial class ClientEntityManager
         string? protoName,
         BaseContainer container,
         TransformComponent? xform = null,
-        ContainerManagerComponent? containerComp = null,
         ComponentRegistry? overrides = null)
     {
-        var ent = SpawnInContainerOrDrop(protoName, container, xform, containerComp, overrides);
+        var ent = SpawnInContainerOrDrop(protoName, container, xform, overrides);
 
         FlagPredicted(ent);
         return ent;
@@ -162,14 +161,12 @@ public sealed partial class ClientEntityManager
         BaseContainer container,
         out bool inserted,
         TransformComponent? xform = null,
-        ContainerManagerComponent? containerComp = null,
         ComponentRegistry? overrides = null)
     {
         var ent = SpawnInContainerOrDrop(protoName,
             container,
             out inserted,
             xform,
-            containerComp,
             overrides);
 
         FlagPredicted(ent);

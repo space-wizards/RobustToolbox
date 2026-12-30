@@ -1302,7 +1302,6 @@ public partial class EntitySystem
         string? protoName,
         BaseContainer container,
         [NotNullWhen(true)] out EntityUid? uid,
-        ContainerManagerComponent? containerComp = null,
         ComponentRegistry? overrides = null)
     {
         return EntityManager.TrySpawnInContainer(protoName, container, out uid, overrides);
@@ -1347,32 +1346,29 @@ public partial class EntitySystem
         return EntityManager.SpawnInContainerOrDrop(protoName, containerUid, containerId, xform, container, overrides);
     }
 
-    /// <inheritdoc cref="IEntityManager.SpawnInContainerOrDrop(string?,BaseContainer,TransformComponent?,ContainerManagerComponent?,ComponentRegistry?)" />
+    /// <inheritdoc cref="IEntityManager.SpawnInContainerOrDrop(string?,BaseContainer,TransformComponent?,ComponentRegistry?)" />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected EntityUid SpawnInContainerOrDrop(
         string? protoName,
         BaseContainer baseContainer,
         TransformComponent? xform = null,
-        ContainerManagerComponent? container = null,
         ComponentRegistry? overrides = null)
     {
-        return EntityManager.SpawnInContainerOrDrop(protoName, baseContainer, xform, container, overrides);
+        return EntityManager.SpawnInContainerOrDrop(protoName, baseContainer, xform, overrides);
     }
 
-    /// <inheritdoc cref="IEntityManager.SpawnInContainerOrDrop(string?,BaseContainer,out bool,TransformComponent?,ContainerManagerComponent?,ComponentRegistry?)" />
+    /// <inheritdoc cref="IEntityManager.SpawnInContainerOrDrop(string?,BaseContainer,out bool,TransformComponent?,ComponentRegistry?)" />
     public EntityUid SpawnInContainerOrDrop(
         string? protoName,
         BaseContainer container,
         out bool inserted,
         TransformComponent? xform = null,
-        ContainerManagerComponent? containerComp = null,
         ComponentRegistry? overrides = null)
     {
         return EntityManager.SpawnInContainerOrDrop(protoName,
             container,
             out inserted,
             xform,
-            containerComp,
             overrides);
     }
 
@@ -1507,32 +1503,29 @@ public partial class EntitySystem
         return EntityManager.PredictedSpawnInContainerOrDrop(protoName, containerUid, containerId, out inserted, xform, container, overrides);
     }
 
-    /// <inheritdoc cref="IEntityManager.SpawnInContainerOrDrop(string?,BaseContainer,TransformComponent?,ContainerManagerComponent?,ComponentRegistry?)" />
+    /// <inheritdoc cref="IEntityManager.SpawnInContainerOrDrop(string?,BaseContainer,TransformComponent?,ComponentRegistry?)" />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected EntityUid PredictedSpawnInContainerOrDrop(
         string? protoName,
         BaseContainer baseContainer,
         TransformComponent? xform = null,
-        ContainerManagerComponent? container = null,
         ComponentRegistry? overrides = null)
     {
-        return EntityManager.PredictedSpawnInContainerOrDrop(protoName, baseContainer, xform, container, overrides);
+        return EntityManager.PredictedSpawnInContainerOrDrop(protoName, baseContainer, xform, overrides);
     }
 
-    /// <inheritdoc cref="IEntityManager.SpawnInContainerOrDrop(string?,BaseContainer,out bool,TransformComponent?,ContainerManagerComponent?,ComponentRegistry?)" />
+    /// <inheritdoc cref="IEntityManager.SpawnInContainerOrDrop(string?,BaseContainer,out bool,TransformComponent?,ComponentRegistry?)" />
     public EntityUid PredictedSpawnInContainerOrDrop(
         string? protoName,
         BaseContainer container,
         out bool inserted,
         TransformComponent? xform = null,
-        ContainerManagerComponent? containerComp = null,
         ComponentRegistry? overrides = null)
     {
         return EntityManager.PredictedSpawnInContainerOrDrop(protoName,
             container,
             out inserted,
             xform,
-            containerComp,
             overrides);
     }
 

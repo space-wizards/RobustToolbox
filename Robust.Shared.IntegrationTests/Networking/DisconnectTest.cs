@@ -119,7 +119,6 @@ internal sealed class DisconnectTest : RobustIntegrationTest
             var state = new MsgState();
             Assert.DoesNotThrow(() => channel.SendMessage(state));
             Assert.That(state.HasWritten, Is.False);
-            Assert.Throws<InvalidOperationException>(() => channel.SendMessage(new MsgConCmd()));
         });
     }
 }

@@ -42,6 +42,7 @@ END TEMPLATE-->
 
 * Added `TrySpawnInContainer` and `SpawnInContainerOrDrop` overloads that take a `BaseContainer`.
 * Added a `SharedContainerSystem.InsertOrDrop` overload that takes a container ID.
+* Added `[SubscribeAllEvent]` to replace `[EventSubscription]`, which is now obsolete.
 
 ### Bugfixes
 

@@ -1298,6 +1298,7 @@ public partial class EntitySystem
 
     /// <inheritdoc cref="IEntityManager.TrySpawnInContainer(string?,BaseContainer,out EntityUid?,ComponentRegistry?)" />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [ProxyFor(typeof(EntityManager))]
     protected bool TrySpawnInContainer(
         string? protoName,
         BaseContainer container,
@@ -1348,6 +1349,7 @@ public partial class EntitySystem
 
     /// <inheritdoc cref="IEntityManager.SpawnInContainerOrDrop(string?,BaseContainer,TransformComponent?,ComponentRegistry?)" />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [ProxyFor(typeof(EntityManager))]
     protected EntityUid SpawnInContainerOrDrop(
         string? protoName,
         BaseContainer baseContainer,
@@ -1358,6 +1360,7 @@ public partial class EntitySystem
     }
 
     /// <inheritdoc cref="IEntityManager.SpawnInContainerOrDrop(string?,BaseContainer,out bool,TransformComponent?,ComponentRegistry?)" />
+    [ProxyFor(typeof(EntityManager))]
     public EntityUid SpawnInContainerOrDrop(
         string? protoName,
         BaseContainer container,

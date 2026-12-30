@@ -24,6 +24,7 @@ namespace Robust.Shared.Light;
 public sealed partial class LightLevelSystem : EntitySystem
 {
     private float _maxLightRadius;
+    private ValueList<(EntityUid Uid, OccluderTreeComponent Comp)> _occluderTrees = new();
 
     private const float LightHeight = 1.0f;
 
@@ -72,13 +73,13 @@ public sealed partial class LightLevelSystem : EntitySystem
 
     public bool TryCalculateLightLevel(MapCoordinates point, out float level, LightLevelQueryOptions options = default)
     {
-        if (!TryCalculateLightColor(point, out var color, options))
+        if (!TryCalculateLinearLight(point, out var color, options))
         {
             level = default;
             return false;
         }
 
-        level = ColorToLevel(color);
+        level = LinearToLevel(color);
         return true;
     }
 
@@ -86,8 +87,10 @@ public sealed partial class LightLevelSystem : EntitySystem
     /// Convert from a total light color to a single "brightness/intensity" float.
     /// </summary>
     public float ColorToLevel(Color color)
+        => LinearToLevel(color.ToLinear());
+
+    private static float LinearToLevel(LinearColor color)
     {
-        // TODO: Colorspace-specific structs I beg, this is linear.
         var luminance = 0.2126f * color.R + 0.7152f * color.G + 0.0722f * color.B;
         return Math.Clamp(luminance, 0f, 1f);
     }
@@ -105,7 +108,7 @@ public sealed partial class LightLevelSystem : EntitySystem
         => TryCalculateLightColor(point, out var color) ? color : Color.Black;
 
     /// <summary>
-    /// Try to compute additive light colour at the given coordinates.
+    /// Try to compute additive light colour at the given coordinates, in sRGB.
     /// </summary>
     /// <remarks>
     /// This includes map ambient light. If map lighting is disabled, this returns fully-lit white because the renderer
@@ -119,6 +122,13 @@ public sealed partial class LightLevelSystem : EntitySystem
         => TryCalculateLightColor(_transform.ToMapCoordinates(point), out color, options);
 
     public bool TryCalculateLightColor(MapCoordinates point, out Color color, LightLevelQueryOptions options = default)
+    {
+        var success = TryCalculateLinearLight(point, out var linear, options);
+        color = linear.ToSrgb();
+        return success;
+    }
+
+    private bool TryCalculateLinearLight(MapCoordinates point, out LinearColor color, LightLevelQueryOptions options)
     {
         if (!TryGetAmbientLight(point, out color, out var lightingEnabled))
             return false;
@@ -163,13 +173,14 @@ public sealed partial class LightLevelSystem : EntitySystem
         // contains the centre point of all lights, which would allow us to use the HandleSingleOccluder branch more,
         // but this approximation is probably fine most of the time.
         var occluderAabb = new Box2(pos, pos).Enlarged(maxShadowRadius);
-        var occluderTrees = _occluder.GetIntersectingTreesInternal(point.MapId, occluderAabb);
+        _occluderTrees.Clear();
+        _occluder.GetIntersectingTrees(point.MapId, occluderAabb, ref _occluderTrees);
 
         // Most of the time, there will probably only be one occluder tree in range
-        var lightColor = occluderTrees.Count == 1
-            ? HandleSingleOccluder(pos, lightSpan, occluderTrees[0])
-            : HandleMultipleOccluders(pos, lightSpan, occluderTrees.Span);
-        color = new Color(color.RGBA + lightColor.RGBA);
+        var lightColor = _occluderTrees.Count == 1
+            ? HandleSingleOccluder(pos, lightSpan, _occluderTrees[0])
+            : HandleMultipleOccluders(pos, lightSpan, _occluderTrees.Span);
+        color = new LinearColor(color.RGBA + lightColor.RGBA);
         return true;
 
         static bool ShadowcastingCallback(ref ValueList<Light> lights, in ComponentTreeEntry<SharedPointLightComponent> value)
@@ -196,7 +207,7 @@ public sealed partial class LightLevelSystem : EntitySystem
         }
     }
 
-    private bool TryGetAmbientLight(MapCoordinates point, out Color color, out bool lightingEnabled)
+    private bool TryGetAmbientLight(MapCoordinates point, out LinearColor color, out bool lightingEnabled)
     {
         if (!_map.TryGetMap(point.MapId, out var mapUid) || !TryComp(mapUid, out MapComponent? map))
         {
@@ -208,15 +219,15 @@ public sealed partial class LightLevelSystem : EntitySystem
         lightingEnabled = map.LightingEnabled;
         if (!map.LightingEnabled)
         {
-            color = Color.White;
+            color = LinearColor.White;
             return true;
         }
 
-        color = CompOrNull<MapLightComponent>(mapUid)?.AmbientLightColor ?? MapLightComponent.DefaultColor;
+        color = (CompOrNull<MapLightComponent>(mapUid)?.AmbientLightColor ?? MapLightComponent.DefaultColor).ToLinear();
         return true;
     }
 
-    private void AddUnoccludedLights(Vector2 pos, Span<Light> lights, ref Color color)
+    private void AddUnoccludedLights(Vector2 pos, Span<Light> lights, ref LinearColor color)
     {
         var colorVec = color.RGBA;
 
@@ -227,10 +238,10 @@ public sealed partial class LightLevelSystem : EntitySystem
                 colorVec += GetColourFromLight(entry.Entity.Comp1, delta, entry.Rotation);
         }
 
-        color = new Color(colorVec);
+        color = new LinearColor(colorVec);
     }
 
-    private Color HandleSingleOccluder(Vector2 pos, Span<Light> lights, Entity<OccluderTreeComponent> tree)
+    private LinearColor HandleSingleOccluder(Vector2 pos, Span<Light> lights, Entity<OccluderTreeComponent> tree)
     {
         var (_, rot, mat) = _transform.GetWorldPositionRotationInvMatrix(tree.Owner);
         rot = -rot;
@@ -247,10 +258,10 @@ public sealed partial class LightLevelSystem : EntitySystem
                 color += GetColourFromLight(entry.Entity.Comp1, delta, entry.Rotation);
         }
 
-        return new Color(color);
+        return new LinearColor(color);
     }
 
-    private Color HandleMultipleOccluders(
+    private LinearColor HandleMultipleOccluders(
         Vector2 pos,
         Span<Light> lightSpan,
         Span<(EntityUid Uid, OccluderTreeComponent Comp)> trees)
@@ -277,7 +288,7 @@ public sealed partial class LightLevelSystem : EntitySystem
                 color += GetColourFromLight(entry.Entity.Comp1, delta, entry.Rotation);
         }
 
-        return new Color(color);
+        return new LinearColor(color);
     }
 
     private bool InRange(float radius, Vector2 delta)
@@ -348,7 +359,8 @@ public sealed partial class LightLevelSystem : EntitySystem
         var s2 = s * s;
         var curveFactor = MathHelper.Lerp(s, s2, Math.Clamp(light.CurveFactor, 0.0f, 1.0f));
         var lightVal = Math.Clamp(((1.0f - s2) * (1.0f - s2)) / (1.0f + light.Falloff * curveFactor), 0.0f, 1.0f);
-        var finalLightVal = light.Color.RGBA * (light.Energy * lightVal);
+        var lightColor = light.Color;
+        var finalLightVal = lightColor.ToLinear().RGBA * (light.Energy * lightVal);
 
         if (!_proto.TryIndex(light.LightMask, out var mask))
             return finalLightVal;

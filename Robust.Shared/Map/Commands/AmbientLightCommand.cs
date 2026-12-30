@@ -48,7 +48,7 @@ public sealed partial class AmbientLightCommand : IConsoleCommand
             return;
         }
 
-        var color = Color.FromSrgb(new Color(r, g, b, a));
+        var color = new Color(r, g, b, a);
         mapSystem.SetAmbientLight(mapId, color);
     }
 }

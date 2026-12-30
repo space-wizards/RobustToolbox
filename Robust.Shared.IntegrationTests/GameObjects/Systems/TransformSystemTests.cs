@@ -4,6 +4,7 @@ using Robust.Server.GameObjects;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Map;
+using Robust.Shared.Maths;
 using Robust.UnitTesting.Server;
 
 namespace Robust.UnitTesting.Shared.GameObjects.Systems
@@ -30,7 +31,7 @@ namespace Robust.UnitTesting.Shared.GameObjects.Systems
             var sim = SimulationFactory();
             var entMan = sim.Resolve<IEntityManager>();
             var map = sim.CreateMap().MapId;
-            var ent1 = entMan.SpawnEntity(null, new MapCoordinates(Vector2.Zero, map));
+            var ent1 = entMan.Spawn(null, new MapCoordinates(Vector2.Zero, map));
 
             entMan.System<AnchoredSystemTests.MoveEventTestSystem>().ResetCounters();
             entMan.System<TransformSystem>().SetLocalPosition(ent1, Vector2.One);
@@ -48,12 +49,12 @@ namespace Robust.UnitTesting.Shared.GameObjects.Systems
             var xformSystem = sim.Resolve<IEntitySystemManager>().GetEntitySystem<SharedTransformSystem>();
             var mapId = sim.CreateMap().MapId;
 
-            var parent = entManager.SpawnEntity(null, new MapCoordinates(Vector2.One, mapId));
+            var parent = entManager.Spawn(null, new MapCoordinates(Vector2.One, mapId));
             var parentXform = entManager.GetComponent<TransformComponent>(parent);
             Assert.That(parentXform.LocalPosition, Is.EqualTo(Vector2.One));
 
-            var child1 = entManager.SpawnEntity(null, new MapCoordinates(Vector2.One, mapId));
-            var child2 = entManager.SpawnEntity(null, new MapCoordinates(new Vector2(10f, 10f), mapId));
+            var child1 = entManager.Spawn(null, new MapCoordinates(Vector2.One, mapId));
+            var child2 = entManager.Spawn(null, new MapCoordinates(new Vector2(10f, 10f), mapId));
 
             var child1Xform = entManager.GetComponent<TransformComponent>(child1);
             var child2Xform = entManager.GetComponent<TransformComponent>(child2);
@@ -66,11 +67,44 @@ namespace Robust.UnitTesting.Shared.GameObjects.Systems
             Assert.That(mover1.Position, Is.EqualTo(Vector2.One));
             Assert.That(mover2.Position, Is.EqualTo(new Vector2(10f, 10f)));
 
-            var child3 = entManager.SpawnEntity(null, new MapCoordinates(Vector2.One, mapId));
+            var child3 = entManager.Spawn(null, new MapCoordinates(Vector2.One, mapId));
             var child3Xform = entManager.GetComponent<TransformComponent>(child3);
             xformSystem.SetParent(child3, child3Xform, child2, parentXform: child2Xform);
 
             Assert.That(xformSystem.GetMoverCoordinates(child3, child3Xform).Position, Is.EqualTo(Vector2.One));
+        }
+
+        /// <summary>
+        /// Checks that getting a world matrix via a known ancestor's world matrix matches the full hierarchy walk.
+        /// </summary>
+        [Test]
+        public void RelativeWorldMatrixMatchesWorldMatrix()
+        {
+            var sim = SimulationFactory();
+            var entManager = sim.Resolve<IEntityManager>();
+            var xformSystem = entManager.System<SharedTransformSystem>();
+            var mapId = sim.CreateMap().MapId;
+
+            var root = entManager.Spawn(null, new MapCoordinates(new Vector2(10f, 5f), mapId));
+            xformSystem.SetLocalRotation(root, Angle.FromDegrees(30));
+            var child = entManager.SpawnEntity(null, new EntityCoordinates(root, new Vector2(2f, -1f)));
+            xformSystem.SetLocalRotation(child, Angle.FromDegrees(-75));
+            var grandchild = entManager.SpawnEntity(null, new EntityCoordinates(child, new Vector2(0.5f, 3f)));
+            xformSystem.SetLocalRotation(grandchild, Angle.FromDegrees(10));
+
+            var rootWorld = xformSystem.GetWorldMatrix(root);
+
+            foreach (var uid in new[] { child, grandchild })
+            {
+                var xform = entManager.GetComponent<TransformComponent>(uid);
+                var expected = xformSystem.GetWorldMatrix(xform);
+                var actual = xformSystem.GetWorldMatrix(xform, root, rootWorld);
+                Assert.That(actual.EqualsApprox(expected, 1e-4f), $"{actual} != {expected}");
+            }
+
+            // Direct child's relative matrix is just its local matrix.
+            var childXform = entManager.GetComponent<TransformComponent>(child);
+            Assert.That(xformSystem.GetRelativeMatrix(childXform, root), Is.EqualTo(childXform.LocalMatrix));
         }
 
         /// <summary>
@@ -84,10 +118,10 @@ namespace Robust.UnitTesting.Shared.GameObjects.Systems
             var xformSystem = sim.Resolve<IEntitySystemManager>().GetEntitySystem<SharedTransformSystem>();
             var mapId = sim.CreateMap().MapId;
 
-            var parent = entManager.SpawnEntity(null, new MapCoordinates(Vector2.One, mapId));
+            var parent = entManager.Spawn(null, new MapCoordinates(Vector2.One, mapId));
             var parentXform = entManager.GetComponent<TransformComponent>(parent);
 
-            var child = entManager.SpawnEntity(null, new EntityCoordinates(parent, Vector2.Zero));
+            var child = entManager.SpawnAttachedTo(null, new EntityCoordinates(parent, Vector2.Zero));
             var childXform = entManager.GetComponent<TransformComponent>(child);
 
             Assert.That(parentXform.MapID, Is.EqualTo(mapId));

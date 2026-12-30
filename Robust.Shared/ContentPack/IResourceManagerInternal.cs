@@ -19,7 +19,10 @@ namespace Robust.Shared.ContentPack
         /// If true, <see cref="IWritableDirProvider.RootDir"/> will be hidden on
         /// <see cref="IResourceManager.UserData"/>.
         /// </param>
-        void Initialize(string? userData, bool hideUserDataDir);
+        /// <param name="protectedPaths">
+        /// Paths in <see cref="IResourceManager.UserData"/> that cannot be written to through it.
+        /// </param>
+        void Initialize(string? userData, bool hideUserDataDir, params ResPath[] protectedPaths);
 
         /// <summary>
         ///     Mounts a single stream as a content file. Useful for unit testing.

@@ -10,7 +10,7 @@ namespace Robust.Shared.GameObjects
     /// </summary>
     /// <include file='../Serialization/Manager/Attributes/Docs.xml' path='entries/entry[@name="ImpliesDataDefinition"]/*'/>
     [ImplicitDataDefinitionForInheritors]
-    [NotContentImplementable]
+    [NotContentImplementable(false)]
     public partial interface IComponent
     {
         /// <summary>

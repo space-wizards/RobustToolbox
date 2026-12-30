@@ -4,6 +4,7 @@ using System.Diagnostics.Contracts;
 using System.IO;
 using System.Numerics;
 using System.Threading.Tasks;
+using Robust.Client.Input;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Graphics;
 using Robust.Shared.Maths;
@@ -56,6 +57,9 @@ namespace Robust.Client.Graphics
 
         event Action<WindowFocusedEventArgs> OnWindowFocused;
 
+        /// <summary>Raised on mouse motion.</summary>
+        event Action<MouseMoveEventArgs>? MouseMove;
+
         event Action<WindowContentScaleEventArgs> OnWindowScaleChanged;
 
         OwnedTexture LoadTextureFromPNGStream(Stream stream, string? name = null,
@@ -88,7 +92,7 @@ namespace Robust.Client.Graphics
             where T : unmanaged, IPixel<T>;
 
         /// <summary>
-        /// Gets the clear color for the specified map viewport.
+        /// Gets the clear color for the specified map viewport, in sRGB.
         /// </summary>
         [Pure]
         Color GetClearColor(EntityUid mapUid);

@@ -1,4 +1,5 @@
-﻿using System.Threading.Tasks;
+﻿using System.Linq;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using Robust.Shared.Toolshed.Syntax;
 using Robust.Shared.Toolshed.TypeParsers;
@@ -26,4 +27,61 @@ internal sealed partial class ToolshedParserTest
             ParseError<InvalidColor>("val Color 180deg");
         });
     }
+
+    // Deeply nested generic types recursed without limit
+    [Test, TestOf(typeof(TypeTypeParser))]
+    public async Task Bug_DeepGenericType_StackOverflow()
+    {
+        const int depth = 10_000;
+        var cmd = $"val {Repeat("List<", depth)}int{Repeat(">", depth)} []";
+
+        await Server.WaitAssertion(() =>
+        {
+            ParseError<ParseNestingTooDeepError>(cmd);
+            Assert.DoesNotThrow(() => GetCompletions(cmd));
+        });
+    }
+
+    // Deeply nested blocks recursed without limit
+    [Test, TestOf(typeof(ParserContext))]
+    public async Task Bug_DeepBlocks_StackOverflow()
+    {
+        const int depth = 10_000;
+        var cmd = $"{Repeat("i { ", depth)}i 1{Repeat(" }", depth)}";
+
+        await Server.WaitAssertion(() =>
+        {
+            ParseError<ParseNestingTooDeepError>(cmd);
+            Assert.DoesNotThrow(() => GetCompletions(cmd));
+            Assert.DoesNotThrow(() => GetCompletions(Repeat("i { ", depth)));
+        });
+    }
+
+    [Test, TestOf(typeof(MapBlockOutputParser))]
+    public async Task Bug_NestedMaps_ExponentialParse()
+    {
+        const int depth = 40;
+        var cmd = $"i 1 iota{Repeat(" map { iota", depth)}{Repeat(" }", depth)}";
+
+        await Server.WaitAssertion(() =>
+        {
+            ParseError<ParseTooComplexError>(cmd);
+            Assert.DoesNotThrow(() => GetCompletions(cmd));
+            Assert.DoesNotThrow(() => GetCompletions($"i 1 iota{Repeat(" map { iota", depth)}"));
+        });
+    }
+
+    // Reasonable nesting must still parse fine
+    [Test, TestOf(typeof(ParserContext))]
+    public async Task NestingWithinLimits()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            ParseCommand("val List<List<List<int>>> [[[1]]]");
+            AssertResult($"{Repeat("i { ", 16)}i 1{Repeat(" }", 16)}", 1);
+            ParseCommand($"i 1 iota{Repeat(" map { iota", 6)}{Repeat(" }", 6)}");
+        });
+    }
+
+    private static string Repeat(string s, int count) => string.Concat(Enumerable.Repeat(s, count));
 }

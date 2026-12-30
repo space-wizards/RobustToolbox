@@ -16,7 +16,8 @@ cmd-replay-stop-desc = Stop and unload a replay.
 cmd-replay-stop-help = replay_stop
 
 cmd-replay-load-desc = Load and start a replay.
-cmd-replay-load-help = replay_load <replay folder>
+cmd-replay-load-help = replay_load [replay file]
+    Opens a file dialog if no file is given.
 cmd-replay-load-hint = Replay folder
 
 cmd-replay-skip-desc = Skip forwards or backwards in time.
@@ -58,6 +59,7 @@ cmd-replay-recording-stats-result = Duration: {$time} min, Ticks: {$ticks}, Size
 
 # Time Control UI
 replay-time-box-scrubbing-label = Dynamic Scrubbing
+replay-time-box-time-scale-label = Speed: {$speed}x
 replay-time-box-replay-time-label = Recording Time: {$current} / {$end}  ({$percentage}%)
 replay-time-box-server-time-label = Server Time: {$current} / {$end}
 replay-time-box-index-label = Index: {$current} / {$total}

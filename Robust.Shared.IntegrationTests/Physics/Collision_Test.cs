@@ -96,7 +96,8 @@ internal sealed class Collision_Test
         Assert.That(Math.Abs(polygon2.Centroid.Y - center.Y), Is.LessThan(absTol + relTol * Math.Abs(center.Y)));
 
         const float mass = 4.0f * hx * hy;
-        var inertia = (mass / 3.0f) * (hx * hx + hy * hy) + mass * Vector2.Dot(center, center);
+        // About the centroid
+        var inertia = (mass / 3.0f) * (hx * hx + hy * hy);
 
         var massData1 = FixtureSystem.GetMassData(polygon1, 1f);
 
@@ -129,8 +130,8 @@ internal sealed class Collision_Test
         var mapId = sim.CreateMap().MapId;
         var mapId2 = sim.CreateMap().MapId;
 
-        var ent1 = entManager.SpawnEntity(null, new MapCoordinates(Vector2.Zero, mapId));
-        var ent2 = entManager.SpawnEntity(null, new MapCoordinates(Vector2.Zero, mapId));
+        var ent1 = entManager.Spawn(null, new MapCoordinates(Vector2.Zero, mapId));
+        var ent2 = entManager.Spawn(null, new MapCoordinates(Vector2.Zero, mapId));
 
         var body1 = entManager.AddComponent<PhysicsComponent>(ent1);
         physics.SetBodyType(ent1, BodyType.Dynamic, body: body1);

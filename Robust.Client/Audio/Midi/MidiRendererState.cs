@@ -13,7 +13,7 @@ public struct MidiRendererState
     internal FixedArray16<byte> ChannelPressure;
     internal FixedArray16<ushort> PitchBend;
 
-    [ViewVariables] internal Span<byte> AsSpan => MemoryMarshal.CreateSpan(ref NoteVelocities._00._00, 4160);
+    [ViewVariables] internal Span<byte> AsSpan => MemoryMarshal.CreateSpan(ref NoteVelocities[0][0], 4160);
 
     static unsafe MidiRendererState()
     {
@@ -34,48 +34,49 @@ public struct MidiRendererState
         PitchBend.AsSpan.Fill(8192);
 
         // Controller defaults
-        Controllers.AsSpan.Fill(new FixedArray128<byte>
-        {
-            // Bank selection default
-            _00 = 0,
+        var controllerDefaults = new FixedArray128<byte>();
 
-            // Volume controller default
-            _07 = 100,
+        // Bank selection default
+        controllerDefaults[0] = 0;
 
-            // Balance controller default
-            _08 = 64,
+        // Volume controller default
+        controllerDefaults[7] = 100;
 
-            // Pan controller default
-            _10 = 64,
+        // Balance controller default
+        controllerDefaults[8] = 64;
 
-            // Expression controller default
-            _11 = 127,
+        // Pan controller default
+        controllerDefaults[10] = 64;
 
-            // Controller 11 default
-            _43 = 127,
+        // Expression controller default
+        controllerDefaults[11] = 127;
 
-            // Sound controllers 1 to 10 defaults
-            _70 = 64,
-            _71 = 64,
-            _72 = 64,
-            _73 = 64,
-            _74 = 64,
-            _75 = 64,
-            _76 = 64,
-            _77 = 64,
-            _78 = 64,
-            _79 = 64,
+        // Controller 11 default
+        controllerDefaults[43] = 127;
 
-            // Portamento default
-            _84 = 255,
+        // Sound controllers 1 to 10 defaults
+        controllerDefaults[70] = 64;
+        controllerDefaults[71] = 64;
+        controllerDefaults[72] = 64;
+        controllerDefaults[73] = 64;
+        controllerDefaults[74] = 64;
+        controllerDefaults[75] = 64;
+        controllerDefaults[76] = 64;
+        controllerDefaults[77] = 64;
+        controllerDefaults[78] = 64;
+        controllerDefaults[79] = 64;
 
-            // Non-Registered Parameter Number defaults
-            _98 = 127, // LSB
-            _99 = 127, // MSB
+        // Portamento default
+        controllerDefaults[84] = 255;
 
-            // Registered Parameter Number defaults
-            _100 = 127, // LSB
-            _101 = 127, // MSB
-        });
+        // Non-Registered Parameter Number defaults
+        controllerDefaults[98] = 127; // LSB
+        controllerDefaults[99] = 127; // MSB
+
+        // Registered Parameter Number defaults
+        controllerDefaults[100] = 127; // LSB
+        controllerDefaults[101] = 127; // MSB
+
+        Controllers.AsSpan.Fill(controllerDefaults);
     }
 }

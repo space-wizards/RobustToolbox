@@ -22,20 +22,20 @@ public sealed partial class SpawnCommand : LocalizedCommands
 
         var pAE = shell.Player?.AttachedEntity ?? EntityUid.Invalid;
 
-        PlacementEntityEvent? placementEv = null;
+        PlacementEntityChange? placed = null;
 
         if (args.Length == 1 && pAE != EntityUid.Invalid)
         {
             var entityCoordinates = _entityManager.GetComponent<TransformComponent>(pAE).Coordinates;
-            var createdEntity = _entityManager.SpawnEntity(args[0], entityCoordinates);
-            placementEv = new PlacementEntityEvent(createdEntity, entityCoordinates, PlacementEventAction.Create, shell.Player?.UserId);
+            var createdEntity = _entityManager.SpawnAttachedTo(args[0], entityCoordinates);
+            placed = new PlacementEntityChange(createdEntity, entityCoordinates);
         }
         else if (args.Length == 2)
         {
             var uidNet = NetEntity.Parse(args[1]);
             var entityCoordinates = _entityManager.GetComponent<TransformComponent>(_entityManager.GetEntity(uidNet)).Coordinates;
-            var createdEntity = _entityManager.SpawnEntity(args[0], entityCoordinates);
-            placementEv = new PlacementEntityEvent(createdEntity, entityCoordinates, PlacementEventAction.Create, shell.Player?.UserId);
+            var createdEntity = _entityManager.SpawnAttachedTo(args[0], entityCoordinates);
+            placed = new PlacementEntityChange(createdEntity, entityCoordinates);
         }
         else if (pAE != EntityUid.Invalid)
         {
@@ -44,11 +44,14 @@ public sealed partial class SpawnCommand : LocalizedCommands
                 float.Parse(args[2], CultureInfo.InvariantCulture),
                 _entityManager.GetComponent<TransformComponent>(pAE).MapID);
 
-            var createdEntity = _entityManager.SpawnEntity(args[0], coords);
-            placementEv = new PlacementEntityEvent(createdEntity, _entityManager.GetComponent<TransformComponent>(createdEntity).Coordinates, PlacementEventAction.Create, shell.Player?.UserId);
+            var createdEntity = _entityManager.Spawn(args[0], coords);
+            placed = new PlacementEntityChange(createdEntity, _entityManager.GetComponent<TransformComponent>(createdEntity).Coordinates);
         }
 
-        if (placementEv != null)
-            _entityManager.EventBus.RaiseEvent(EventSource.Local, placementEv.Value);
+        if (placed != null)
+        {
+            var placementEv = new PlacementEntityEvent([placed.Value], PlacementEventAction.Create, shell.Player?.UserId);
+            _entityManager.EventBus.RaiseEvent(EventSource.Local, placementEv);
+        }
     }
 }

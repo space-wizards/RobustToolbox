@@ -10,20 +10,20 @@ namespace Robust.Client.Placement.Modes
         public override bool HasLineMode => true;
         public override bool HasGridMode => true;
 
-        public AlignTileDense(PlacementManager pMan) : base(pMan) { }
+        public AlignTileDense(PlacementSystem pMan) : base(pMan) { }
 
         public override void AlignPlacementMode(ScreenCoordinates mouseScreen)
         {
             MouseCoords = ScreenToCursorGrid(mouseScreen);
 
-            var transformSys = pManager.EntityManager.System<SharedTransformSystem>();
+            var transformSys = EntityManager.System<SharedTransformSystem>();
 
             var tileSize = 1f;
             var gridIdOpt = transformSys.GetGrid(MouseCoords);
 
             if (gridIdOpt is EntityUid gridId && gridId.IsValid())
             {
-                var mapGrid = pManager.EntityManager.GetComponent<MapGridComponent>(gridId);
+                var mapGrid = EntityManager.GetComponent<MapGridComponent>(gridId);
                 tileSize = mapGrid.TileSize; //convert from ushort to float
             }
 

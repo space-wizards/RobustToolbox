@@ -102,8 +102,8 @@ namespace Robust.Shared.Physics.Systems
                     data.Mass = density * MathF.PI * circle.Radius * circle.Radius;
                     data.Center = circle.Position;
 
-                    // inertia about the local origin
-                    data.I = data.Mass * (0.5f * circle.Radius * circle.Radius + Vector2.Dot(circle.Position, circle.Position));
+                    // inertia about the center of mass
+                    data.I = data.Mass * 0.5f * circle.Radius * circle.Radius;
                     break;
                 case PhysShapeAabb aabb:
                     var polygon = new Polygon(aabb);
@@ -143,7 +143,7 @@ namespace Robust.Shared.Physics.Systems
 
                     var count = poly.VertexCount;
                     DebugTools.Assert(count >= 3);
-                    DebugTools.Assert(poly._normals._00 != Vector2.Zero);
+                    DebugTools.Assert(poly._normals[0] != Vector2.Zero);
 
                     Vector2 center = new(0.0f, 0.0f);
                     float area = 0.0f;
@@ -151,7 +151,7 @@ namespace Robust.Shared.Physics.Systems
 
                     // Get a reference point for forming triangles.
                     // Use the first vertex to reduce round-off errors.
-                    var s = poly._vertices._00;
+                    var s = poly._vertices[0];
                     var polySpan = poly._vertices.AsSpan;
 
                     const float k_inv3 = 1.0f / 3.0f;
@@ -190,8 +190,9 @@ namespace Robust.Shared.Physics.Systems
                     // Inertia tensor relative to the local origin (point s).
                     data.I = density * I;
 
-                    // Shift to center of mass then to original body origin.
-                    data.I += data.Mass * (Vector2.Dot(data.Center, data.Center) - Vector2.Dot(center, center));
+                    // Shift inertia to center of mass. Not to the body origin as that cancels badly far from it.
+                    data.I -= data.Mass * Vector2.Dot(center, center);
+                    DebugTools.Assert(data.I >= 0f);
                     break;
                 default:
                     throw new NotImplementedException($"Cannot get MassData for {shape} as it's not implemented!");

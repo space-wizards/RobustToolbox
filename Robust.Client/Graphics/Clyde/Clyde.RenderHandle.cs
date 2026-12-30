@@ -360,6 +360,8 @@ namespace Robust.Client.Graphics.Clyde
                     screenCenter,
                     screenScale);
                 var entityPostRenderTargetSize = Clyde.GetPostShaderTargetSize(spriteScreenBounds);
+                using var _ = _clyde.DebugGroupDeferred("Post-shaders", entity);
+
                 var entityPostRenderTarget = _clyde.RentPostShaderRenderTarget(entityPostRenderTargetSize);
 
                 if (entityPostRenderTarget == null)
@@ -626,6 +628,7 @@ namespace Robust.Client.Graphics.Clyde
                 /// <param name="xform">The entity's transform component.
                 /// Only required if <see cref="overrideDirection"/> is null.</param>
                 /// <param name="xformSystem">The transform system</param>
+                /// <param name="postShaders">The post-shader passes to apply to this draw.</param>
                 public override void DrawEntity(EntityUid entity,
                     Vector2 position,
                     Vector2 scale,
@@ -634,9 +637,10 @@ namespace Robust.Client.Graphics.Clyde
                     Direction? overrideDirection = null,
                     SpriteComponent? sprite = null,
                     TransformComponent? xform = null,
-                    SharedTransformSystem? xformSystem = null)
+                    SharedTransformSystem? xformSystem = null,
+                    IReadOnlyList<SpriteComponent.PostShaderEntry>? postShaders = null)
                 {
-                    _renderHandle.DrawEntity(entity, position, scale, worldRot, eyeRot, overrideDirection, sprite, xform, xformSystem);
+                    _renderHandle.DrawEntity(entity, position, scale, worldRot, eyeRot, overrideDirection, sprite, xform, xformSystem, postShaders);
                 }
             }
 
@@ -675,13 +679,6 @@ namespace Robust.Client.Graphics.Clyde
                     float arcLength = MathF.PI * 2 / divisions;
 
                     var colorReal = color * Modulate;
-
-                    if (filled)
-                    {
-                        // Unfilled (using _renderHandle.DrawLine) does the linear conversion internally.
-                        // Filled meanwhile uses DrawPrimitives, so has to do it here.
-                        colorReal = Color.FromSrgb(color);
-                    }
 
                     Span<DrawVertexUV2DColor> filledTriangle = stackalloc DrawVertexUV2DColor[3];
 

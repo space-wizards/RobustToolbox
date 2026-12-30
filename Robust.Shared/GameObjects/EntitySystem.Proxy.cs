@@ -181,10 +181,250 @@ public partial class EntitySystem
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     [ProxyFor(typeof(EntityManager))]
+    protected void DirtyFields<T>(EntityUid uid, T comp, MetaDataComponent? meta, string field1)
+        where T : IComponentDelta
+    {
+        EntityManager.DirtyFields(uid, comp, meta, field1);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [ProxyFor(typeof(EntityManager))]
+    protected void DirtyFields<T>(EntityUid uid, T comp, MetaDataComponent? meta, string field1, string field2)
+        where T : IComponentDelta
+    {
+        EntityManager.DirtyFields(uid, comp, meta, field1, field2);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [ProxyFor(typeof(EntityManager))]
+    protected void DirtyFields<T>(
+        EntityUid uid,
+        T comp,
+        MetaDataComponent? meta,
+        string field1,
+        string field2,
+        string field3)
+        where T : IComponentDelta
+    {
+        EntityManager.DirtyFields(uid, comp, meta, field1, field2, field3);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [ProxyFor(typeof(EntityManager))]
+    protected void DirtyFields<T>(
+        EntityUid uid,
+        T comp,
+        MetaDataComponent? meta,
+        string field1,
+        string field2,
+        string field3,
+        string field4)
+        where T : IComponentDelta
+    {
+        EntityManager.DirtyFields(uid, comp, meta, field1, field2, field3, field4);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [ProxyFor(typeof(EntityManager))]
+    protected void DirtyFields<T>(
+        EntityUid uid,
+        T comp,
+        MetaDataComponent? meta,
+        string field1,
+        string field2,
+        string field3,
+        string field4,
+        string field5)
+        where T : IComponentDelta
+    {
+        EntityManager.DirtyFields(uid, comp, meta, field1, field2, field3, field4, field5);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [ProxyFor(typeof(EntityManager))]
+    protected void DirtyFields<T>(
+        EntityUid uid,
+        T comp,
+        MetaDataComponent? meta,
+        string field1,
+        string field2,
+        string field3,
+        string field4,
+        string field5,
+        string field6)
+        where T : IComponentDelta
+    {
+        EntityManager.DirtyFields(uid, comp, meta, field1, field2, field3, field4, field5, field6);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [ProxyFor(typeof(EntityManager))]
+    protected void DirtyFields<T>(
+        EntityUid uid,
+        T comp,
+        MetaDataComponent? meta,
+        string field1,
+        string field2,
+        string field3,
+        string field4,
+        string field5,
+        string field6,
+        string field7)
+        where T : IComponentDelta
+    {
+        EntityManager.DirtyFields(uid, comp, meta, field1, field2, field3, field4, field5, field6, field7);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [ProxyFor(typeof(EntityManager))]
+    protected void DirtyFields<T>(
+        EntityUid uid,
+        T comp,
+        MetaDataComponent? meta,
+        string field1,
+        string field2,
+        string field3,
+        string field4,
+        string field5,
+        string field6,
+        string field7,
+        string field8)
+        where T : IComponentDelta
+    {
+        EntityManager.DirtyFields(uid, comp, meta, field1, field2, field3, field4, field5, field6, field7, field8);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [ProxyFor(typeof(EntityManager))]
     protected void DirtyFields<T>(EntityUid uid, T comp, MetaDataComponent? meta, params string[] fields)
         where T : IComponentDelta
     {
         EntityManager.DirtyFields(uid, comp, meta, fields);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected void DirtyFields<T>(Entity<T?> ent, MetaDataComponent? meta, string field1)
+        where T : IComponentDelta
+    {
+        if (!Resolve(ent, ref ent.Comp))
+            return;
+
+        EntityManager.DirtyFields(ent, ent.Comp, meta, field1);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected void DirtyFields<T>(Entity<T?> ent, MetaDataComponent? meta, string field1, string field2)
+        where T : IComponentDelta
+    {
+        if (!Resolve(ent, ref ent.Comp))
+            return;
+
+        EntityManager.DirtyFields(ent, ent.Comp, meta, field1, field2);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected void DirtyFields<T>(
+        Entity<T?> ent,
+        MetaDataComponent? meta,
+        string field1,
+        string field2,
+        string field3)
+        where T : IComponentDelta
+    {
+        if (!Resolve(ent, ref ent.Comp))
+            return;
+
+        EntityManager.DirtyFields(ent, ent.Comp, meta, field1, field2, field3);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected void DirtyFields<T>(
+        Entity<T?> ent,
+        MetaDataComponent? meta,
+        string field1,
+        string field2,
+        string field3,
+        string field4)
+        where T : IComponentDelta
+    {
+        if (!Resolve(ent, ref ent.Comp))
+            return;
+
+        EntityManager.DirtyFields(ent, ent.Comp, meta, field1, field2, field3, field4);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected void DirtyFields<T>(
+        Entity<T?> ent,
+        MetaDataComponent? meta,
+        string field1,
+        string field2,
+        string field3,
+        string field4,
+        string field5)
+        where T : IComponentDelta
+    {
+        if (!Resolve(ent, ref ent.Comp))
+            return;
+
+        EntityManager.DirtyFields(ent, ent.Comp, meta, field1, field2, field3, field4, field5);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected void DirtyFields<T>(
+        Entity<T?> ent,
+        MetaDataComponent? meta,
+        string field1,
+        string field2,
+        string field3,
+        string field4,
+        string field5,
+        string field6)
+        where T : IComponentDelta
+    {
+        if (!Resolve(ent, ref ent.Comp))
+            return;
+
+        EntityManager.DirtyFields(ent, ent.Comp, meta, field1, field2, field3, field4, field5, field6);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected void DirtyFields<T>(
+        Entity<T?> ent,
+        MetaDataComponent? meta,
+        string field1,
+        string field2,
+        string field3,
+        string field4,
+        string field5,
+        string field6,
+        string field7)
+        where T : IComponentDelta
+    {
+        if (!Resolve(ent, ref ent.Comp))
+            return;
+
+        EntityManager.DirtyFields(ent, ent.Comp, meta, field1, field2, field3, field4, field5, field6, field7);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected void DirtyFields<T>(
+        Entity<T?> ent,
+        MetaDataComponent? meta,
+        string field1,
+        string field2,
+        string field3,
+        string field4,
+        string field5,
+        string field6,
+        string field7,
+        string field8)
+        where T : IComponentDelta
+    {
+        if (!Resolve(ent, ref ent.Comp))
+            return;
+
+        EntityManager.DirtyFields(ent, ent.Comp, meta, field1, field2, field3, field4, field5, field6, field7, field8);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -936,66 +1176,66 @@ public partial class EntitySystem
 
     /// <inheritdoc cref="IEntityManager.DeleteEntity(EntityUid?)" />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    [ProxyFor(typeof(EntityManager), nameof(EntityManager.PredictedDeleteEntity))]
+    [Obsolete("Use Del")]
     protected void PredictedDel(Entity<MetaDataComponent?, TransformComponent?> ent)
     {
-        EntityManager.PredictedDeleteEntity(ent);
+        EntityManager.DeleteEntity(ent.Owner);
     }
 
     /// <inheritdoc cref="IEntityManager.DeleteEntity(EntityUid?)" />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    [ProxyFor(typeof(EntityManager), nameof(EntityManager.PredictedDeleteEntity))]
+    [Obsolete("Use Del")]
     protected void PredictedDel(Entity<MetaDataComponent?, TransformComponent?>? ent)
     {
-        EntityManager.PredictedDeleteEntity(ent);
+        EntityManager.DeleteEntity(ent?.Owner);
     }
 
     /// <inheritdoc cref="IEntityManager.QueueDeleteEntity(EntityUid?)" />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    [ProxyFor(typeof(EntityManager), nameof(EntityManager.PredictedQueueDeleteEntity))]
+    [Obsolete("Use QueueDel")]
     protected void PredictedQueueDel(Entity<MetaDataComponent?> ent)
     {
-        EntityManager.PredictedQueueDeleteEntity(ent);
+        EntityManager.QueueDeleteEntity(ent.Owner);
     }
 
     /// <inheritdoc cref="IEntityManager.QueueDeleteEntity(EntityUid?)" />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    [ProxyFor(typeof(EntityManager), nameof(EntityManager.PredictedQueueDeleteEntity))]
+    [Obsolete("Use QueueDel")]
     protected void PredictedQueueDel(Entity<MetaDataComponent?>? ent)
     {
-        EntityManager.PredictedQueueDeleteEntity(ent);
+        EntityManager.QueueDeleteEntity(ent?.Owner);
     }
 
-    /// <inheritdoc cref="IEntityManager.DeleteEntity(EntityUid?)" />
+    /// <inheritdoc cref="IEntityManager.QueueDeleteEntity(EntityUid?)" />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    [ProxyFor(typeof(EntityManager), nameof(EntityManager.PredictedQueueDeleteEntity))]
+    [Obsolete("Use QueueDel")]
     protected void PredictedQueueDel(EntityUid uid)
     {
-        EntityManager.PredictedQueueDeleteEntity(uid);
+        EntityManager.QueueDeleteEntity(uid);
     }
 
     /// <inheritdoc cref="IEntityManager.QueueDeleteEntity(EntityUid?)" />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    [ProxyFor(typeof(EntityManager), nameof(EntityManager.PredictedQueueDeleteEntity))]
+    [Obsolete("Use QueueDel")]
     protected void PredictedQueueDel(EntityUid? uid)
     {
-        EntityManager.PredictedQueueDeleteEntity(uid);
+        EntityManager.QueueDeleteEntity(uid);
     }
 
     /// <inheritdoc cref="IEntityManager.QueueDeleteEntity(EntityUid?)" />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    [Obsolete("use variant without TransformComponent")]
+    [Obsolete("Use QueueDel")]
     protected void PredictedQueueDel(Entity<MetaDataComponent?, TransformComponent?> ent)
     {
-        EntityManager.PredictedQueueDeleteEntity(ent);
+        EntityManager.QueueDeleteEntity(ent.Owner);
     }
 
     /// <inheritdoc cref="IEntityManager.QueueDeleteEntity(EntityUid?)" />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    [Obsolete("use variant without TransformComponent")]
+    [Obsolete("Use QueueDel")]
     protected void PredictedQueueDel(Entity<MetaDataComponent?, TransformComponent?>? ent)
     {
-        EntityManager.PredictedQueueDeleteEntity(ent);
+        EntityManager.QueueDeleteEntity(ent?.Owner);
     }
 
     /// <inheritdoc cref="IEntityManager.TryQueueDeleteEntity(EntityUid?)" />
@@ -1010,7 +1250,7 @@ public partial class EntitySystem
 
     #region Entity Spawning
 
-    // This method will be obsoleted soon(TM).
+    [Obsolete($"Call {nameof(SpawnAttachedTo)} directly or switch to {nameof(SpawnAtPosition)}.")]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     [ProxyFor(typeof(EntityManager), nameof(EntityManager.SpawnEntity))]
     protected EntityUid Spawn(string? prototype, EntityCoordinates coordinates)

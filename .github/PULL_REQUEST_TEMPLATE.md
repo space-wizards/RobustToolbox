@@ -5,6 +5,7 @@
 
 ## Technical details
 <!-- Summary of notable changes or design decisions. -->
+- [ ] I have documented my code, including public methods, fields, and properties, and private ones where relevant.
 
 
 ## Release Notes

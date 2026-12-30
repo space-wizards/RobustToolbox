@@ -23,6 +23,7 @@
  */
 
 using System;
+using System.Buffers;
 using System.Linq;
 using System.Numerics;
 using JetBrains.Annotations;
@@ -346,16 +347,25 @@ public partial class SharedPhysicsSystem
         body.InvI = 0.0f;
         var localCenter = Vector2.Zero;
 
+        // Buffer shape inertias about their centroids then shift them to the body's center of mass.
+        // Going via the body origin has bad cancellation for fixtures far from it, e.g. grid chunks.
+        var fixtureCount = manager.Fixtures.Count;
+        MassData[]? rented = null;
+        var masses = fixtureCount <= 32
+            ? stackalloc MassData[fixtureCount]
+            : (rented = ArrayPool<MassData>.Shared.Rent(fixtureCount)).AsSpan(0, fixtureCount);
+        var massCount = 0;
+
         foreach (var fixture in manager.Fixtures.Values)
         {
             if (fixture.Density <= 0.0f) continue;
 
-            var data = new MassData();
+            ref var data = ref masses[massCount++];
+            data = new MassData();
             FixtureSystem.GetMassData(fixture.Shape, ref data, fixture.Density);
 
             body._mass += data.Mass;
             localCenter += data.Center * data.Mass;
-            body._inertia += data.I;
         }
 
         if (body._mass > 0.0f)
@@ -370,12 +380,20 @@ public partial class SharedPhysicsSystem
             body._invMass = 1.0f;
         }
 
+        foreach (var data in masses[..massCount])
+        {
+            if (data.Mass == 0f)
+                continue;
+
+            var offset = localCenter - data.Center;
+            body._inertia += data.I + data.Mass * Vector2.Dot(offset, offset);
+        }
+
+        if (rented != null)
+            ArrayPool<MassData>.Shared.Return(rented);
+
         if (body._inertia > 0.0f && !body.FixedRotation)
         {
-            // Center inertia about center of mass.
-            body._inertia -= body._mass * Vector2.Dot(localCenter, localCenter);
-
-            DebugTools.Assert(body._inertia > 0.0f);
             body.InvI = 1.0f / body._inertia;
         }
         else

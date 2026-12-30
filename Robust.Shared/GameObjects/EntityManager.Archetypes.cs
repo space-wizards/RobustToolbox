@@ -24,7 +24,9 @@ public abstract partial class EntityManager
     /// <summary>
     /// Archetypes by index. Index 0 is the empty archetype.
     /// </summary>
-    private readonly JaggedArray<Archetype> _archetypes = new(ArchetypeBucketSize, ArchetypeBucketSize);
+    private JaggedArray<Archetype> _archetypes = new(ArchetypeBucketSize, ArchetypeBucketSize);
+
+    private readonly List<EntitySpawnPlan> _cachedSpawnPlans = [];
 
     internal int ArchetypeCount { get; private set; }
 
@@ -170,6 +172,7 @@ public abstract partial class EntityManager
 
         plan.ArchetypeFrom = from;
         plan.ArchetypeTo = to;
+        _cachedSpawnPlans.Add(plan);
     }
 
     internal void ArchetypeRemoveComponent(EntityUid uid, CompIdx idx)
@@ -198,5 +201,21 @@ public abstract partial class EntityManager
         _archetypes[index] = new Archetype(mask);
         _archetypeLookup.Add(mask, index);
         return index;
+    }
+
+    internal void ResetArchetypes()
+    {
+        foreach (var plan in _cachedSpawnPlans)
+        {
+            plan.ArchetypeFrom = null;
+            plan.ArchetypeTo = null;
+        }
+
+        _cachedSpawnPlans.Clear();
+        _archetypes = new JaggedArray<Archetype>(ArchetypeBucketSize, ArchetypeBucketSize);
+        _archetypeLookup.Clear();
+        _archetypeLookup.TrimExcess();
+        ArchetypeCount = 0;
+        DispatchArchetypeCount = 0;
     }
 }

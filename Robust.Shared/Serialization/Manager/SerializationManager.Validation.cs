@@ -171,23 +171,27 @@ public sealed partial class SerializationManager
 
     #endregion
 
+    /// <inheritdoc />
     public ValidationNode ValidateNode<T>(DataNode node, ISerializationContext? context = null)
     {
         return ValidateNode(typeof(T), node, context);
     }
 
+    /// <inheritdoc />
     public ValidationNode ValidateNode<T, TNode>(ITypeValidator<T, TNode> typeValidator, TNode node,
         ISerializationContext? context = null) where TNode : DataNode
     {
         return typeValidator.Validate(this, node, DependencyCollection, context);
     }
 
+    /// <inheritdoc />
     public ValidationNode ValidateNode<T, TNode, TValidator>(TNode node,
         ISerializationContext? context = null) where TNode : DataNode where TValidator : ITypeValidator<T, TNode>
     {
         return ValidateNode(GetOrCreateCustomTypeSerializer<TValidator>(), node, context);
     }
 
+    /// <inheritdoc />
     public ValidationNode ValidateNode(Type type, DataNode node, ISerializationContext? context = null)
     {
         var underlyingType = type.GetUnderlyingType();

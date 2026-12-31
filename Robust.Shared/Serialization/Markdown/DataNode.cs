@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Runtime.CompilerServices;
 using Robust.Shared.Serialization.Manager;
+using Robust.Shared.Serialization.Markdown.Value;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
@@ -112,6 +113,22 @@ namespace Robust.Shared.Serialization.Markdown
         }
 
         public abstract bool IsEmpty { get; }
+
+        /// <summary>
+        /// Checks if this <see cref="DataNode"/> should be considered
+        /// a null node by YML.
+        /// A <see cref="DataNode"/> is null when it is of type
+        /// <see cref="ValueDataNode"/>, its YML tag is null, and one of
+        /// the following is true:<br/>
+        /// - The string value null.<br/>
+        /// - The string value is equal to the string "null", ignoring case.<br/>
+        /// - The string value is all whitespace.<br/>
+        /// </summary>
+        /// This property is not changed outside <see cref="ValueDataNode"/>'s
+        /// constructor, even if <see cref="ValueDataNode.Value"/> is changed
+        /// the object has already been instantiated..
+        /// <returns>True if considered null, false otherwise.</returns>
+        /// <seealso cref="ValueDataNode.CalculateIsNullValue"/>
         public virtual bool IsNull { get; init; } = false;
 
         internal virtual int GetCanonicalHashCode()

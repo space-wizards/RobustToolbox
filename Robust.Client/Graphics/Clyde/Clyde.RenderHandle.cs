@@ -525,6 +525,23 @@ namespace Robust.Client.Graphics.Clyde
                 _clyde.DrawPrimitives(primitiveTopology, clydeTexture.TextureId, indices, castSpan);
             }
 
+            public void DrawPrimitives(DrawPrimitiveTopology primitiveTopology, Texture texture,
+                PrimitiveBuffer buffer, int startIndex, int indexCount)
+            {
+                if (texture is not ClydeTexture clydeTexture)
+                    throw new ArgumentException("Texture must be a basic texture.", nameof(texture));
+
+                if (buffer is not ClydePrimitiveBuffer geometry)
+                    throw new ArgumentException("Buffer must be created by Clyde.", nameof(buffer));
+
+                buffer.ValidateRange(startIndex, indexCount);
+                if (indexCount == 0)
+                    return;
+
+                _clyde.BreakBatch();
+                _clyde.QueuePrimitives(primitiveTopology, clydeTexture.TextureId, geometry.Vao, true, startIndex, indexCount);
+            }
+
             // ---- (end) ----
 
             private sealed class DrawingHandleScreenImpl : DrawingHandleScreen
@@ -554,6 +571,12 @@ namespace Robust.Client.Graphics.Clyde
                 public override ShaderInstance? GetShader()
                 {
                     return _renderHandle.GetShader();
+                }
+
+                public override void DrawPrimitives(DrawPrimitiveTopology primitiveTopology, Texture texture,
+                    PrimitiveBuffer buffer, int startIndex, int indexCount)
+                {
+                    _renderHandle.DrawPrimitives(primitiveTopology, texture, buffer, startIndex, indexCount);
                 }
 
                 public override void DrawPrimitives(DrawPrimitiveTopology primitiveTopology, Texture texture,
@@ -826,6 +849,12 @@ namespace Robust.Client.Graphics.Clyde
                         worldRotation,
                         worldPosition,
                         overrideDirection);
+                }
+
+                public override void DrawPrimitives(DrawPrimitiveTopology primitiveTopology, Texture texture,
+                    PrimitiveBuffer buffer, int startIndex, int indexCount)
+                {
+                    _renderHandle.DrawPrimitives(primitiveTopology, texture, buffer, startIndex, indexCount);
                 }
 
                 public override void DrawPrimitives(DrawPrimitiveTopology primitiveTopology, Texture texture,

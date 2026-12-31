@@ -35,15 +35,22 @@ END TEMPLATE-->
 
 ### Breaking changes
 
-*None yet*
+* `MassData.I` from `FixtureSystem.GetMassData` is now the inertia about the shape's centroid instead of the body origin.
+* The container spawn methods now raise `MapInitEvent` after the entity has been inserted or dropped instead of before while it was still in nullspace. Container and parent change eventbus handlers may now see these entities before they are map-initialized.
 
 ### New features
 
 * Added `Tile.WithRotationMirroring(byte)`
+* Added `TrySpawnInContainer` and `SpawnInContainerOrDrop` overloads that take a `BaseContainer`.
+* Added a `SharedContainerSystem.InsertOrDrop` overload that takes a container ID.
+* Added `[SubscribeAllEvent]` to replace `[EventSubscription]`, which is now obsolete.
 
 ### Bugfixes
 
 * `Tile.WithVariant(byte)` and `Tile.WithFlag(byte)` now properly copy RotationMirroring from the original tile.
+* Fix PVS disconnections not being cleared.
+* Fix body inertia losing precision for fixtures far from the body origin e.g. grid chunks.
+* Fixed a server crash when a player disconnects while the PVS data of deleted entities is still being cleared.
 
 ### Other
 
@@ -52,6 +59,9 @@ END TEMPLATE-->
 ### Internal
 
 *None yet*
+
+
+## 300.0.1
 
 
 ## 300.0.0
@@ -77,6 +87,7 @@ END TEMPLATE-->
 * `replay_load` opens the FileDialogManager if no args are supplied.
 * Replays now have their own compression level cvar, `replay.compress_level` (default 9) instead of using `net.pvs_compress_level` (default 3).
 * `MarkupNode` is now lazy-loaded and only allocates the attributes dictionary when accessed. To avoid the allocation use `node.TryGetAttribute`.
+* Added `IClyde.CreatePrimitiveBuffer` and a `DrawPrimitives` overload for drawing a range of indices from a buffer.
 * Added `LinearColor` for colors in linear light, and `Color.ToLinear()` to get one.
 
 ### Bugfixes
@@ -154,6 +165,7 @@ END TEMPLATE-->
 
 ### Other
 
+* Physics no longer allocates island lists every step.
 * Raised the default `net.pvs_unacked_enter_budget` from 250 to 500. This should cover up to 330ms ping with the same pop-in rate as before unreliable states.
 
 

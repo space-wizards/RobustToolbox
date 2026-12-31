@@ -17,7 +17,7 @@ public sealed class EntitySystemSubscriptionConversionAnalyzer : DiagnosticAnaly
     private const string SubscribeLocalEventMethodName = "SubscribeLocalEvent";
     private const string SubscribeNetworkEventMethodName = "SubscribeNetworkEvent";
     private const string SubscribeAllEventMethodName = "SubscribeAllEvent";
-    private const string SubscribeAllEventAttributeName = "EventSubscription";
+    private const string SubscribeAllEventAttributeName = "SubscribeAllEvent";
     private static readonly string[] SubscribeMethods =
     [
         SubscribeLocalEventMethodName,

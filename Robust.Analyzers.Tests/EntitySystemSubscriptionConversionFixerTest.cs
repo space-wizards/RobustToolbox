@@ -96,7 +96,7 @@ public sealed class EntitySystemSubscriptionConversionFixerTest
         {
             public sealed class SubscribeLocalEventAttribute(Type[]? before = null, Type[]? after = null) : Attribute;
             public sealed class SubscribeNetworkEventAttribute(Type[]? before = null, Type[]? after = null) : Attribute;
-            public sealed class EventSubscriptionAttribute(Type[]? before = null, Type[]? after = null) : Attribute;
+            public sealed class SubscribeAllEventAttribute(Type[]? before = null, Type[]? after = null) : Attribute;
         }
 
         public readonly struct TestEvent;
@@ -665,7 +665,7 @@ public sealed class EntitySystemSubscriptionConversionFixerTest
                     base.Initialize();
                 }
 
-                [EventSubscription]
+                [SubscribeAllEvent]
                 private void OnTest(TestNetworkEvent args, string foo)
                 {
                     // Do something
@@ -674,8 +674,8 @@ public sealed class EntitySystemSubscriptionConversionFixerTest
             """;
 
         await Verifier(code, fixedCode,
-            // /0/Test0.cs(10,9): info RA0058: Event subscription using SubscribeAllEvent can be converted to use EventSubscriptionAttribute
-            VerifyCS.Diagnostic().WithSpan(10, 9, 10, 52).WithArguments("SubscribeAllEvent", "EventSubscriptionAttribute")
+            // /0/Test0.cs(10,9): info RA0058: Event subscription using SubscribeAllEvent can be converted to use SubscribeAllEventAttribute
+            VerifyCS.Diagnostic().WithSpan(10, 9, 10, 52).WithArguments("SubscribeAllEvent", "SubscribeAllEventAttribute")
         );
     }
 

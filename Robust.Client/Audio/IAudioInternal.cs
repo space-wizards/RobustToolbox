@@ -3,6 +3,7 @@ using System.IO;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using Robust.Shared.Audio;
+using Robust.Shared.Audio.Effects;
 using Robust.Shared.Audio.Sources;
 using Robust.Shared.Maths;
 
@@ -31,6 +32,16 @@ internal interface IAudioInternal : IAudioManager
     /// </summary>
     /// <returns>null if unable to create the source.</returns>
     IBufferedAudioSource? CreateBufferedAudioSource(int buffers, bool floatAudio=false);
+
+    /// <summary>
+    /// Creates an audio effect. This is a dummy if effects aren't supported.
+    /// </summary>
+    IAudioEffect CreateAudioEffect();
+
+    /// <summary>
+    /// Creates an auxiliary effect slot. This is a dummy if effects aren't supported.
+    /// </summary>
+    IAuxiliaryAudio CreateAuxiliaryAudio();
 
     /// <summary>
     /// Sets the velocity for the audio listener.

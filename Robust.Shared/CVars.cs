@@ -962,6 +962,17 @@ namespace Robust.Shared
             CVarDef.Create("game.time_scale", 1f, CVar.REPLICATED | CVar.SERVER);
 
         /*
+         * ENTITY
+         */
+
+        /// <summary>
+        /// How often to remove archetypes that no longer have any entities, in seconds. Zero disables it.
+        /// </summary>
+        /// <remarks>Map loading current also trims them to immediately prune the intermediate archetypes if any exist. This just fixes long-running rounds.</remarks>
+        public static readonly CVarDef<float> EntityArchetypeTrimInterval =
+            CVarDef.Create("entity.archetype_trim_interval", 10f);
+
+        /*
          * LOG
          */
 

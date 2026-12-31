@@ -697,6 +697,22 @@ namespace Robust.Shared.GameObjects
             return result;
         }
 
+        /// <summary>
+        /// Clears dispatch indices so other archetypes can use them.
+        /// </summary>
+        internal void ClearDispatchIndices(List<int> indices)
+        {
+            foreach (var data in _eventData.Values)
+            {
+                var archetypes = data.Archetypes;
+                foreach (var index in indices)
+                {
+                    if (index < archetypes.Length)
+                        archetypes[index] = null;
+                }
+            }
+        }
+
         internal void ClearArchetypeCaches()
         {
             foreach (var data in _eventData.Values)

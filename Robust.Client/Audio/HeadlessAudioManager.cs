@@ -4,6 +4,7 @@ using System.IO;
 using System.Numerics;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.AudioLoading;
+using Robust.Shared.Audio.Effects;
 using Robust.Shared.Audio.Sources;
 using Robust.Shared.IoC;
 using Robust.Shared.Log;
@@ -63,6 +64,18 @@ internal sealed partial class HeadlessAudioManager : IAudioInternal
     public IBufferedAudioSource? CreateBufferedAudioSource(int buffers, bool floatAudio = false)
     {
         return DummyBufferedAudioSource.Instance;
+    }
+
+    /// <inheritdoc />
+    public IAudioEffect CreateAudioEffect()
+    {
+        return new DummyAudioEffect();
+    }
+
+    /// <inheritdoc />
+    public IAuxiliaryAudio CreateAuxiliaryAudio()
+    {
+        return new DummyAuxiliaryAudio();
     }
 
     /// <inheritdoc />

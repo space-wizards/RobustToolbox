@@ -85,10 +85,11 @@ internal sealed class MapChunkSerializer : ITypeSerializer<MapChunk, MappingData
                         var lvariant = reader.ReadByte();
                         var lrot = reader.ReadByte();
                         var lalpha = reader.ReadByte();
-                        if (lid == 0)
-                            return new TileLayerData(Tile.Empty, lalpha == 0 ? (byte)255 : lalpha);
                         var lName = tileMap[lid];
                         lid = tileDefinitionManager[lName].TileId;
+                        if (lid == 0)
+                            return new TileLayerData(Tile.Empty, lalpha == 0 ? (byte)255 : lalpha);
+
                         return new TileLayerData(lid, lflags, lvariant, lrot, lalpha);
                     }
 
@@ -185,13 +186,10 @@ internal sealed class MapChunkSerializer : ITypeSerializer<MapChunk, MappingData
             void WriteLayer(TileLayerData layer)
             {
                 if (serializer == null)
-                {
                     writer.Write(layer.TypeId);
-                }
                 else
-                {
-                    writer.Write(layer.IsEmpty ? 0 : serializer.GetYamlTileId(layer.TypeId));
-                }
+                    writer.Write(serializer.GetYamlTileId(layer.TypeId));
+
                 writer.Write((byte) layer.Flags);
                 writer.Write(layer.Variant);
                 writer.Write(layer.RotationMirroring);

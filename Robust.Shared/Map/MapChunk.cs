@@ -549,7 +549,7 @@ namespace Robust.Shared.Map
             {
                 for (ushort y = 0; y < ChunkSize; y++)
                 {
-                    if (!GetCollisionTileData(x, y).IsEmpty)
+                    if (HasAnyTileData(x, y))
                         totalFilled += 1;
                 }
             }

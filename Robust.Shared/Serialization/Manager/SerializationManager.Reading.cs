@@ -47,6 +47,7 @@ namespace Robust.Shared.Serialization.Manager
         private readonly ConcurrentDictionary<(Type value, Type node, bool notNullableOverride), object> _readGenericDelegates = new();
         private readonly ConcurrentDictionary<Type, Func<DataNode, SerializationHookContext, ISerializationContext?, bool, object>> _reads = new();
 
+        /// <inheritdoc />
         public T Read<T>(DataNode node, ISerializationContext? context = null, bool skipHook = false, ISerializationManager.InstantiationDelegate<T>? instanceProvider = null, bool notNullableOverride = false)
         {
             return Read<T>(
@@ -57,6 +58,7 @@ namespace Robust.Shared.Serialization.Manager
                 notNullableOverride);
         }
 
+        /// <inheritdoc />
         public T[] ReadArray<T>(
             DataNode node,
             SerializationHookContext hookCtx,
@@ -183,6 +185,7 @@ namespace Robust.Shared.Serialization.Manager
             }
         }
 
+        /// <inheritdoc />
         public T ReadStructDefinition<T>(
             DataNode node,
             SerializationHookContext hookCtx,
@@ -388,6 +391,7 @@ namespace Robust.Shared.Serialization.Manager
             }
         }
 
+        /// <inheritdoc />
         public T ReadEnum<T>(
             DataNode node,
             SerializationHookContext hookCtx,
@@ -544,6 +548,7 @@ namespace Robust.Shared.Serialization.Manager
             return Read<T>(node, hookCtx, context, null, notNullableOverride);
         }
 
+        /// <inheritdoc />
         public T Read<T>(
             DataNode node,
             SerializationHookContext hookCtx,
@@ -779,6 +784,7 @@ namespace Robust.Shared.Serialization.Manager
             }
         }
 
+        /// <inheritdoc />
         public T ReadDefinition<T>(
             DataNode node,
             SerializationHookContext hookCtx,
@@ -1000,6 +1006,7 @@ namespace Robust.Shared.Serialization.Manager
             }
         }
 
+        /// <inheritdoc />
         public T Read<T, TNode>(
             ITypeReader<T, TNode> reader,
             TNode node,
@@ -1018,6 +1025,7 @@ namespace Robust.Shared.Serialization.Manager
                 notNullableOverride);
         }
 
+        /// <inheritdoc />
         public T Read<T, TNode>(
             ITypeReader<T, TNode> reader,
             TNode node,
@@ -1034,6 +1042,7 @@ namespace Robust.Shared.Serialization.Manager
             return val;
         }
 
+        /// <inheritdoc />
         public T Read<T, TNode, TReader>(TNode node, ISerializationContext? context = null,
             bool skipHook = false, ISerializationManager.InstantiationDelegate<T>? instanceProvider = null, bool notNullableOverride = false) where TNode : DataNode
             where TReader : ITypeReader<T, TNode>
@@ -1046,6 +1055,7 @@ namespace Robust.Shared.Serialization.Manager
                 notNullableOverride);
         }
 
+        /// <inheritdoc />
         public T Read<T, TNode, TReader>(
             TNode node,
             SerializationHookContext hookCtx,
@@ -1064,11 +1074,13 @@ namespace Robust.Shared.Serialization.Manager
                 notNullableOverride);
         }
 
+        /// <inheritdoc />
         public object? Read(Type type, DataNode node, ISerializationContext? context = null, bool skipHook = false, bool notNullableOverride = false)
         {
             return Read(type, node, SerializationHookContext.ForSkipHooks(skipHook), context, notNullableOverride);
         }
 
+        /// <inheritdoc />
         public object? Read(
             Type type,
             DataNode node,

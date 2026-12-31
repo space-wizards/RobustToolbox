@@ -70,7 +70,7 @@ public abstract partial class SharedPlacementSystem : EntitySystem
         return result;
     }
 
-    [EventSubscription]
+    [SubscribeAllEvent]
     private void OnPlaceEntities(RequestPlaceEntitiesEvent msg, EntitySessionEventArgs args)
     {
         var session = args.SenderSession;

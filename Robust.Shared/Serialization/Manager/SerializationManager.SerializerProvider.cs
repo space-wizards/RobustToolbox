@@ -186,7 +186,8 @@ public sealed partial class SerializationManager
         return result;
     }
 
-    [Obsolete]
+    /// <inheritdoc />
+    [Obsolete("Used only in serialization source generation internally")]
     public bool TryGetCopierOrCreator<TType>(out ITypeCopier<TType>? copier, out ITypeCopyCreator<TType>? copyCreator, ISerializationContext? context = null)
     {
         if (context != null)
@@ -200,7 +201,8 @@ public sealed partial class SerializationManager
         return copier != null || copyCreator != null;
     }
 
-    [Obsolete]
+    /// <inheritdoc />
+    [Obsolete("Used only in serialization source generation internally")]
     public bool TryCustomCopy<T>(T source, ref T target, SerializationHookContext hookCtx,  bool hasHooks, ISerializationContext? context = null)
     {
         if (target != null && source is ISerializationGenerated)
@@ -666,6 +668,13 @@ public sealed partial class SerializationManager
         #endregion
     }
 
+    /// <inheritdoc cref="SerializedType{T}"/>
+    /// <br/>
+    /// <summary>
+    /// Non-generic version of <see cref="SerializedType{T}"/>, used in non-generic methods
+    /// when the type is passed in as a Type argument.
+    /// </summary>
+    /// <seealso cref="SerializedType{T}"/>
     private static class SerializedType
     {
         internal static int Id;
@@ -683,6 +692,11 @@ public sealed partial class SerializationManager
         }
     }
 
+    /// <summary>
+    /// Associates a specific type with its index used internally to associate type serializers,
+    /// whether the type should be returned by source when copying, and whether it implements
+    /// <see cref="ISerializationGenerated{T}"/>.
+    /// </summary>
     private static class SerializedType<T>
     {
         // ReSharper disable once StaticMemberInGenericType

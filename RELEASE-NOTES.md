@@ -36,14 +36,18 @@ END TEMPLATE-->
 ### Breaking changes
 
 * `MassData.I` from `FixtureSystem.GetMassData` is now the inertia about the shape's centroid instead of the body origin.
+* The container spawn methods now raise `MapInitEvent` after the entity has been inserted or dropped instead of before while it was still in nullspace. Container and parent change eventbus handlers may now see these entities before they are map-initialized.
 
 ### New features
 
-*None yet*
+* Added `TrySpawnInContainer` and `SpawnInContainerOrDrop` overloads that take a `BaseContainer`.
+* Added a `SharedContainerSystem.InsertOrDrop` overload that takes a container ID.
+* Added `[SubscribeAllEvent]` to replace `[EventSubscription]`, which is now obsolete.
 
 ### Bugfixes
 
 * Fixed contained entities ending up outside of their containers on the client when they were moved between containers while out of PVS range.
+* Fix PVS disconnections not being cleared.
 * Fix body inertia losing precision for fixtures far from the body origin e.g. grid chunks.
 * Fixed a server crash when a player disconnects while the PVS data of deleted entities is still being cleared.
 
@@ -160,6 +164,7 @@ END TEMPLATE-->
 
 ### Other
 
+* Physics no longer allocates island lists every step.
 * Raised the default `net.pvs_unacked_enter_budget` from 250 to 500. This should cover up to 330ms ping with the same pop-in rate as before unreliable states.
 
 

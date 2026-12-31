@@ -15,6 +15,8 @@ public sealed partial class AudioSystem
     [SubscribeLocalEvent]
     private void OnEffectShutdown(Entity<AudioEffectComponent> ent, ref ComponentShutdown args)
     {
+        SetSlotEffects(ent, null);
+
         if (ent.Comp.Effect is AudioEffect effect)
         {
             effect.Dispose();
@@ -43,12 +45,20 @@ public sealed partial class AudioSystem
     protected override void UpdateEffect(Entity<AudioEffectComponent> ent)
     {
         // OpenAL copies the effect into the slot, so changes don't do anything until it gets set again
+        SetSlotEffects(ent, ent.Comp.Effect);
+    }
+
+    /// <summary>
+    /// Sets the effect on every auxiliary slot that is using the specified effect entity.
+    /// </summary>
+    private void SetSlotEffects(EntityUid uid, IAudioEffect? effect)
+    {
         var query = AllEntityQuery<AudioAuxiliaryComponent>();
 
         while (query.MoveNext(out var auxiliary))
         {
-            if (auxiliary.Effect == ent.Owner)
-                auxiliary.Auxiliary.SetEffect(ent.Comp.Effect);
+            if (auxiliary.Effect == uid)
+                auxiliary.Auxiliary.SetEffect(effect);
         }
     }
 

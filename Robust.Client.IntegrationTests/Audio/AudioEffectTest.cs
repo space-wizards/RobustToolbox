@@ -139,6 +139,12 @@ public sealed class AudioEffectTest : RobustIntegrationTest
         await RunTicksSync(server, client, 10);
 
         Assert.That(slotDecayTime, Is.EqualTo(ReverbPresets.Bathroom.DecayTime));
+
+        // Slots copy the effect, so deleting it needs to clear them
+        await server.WaitPost(() => server.EntMan.DeleteEntity(effect));
+        await RunTicksSync(server, client, 10);
+
+        Assert.That(slotDecayTime, Is.Null);
         slot.Verify(x => x.Dispose(), Times.Never);
 
         await server.WaitPost(() => server.EntMan.DeleteEntity(auxiliary));

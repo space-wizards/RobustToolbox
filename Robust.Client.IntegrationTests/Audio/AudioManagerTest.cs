@@ -52,7 +52,7 @@ public sealed class AudioManagerTest : RobustIntegrationTest
     /// so check that disposing them actually frees them.
     /// </summary>
     [Test]
-    public async Task AuxiliarySlotsAreFreed()
+    public async Task AuxiliarySlotsAreFreed([Values] bool buffered)
     {
         var client = StartClient(new ClientIntegrationOptions
         {
@@ -74,7 +74,9 @@ public sealed class AudioManagerTest : RobustIntegrationTest
                 Assert.Ignore("OpenAL does not support EFX.");
 
             var stream = audio.LoadAudioRaw(new short[100], 1, 44100);
-            using var source = audio.CreateAudioSource(stream);
+            using var source = buffered
+                ? ((IAudioInternal) audio).CreateBufferedAudioSource(2)
+                : audio.CreateAudioSource(stream);
             Assert.That(source, Is.Not.Null);
 
             for (var i = 0; i < 200; i++)

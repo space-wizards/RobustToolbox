@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
@@ -402,24 +403,30 @@ internal partial class AudioManager
     internal void RemoveAuxiliaryAudio(AuxiliaryAudio auxiliary)
     {
         // OpenAL refuses to delete a slot while any source is still sending to it
-        foreach (var (handle, source) in _audioSources)
-        {
-            if (!source.TryGetTarget(out var target))
-            {
-                // finalized but not deleted yet, so it might still be holding onto the slot
-                ALC.EFX.Source(handle, EFXSourceInteger3.AuxiliarySendFilter, 0, 0, 0);
-                continue;
-            }
-
-            if (target.AuxiliaryHandle == auxiliary.Handle)
-                ((IAudioSource) target).SetAuxiliary(null);
-        }
-
+        DetachSources(_audioSources, auxiliary.Handle);
+        DetachSources(_bufferedAudioSources, auxiliary.Handle);
         _checkAlError();
 
         ALC.EFX.DeleteAuxiliaryEffectSlot(auxiliary.Handle);
         _checkAlError();
         _auxiliarySlots.Remove(auxiliary);
+    }
+
+    private static void DetachSources<T>(Dictionary<int, WeakReference<T>> sources, int slot) where T : BaseAudioSource
+    {
+        foreach (var (handle, source) in sources)
+        {
+            // If it's finalized but not deleted yet then it might still be holding onto the slot, so always detach it
+            if (source.TryGetTarget(out var target))
+            {
+                if (target.AuxiliaryHandle != slot)
+                    continue;
+
+                target.AuxiliaryHandle = 0;
+            }
+
+            ALC.EFX.Source(handle, EFXSourceInteger3.AuxiliarySendFilter, 0, 0, 0);
+        }
     }
 
     private void ApplyDefaultParams(IAudioSource source)

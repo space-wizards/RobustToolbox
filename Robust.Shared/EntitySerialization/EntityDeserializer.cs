@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.InteropServices;
 using Robust.Shared.EntitySerialization.Components;
 using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.GameObjects;
@@ -109,6 +110,11 @@ public sealed partial class EntityDeserializer :
     public readonly List<EntityUid> SortedEntities = new();
 
     private readonly Dictionary<string, MappingDataNode> _components = new();
+
+    // Components to add to the entity being loaded.
+    private readonly List<ComponentRegistration> _newRegistrations = [];
+    private readonly List<IComponent?> _newComponents = [];
+
     public EntData? CurrentReadingEntity;
     public string? CurrentComponent;
     private readonly EntityQuery<MapComponent> _mapQuery;
@@ -603,6 +609,9 @@ public sealed partial class EntityDeserializer :
         // Get any serialized component data for this entity, and push any implicit data-fields from the component
         // and store the result in _components.
         _components.Clear();
+        _newRegistrations.Clear();
+        _newComponents.Clear();
+
         if (comps != null)
         {
             _components.EnsureCapacity(comps.Count);
@@ -643,20 +652,19 @@ public sealed partial class EntityDeserializer :
 
                 CurrentComponent = name;
 
-                if (!EntMan.TryGetComponent(uid, compReg.Idx, out var component))
+                if (EntMan.TryGetComponent(uid, compReg.Idx, out var existing))
                 {
-                    var newComponent = _factory.GetComponent(compReg);
-#pragma warning disable CS0618 // Type or member is obsolete
-                    newComponent.Owner = uid;
-#pragma warning restore CS0618
-                    EntMan.AddComponentFromPlan(uid, newComponent, compReg, meta);
-                    component = newComponent;
+                    _seriMan.CopyTo(plan.Data[i], ref existing, this, notNullableOverride: true);
+
+                    if (plan.NoNetSync[i] && compReg.NetID is { } netId)
+                        meta.NetComponents.Remove(netId);
+
+                    continue;
                 }
 
+                var component = _factory.GetComponent(compReg);
+                QueueNewComponent(uid, component, compReg);
                 _seriMan.CopyTo(plan.Data[i], ref component, this, notNullableOverride: true);
-
-                if (plan.NoNetSync[i] && compReg.NetID is { } netId)
-                    meta.NetComponents.Remove(netId);
             }
         }
 
@@ -679,7 +687,7 @@ public sealed partial class EntityDeserializer :
                     // So we have this jank edge case.
                     // I hate this.
                     existing = _factory.GetComponent(compReg);
-                    EntMan.AddComponent(uid, existing);
+                    QueueNewComponent(uid, existing, compReg);
                     _seriMan.CopyTo(newComponent, ref existing, this, notNullableOverride: true);
                     continue;
                 }
@@ -687,7 +695,7 @@ public sealed partial class EntityDeserializer :
                 // TODO ECS also remove this
                 _deps.InjectDependencies(newComponent);
 
-                EntMan.AddComponent(uid, newComponent);
+                QueueNewComponent(uid, newComponent, compReg);
                 continue;
             }
 
@@ -699,6 +707,12 @@ public sealed partial class EntityDeserializer :
             _seriMan.CopyTo(temp, ref existing, this, notNullableOverride: true);
         }
 
+        EntMan.AddNewComponents(
+            uid,
+            meta,
+            CollectionsMarshal.AsSpan(_newRegistrations),
+            CollectionsMarshal.AsSpan(_newComponents));
+
         _components.Clear();
         CurrentComponent = null;
         if (missingComps is {Count: > 0})
@@ -706,6 +720,15 @@ public sealed partial class EntityDeserializer :
             EntMan.DirtyEntity(uid, meta);
             meta.LastComponentRemoved = Timing.CurTick;
         }
+    }
+
+    private void QueueNewComponent(EntityUid uid, IComponent component, ComponentRegistration reg)
+    {
+#pragma warning disable CS0618 // Type or member is obsolete
+        component.Owner = uid;
+#pragma warning restore CS0618
+        _newRegistrations.Add(reg);
+        _newComponents.Add(component);
     }
 
     private void GetRootEntities()

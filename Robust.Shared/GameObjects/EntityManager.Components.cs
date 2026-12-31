@@ -369,19 +369,40 @@ namespace Robust.Shared.GameObjects
         }
 
         /// <summary>
-        /// Adds a new component when its registration is already known. The component's owner must already be set.
+        /// Adds several components to a new entity at once. Their owners must already be set. Null components are skipped.
         /// </summary>
-        internal void AddComponentFromPlan(
+        /// <param name="plan">
+        /// The entity's spawn plan if <paramref name="regs"/> are all of its registrations, to reuse its archetype.
+        /// </param>
+        internal void AddNewComponents(
             EntityUid uid,
-            IComponent component,
-            ComponentRegistration reg,
             MetaDataComponent metadata,
-            int archetype = NoArchetype)
+            ReadOnlySpan<ComponentRegistration> regs,
+            ReadOnlySpan<IComponent?> components,
+            EntitySpawnPlan? plan = null)
         {
-#pragma warning disable CS0618 // Type or member is obsolete
-            DebugTools.Assert(component.Owner == uid);
-#pragma warning restore CS0618 // Type or member is obsolete
-            AddComponentInternal(uid, component, reg, false, false, metadata, archetype);
+            ThreadCheck();
+
+            for (var i = 0; i < regs.Length; i++)
+            {
+                if (components[i] is not { } component)
+                    continue;
+
+                _entTraitArray[regs[i].Idx.Value].Add(uid, component);
+                StoreComponent(uid, component, regs[i], metadata);
+            }
+
+            _entArchetypes[uid.Id] = GetNewArchetype(uid, regs, plan);
+
+            // Handlers can add more components, so only raise these once all of these exist.
+            for (var i = 0; i < regs.Length; i++)
+            {
+                if (components[i] is not { } component)
+                    continue;
+
+                ComponentAdded?.Invoke(new AddedComponentEventArgs(new ComponentEventArgs(component, uid), regs[i]));
+                LifeAddToEntity(uid, component, regs[i].Idx);
+            }
         }
 
         private void AddComponentInternal<T>(
@@ -416,14 +437,13 @@ namespace Robust.Shared.GameObjects
             ComponentRegistration reg,
             bool overwrite,
             bool skipInit,
-            MetaDataComponent metadata,
-            int archetype = NoArchetype) where T : IComponent
+            MetaDataComponent metadata) where T : IComponent
         {
             ThreadCheck();
 
             // We can't use typeof(T) here in case T is just Component
             DebugTools.Assert(component is MetaDataComponent ||
-                              (metadata ?? MetaQuery.GetComponent(uid)).EntityLifeStage < EntityLifeStage.Terminating,
+                              metadata.EntityLifeStage < EntityLifeStage.Terminating,
                 $"Attempted to add a {component.GetType().Name} component to an entity ({ToPrettyString(uid)}) while it is terminating");
 
             // Check that there is no existing component.
@@ -453,7 +473,38 @@ namespace Robust.Shared.GameObjects
                 }
             }
 
-            // Use the registration rather than T, as T may just be IComponent (prototype / map loading).
+            StoreComponent(uid, component, reg, metadata);
+
+            var eventArgs = new AddedComponentEventArgs(new ComponentEventArgs(component, uid), reg);
+
+            ComponentAdded?.Invoke(eventArgs);
+            EventBusInternal.OnComponentAdded(eventArgs);
+
+            LifeAddToEntity(uid, component, reg.Idx);
+
+            if (skipInit)
+                return;
+
+            if (!metadata.EntityInitialized && !metadata.EntityInitializing)
+                return;
+
+            if (component.Networked)
+                DirtyEntity(uid, metadata);
+
+            LifeInitialize(uid, component, reg.Idx);
+
+            if (metadata.EntityInitialized)
+                LifeStartup(uid, component, reg.Idx);
+
+            if (metadata.EntityLifeStage >= EntityLifeStage.MapInitialized)
+                EventBusInternal.RaiseComponentEvent(uid, component, reg.Idx, MapInitEventInstance);
+        }
+
+        /// <summary>
+        /// Stores everything other than the main <see cref="_entTraitArray"/> entry for a new component.
+        /// </summary>
+        private void StoreComponent(EntityUid uid, IComponent component, ComponentRegistration reg, MetaDataComponent metadata)
+        {
             var denseIndex = GetDenseIndex(reg.Idx);
             if (denseIndex >= 0)
             {
@@ -462,13 +513,11 @@ namespace Robust.Shared.GameObjects
                 array.Add(uid.Id, component);
             }
 
-
             // add the component to the netId grid
             if (reg.NetID != null && component.NetSyncEnabled)
             {
                 // the main comp grid keeps this in sync
                 var netId = reg.NetID.Value;
-                metadata ??= MetaQuery.GetComponentInternal(uid);
                 metadata.NetComponents.Add(netId, component);
             }
 
@@ -484,41 +533,6 @@ namespace Robust.Shared.GameObjects
             }
 
             component.Networked = reg.Networked;
-
-            var eventArgs = new AddedComponentEventArgs(new ComponentEventArgs(component, uid), reg);
-
-            // Set a known archetype before anything else can add components.
-            if (archetype != NoArchetype)
-            {
-                DebugTools.Assert(GetArchetype(GetArchetypeIndex(uid)).AddEdges.TryGetValue(reg.Idx.Value, out var next) && next == archetype);
-                _entArchetypes[uid.Id] = archetype;
-            }
-
-            ComponentAdded?.Invoke(eventArgs);
-
-            if (archetype == NoArchetype)
-                EventBusInternal.OnComponentAdded(eventArgs);
-
-            LifeAddToEntity(uid, component, reg.Idx);
-
-            if (skipInit)
-                return;
-
-            metadata ??= MetaQuery.GetComponentInternal(uid);
-
-            if (!metadata.EntityInitialized && !metadata.EntityInitializing)
-                return;
-
-            if (component.Networked)
-                DirtyEntity(uid, metadata);
-
-            LifeInitialize(uid, component, reg.Idx);
-
-            if (metadata.EntityInitialized)
-                LifeStartup(uid, component, reg.Idx);
-
-            if (metadata.EntityLifeStage >= EntityLifeStage.MapInitialized)
-                EventBusInternal.RaiseComponentEvent(uid, component, reg.Idx, MapInitEventInstance);
         }
 
         /// <inheritdoc />
@@ -767,7 +781,8 @@ namespace Robust.Shared.GameObjects
             ThreadCheck();
             DebugTools.AssertOwner(uid, component);
 
-            if (component.LifeStage == ComponentLifeStage.PreAdd)
+            // Deleted before its add event if spawning failed.
+            if (component.LifeStage == ComponentLifeStage.PreAdd && !terminating)
             {
                 ThrowPreAddRemovalException(uid, component);
             }
@@ -860,10 +875,12 @@ namespace Robust.Shared.GameObjects
         {
             var eventArgs = new RemovedComponentEventArgs(new ComponentEventArgs(component, entityUid), false, metadata, idx);
             ComponentRemoved?.Invoke(eventArgs);
-            EventBusInternal.OnComponentRemoved(eventArgs);
 
+            // Entities being deleted keep their archetype until the end so we don't make a new one per component.
             if (!terminating)
             {
+                EventBusInternal.OnComponentRemoved(eventArgs);
+
                 var reg = _componentFactory.GetRegistration(component);
                 DebugTools.Assert(component.Networked == reg.Networked);
                 if (reg.NetID != null)

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
@@ -139,40 +140,23 @@ public abstract partial class EntityManager
     }
 
     /// <summary>
-    /// Works out the archetype changes for spawning <paramref name="plan"/>'s prototype on a new entity.
+    /// Gets the archetype for a new entity after adding <paramref name="components"/> to it.
     /// </summary>
-    /// Mostly a temporary measure until we get better batching.
-    internal void EnsureArchetypeChain(EntitySpawnPlan plan)
+    private int GetNewArchetype(EntityUid uid, ReadOnlySpan<ComponentRegistration> components, EntitySpawnPlan? plan)
     {
-        if (plan.ArchetypeFrom != null)
-            return;
+        if (plan != null && plan.Archetype != NoArchetype)
+            return plan.Archetype;
 
-        if (ArchetypeCount == 0)
-            InternArchetype([]);
+        var mask = _archetypes[GetArchetypeIndex(uid)].Mask;
+        var archetype = InternArchetype(Archetype.WithComponents(mask, components));
 
-        var current = ArchetypeAddTransition(ArchetypeAddTransition(0, _metaReg.Idx), _xformReg.Idx);
-
-        var regs = plan.Registrations;
-        var from = new int[regs.Length];
-        var to = new int[regs.Length];
-        for (var i = 0; i < regs.Length; i++)
+        if (plan != null)
         {
-            var idx = regs[i].Idx;
-            if (idx == _metaReg.Idx || idx == _xformReg.Idx)
-            {
-                from[i] = NoArchetype;
-                to[i] = NoArchetype;
-                continue;
-            }
-
-            from[i] = current;
-            current = ArchetypeAddTransition(current, idx);
-            to[i] = current;
+            plan.Archetype = archetype;
+            _cachedSpawnPlans.Add(plan);
         }
 
-        plan.ArchetypeFrom = from;
-        plan.ArchetypeTo = to;
-        _cachedSpawnPlans.Add(plan);
+        return archetype;
     }
 
     internal void ArchetypeRemoveComponent(EntityUid uid, CompIdx idx)
@@ -207,8 +191,7 @@ public abstract partial class EntityManager
     {
         foreach (var plan in _cachedSpawnPlans)
         {
-            plan.ArchetypeFrom = null;
-            plan.ArchetypeTo = null;
+            plan.Archetype = NoArchetype;
         }
 
         _cachedSpawnPlans.Clear();

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using JetBrains.Annotations;
 using Robust.Shared.Reflection;
+using Robust.Shared.Serialization.Manager.Attributes;
 using Robust.Shared.Serialization.Markdown;
 using Robust.Shared.Serialization.Markdown.Mapping;
 using Robust.Shared.Serialization.Markdown.Validation;
@@ -469,15 +470,60 @@ namespace Robust.Shared.Serialization.Manager
 
         #region Composition
 
+        /// <summary>
+        /// Inherits any data field data defined in the <see cref="parents"/> <see cref="DataNode"/>s
+        /// for the given <see cref="child"/> <see cref="DataNode"/>, following any
+        /// <see cref="AlwaysPushInheritanceAttribute"/> and <see cref="NeverPushInheritanceAttribute"/>
+        /// attributes that may be defined on those data fields.
+        /// </summary>
+        /// <param name="type"></param>
+        /// <param name="parents">
+        /// The list of parents to inherit data from. Parent data is applied in reverse order,
+        /// meaning that if [parent1, parent2] are passed it, and both define the same value field,
+        /// then the value from parent1 will be used.
+        /// <code>
+        /// var child = new MappingDataNode { { "f1", "1" } };
+        /// var parent1 = new MappingDataNode
+        /// {
+        ///     { "f1", "2" },
+        ///     { "f2", "2" },
+        /// };
+        /// var parent2 = new MappingDataNode
+        /// {
+        ///     { "f1", "3" },
+        ///     { "f2", "3" },
+        /// };
+        ///
+        /// // "f1" will be 1, as defined in the child, while f2 will be 2, as defined in the first parent that is passed in.
+        /// var finalMapping = Serialization.PushComposition&lt;MyDataDefinition, MappingDataNode&gt;(new[] { parent1, parent2 }, child);
+        /// </code>
+        /// </param>
+        /// <param name="child">The data node that should inherit the data of its <see cref="parents"/></param>
+        /// <param name="context">
+        /// The <see cref="ISerializationContext"/> to use, if any, for example to use specific serializer providers.
+        /// </param>
+        /// <returns>
+        /// A new instance of <see cref="DataNode"/> with the inherited data from its <see cref="parents"/>,
+        /// if any, and any data that the <see cref="child"/> defined itself, if any.
+        /// </returns>
         DataNode PushComposition(Type type, DataNode[] parents, DataNode child, ISerializationContext? context = null);
+
+        /// <inheritdoc cref="PushComposition(Type, DataNode[], DataNode, ISerializationContext)"/>
         DataNode PushComposition(Type type, DataNode parent, DataNode child, ISerializationContext? context = null);
 
+        /// <inheritdoc cref="PushComposition(Type, DataNode[], DataNode, ISerializationContext)"/>
+        /// <typeparam name="TType">The data definition that the node represents.</typeparam>
+        /// <typeparam name="TNode">
+        /// The type of node that both <see cref="parents"/> and <see cref="child"/> should be,
+        /// for example <see cref="MappingDataNode"/>.
+        /// </typeparam>
         public TNode PushComposition<TType, TNode>(TNode[] parents, TNode child, ISerializationContext? context = null) where TNode : DataNode
         {
             // ReSharper disable once CoVariantArrayConversion
             return (TNode)PushComposition(typeof(TType), parents, child, context);
         }
 
+        /// <inheritdoc cref="PushComposition{TType, TNode}(TNode[], TNode, ISerializationContext)"/>
         public TNode PushComposition<TType, TNode>(TNode parent, TNode child, ISerializationContext? context = null)
             where TNode : DataNode
         {

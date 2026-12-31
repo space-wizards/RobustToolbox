@@ -430,11 +430,13 @@ public sealed partial class SerializationManager
         TryRunAfterHook(target, hookCtx);
     }
 
+    /// <inheritdoc />
     public void CopyTo(object? source, ref object? target, ISerializationContext? context = null, bool skipHook = false, bool notNullableOverride = false)
     {
         CopyTo(source, ref target, SerializationHookContext.ForSkipHooks(skipHook), context, notNullableOverride);
     }
 
+    /// <inheritdoc />
     public void CopyTo(
         object? source,
         ref object? target,
@@ -463,11 +465,13 @@ public sealed partial class SerializationManager
         GetOrCreateCopyToBoxingDelegate(commonType)(source, ref target, hookCtx, context);
     }
 
+    /// <inheritdoc />
     public void CopyTo<T>(T source, ref T target, ISerializationContext? context = null, bool skipHook = false, bool notNullableOverride = false)
     {
         CopyTo<T>(source, ref target, SerializationHookContext.ForSkipHooks(skipHook), context, notNullableOverride);
     }
 
+    /// <inheritdoc />
     public void CopyTo<T>(
         T source,
         ref T target,
@@ -506,6 +510,7 @@ public sealed partial class SerializationManager
         TryRunAfterHook(target, hookCtx);
     }
 
+    /// <inheritdoc />
     public void CopyTo<T>(ITypeCopier<T> copier, T source, ref T target, ISerializationContext? context = null,
         bool skipHook = false, bool notNullableOverride = false)
     {
@@ -518,6 +523,7 @@ public sealed partial class SerializationManager
             notNullableOverride);
     }
 
+    /// <inheritdoc />
     public void CopyTo<T>(
         ITypeCopier<T> copier,
         T source,
@@ -551,6 +557,7 @@ public sealed partial class SerializationManager
         TryRunAfterHook(target, hookCtx);
     }
 
+    /// <inheritdoc />
     public void CopyTo<T, TCopier>(T source, ref T target, ISerializationContext? context = null, bool skipHook = false, bool notNullableOverride = false)
         where TCopier : ITypeCopier<T>
     {
@@ -562,6 +569,7 @@ public sealed partial class SerializationManager
             notNullableOverride);
     }
 
+    /// <inheritdoc />
     public void CopyTo<T, TCopier>(
         T source,
         ref T target,
@@ -573,11 +581,13 @@ public sealed partial class SerializationManager
         CopyTo(GetOrCreateCustomTypeSerializer<TCopier>(), source, ref target, hookCtx, context, notNullableOverride);
     }
 
+    /// <inheritdoc />
     public object? CreateCopy(object? source, ISerializationContext? context = null, bool skipHook = false, bool notNullableOverride = false)
     {
         return CreateCopy(source, SerializationHookContext.ForSkipHooks(skipHook), context, notNullableOverride);
     }
 
+    /// <inheritdoc />
     public object? CreateCopy(
         object? source,
         SerializationHookContext hookCtx,
@@ -593,11 +603,13 @@ public sealed partial class SerializationManager
         return GetOrCreateCreateCopyBoxingDelegate(source.GetType())(source, hookCtx, context);
     }
 
+    /// <inheritdoc />
     public T CreateCopy<T>(T source, ISerializationContext? context = null, bool skipHook = false, bool notNullableOverride = false)
     {
         return CreateCopy(source, SerializationHookContext.ForSkipHooks(skipHook), context, notNullableOverride);
     }
 
+    /// <inheritdoc />
     public T CreateCopy<T>(
         T source,
         SerializationHookContext hookCtx,
@@ -632,6 +644,7 @@ public sealed partial class SerializationManager
         return res;
     }
 
+    /// <inheritdoc />
     public T CreateCopy<T>(ITypeCopyCreator<T> copyCreator, T source, ISerializationContext? context = null,
         bool skipHook = false, bool notNullableOverride = false)
     {
@@ -643,6 +656,7 @@ public sealed partial class SerializationManager
             notNullableOverride);
     }
 
+    /// <inheritdoc />
     public T CreateCopy<T>(
         ITypeCopyCreator<T> copyCreator,
         T source,
@@ -662,6 +676,7 @@ public sealed partial class SerializationManager
         return res;
     }
 
+    /// <inheritdoc />
     public T CreateCopy<T, TCopyCreator>(T source, ISerializationContext? context = null, bool skipHook = false, bool notNullableOverride = false)
         where TCopyCreator : ITypeCopyCreator<T>
     {
@@ -672,6 +687,7 @@ public sealed partial class SerializationManager
             notNullableOverride);
     }
 
+    /// <inheritdoc />
     public T CreateCopy<T, TCopyCreator>(
         T source, SerializationHookContext hookCtx,
         ISerializationContext? context = null,

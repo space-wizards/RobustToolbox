@@ -696,6 +696,19 @@ namespace Robust.Shared.GameObjects
 
             return result;
         }
+
+        internal void ClearArchetypeCaches()
+        {
+            foreach (var data in _eventData.Values)
+            {
+                data.Archetypes = [];
+            }
+
+            foreach (var data in _eventDataUnfrozen.Values)
+            {
+                data.Archetypes = [];
+            }
+        }
     }
 
     /// <seealso cref="ComponentEventRefHandler{TComp, TEvent}"/>

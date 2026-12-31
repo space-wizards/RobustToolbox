@@ -106,6 +106,11 @@ public sealed partial class EntityLookupSystem : EntitySystem
     /// </summary>
     public const LookupFlags DefaultFlags = LookupFlags.All;
 
+    /// <summary>
+    /// Re-query proxies even if they're still inside their enlarged AABB.
+    /// </summary>
+    private bool _forceProxyRequery;
+
     public override void Initialize()
     {
         base.Initialize();
@@ -505,6 +510,8 @@ public sealed partial class EntityLookupSystem : EntitySystem
             ReleaseProxies(fixture);
         }
 
+        var isStatic = ent.Comp1.BodyType == BodyType.Static;
+
         // Moving
         if (fixture.ProxyCount > 0)
         {
@@ -514,13 +521,14 @@ public sealed partial class EntityLookupSystem : EntitySystem
                 var proxy = fixture.Proxies[i];
                 DebugTools.Assert(ReferenceEquals(tree.GetProxy(proxy.ProxyId), proxy),
                     "Moving a fixture proxy in a tree that does not own it.");
-                // Only move if the fat AABB changes. Saves array lookup + change.
-                if (!proxy.AABB.Equals(bounds))
-                {
-                    tree.MoveProxy(proxy.ProxyId, bounds);
-                    proxy.AABB = bounds;
-                }
 
+                // Like Box2D only re-query once the shape leaves its enlarged AABB.
+                if (!_forceProxyRequery && proxy.AABB.Contains(bounds))
+                    continue;
+
+                bounds = bounds.Enlarged(SharedBroadphaseSystem.GetAabbMargin(fixture.Shape, i, isStatic));
+                tree.MoveProxy(proxy.ProxyId, bounds);
+                proxy.AABB = bounds;
                 moveBuffer.Add(proxy);
             }
 
@@ -532,7 +540,8 @@ public sealed partial class EntityLookupSystem : EntitySystem
 
         for (var i = 0; i < count; i++)
         {
-            var bounds = fixture.Shape.ComputeAABB(broadphaseTransform, i);
+            var bounds = fixture.Shape.ComputeAABB(broadphaseTransform, i)
+                .Enlarged(SharedBroadphaseSystem.GetAabbMargin(fixture.Shape, i, isStatic));
             var proxy = new FixtureProxy(ent.Owner, ent.Comp1, ent.Comp2, bounds, fixtureId, fixture, i);
             proxy.ProxyId = tree.AddProxy(ref proxy);
             proxy.AABB = bounds;
@@ -626,7 +635,11 @@ public sealed partial class EntityLookupSystem : EntitySystem
         // valid destination map. This updates any local moves that happened while the grid was outside a map without
         // forcing proxy recreation.
         var (worldPos, worldRot) = _transform.GetWorldPositionRotation(xform);
+
+        // Contacts and move buffer entries were cleared so re-query even if the enlarged AABBs still fit.
+        _forceProxyRequery = true;
         CleanupGridMapTransitionRecursive(grid, xform, grid, gridBroadphase, xform, worldPos, worldRot);
+        _forceProxyRequery = false;
     }
 
     private void CleanupGridMapTransitionRecursive(

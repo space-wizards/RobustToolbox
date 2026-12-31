@@ -144,20 +144,11 @@ public partial class EntityManager
         if (!xform.ParentUid.IsValid())
             return false;
 
-        if (!_containers.TryGetContainingContainer(target, out var container))
-        {
-            uid = SpawnNextToOrDrop(protoName, target, xform, overrides);
-            return true;
-        }
+        if (_containers.TryGetContainingContainer(target, out var container))
+            return TrySpawnInContainer(protoName, container, out uid, xform.MapUid, overrides);
 
-        var doMapInit = _mapSystem.IsInitialized(xform.MapUid);
-        uid = Spawn(protoName, overrides, doMapInit);
-        if (_containers.Insert(uid.Value, container))
-            return true;
-
-        DeleteEntity(uid.Value);
-        uid = null;
-        return false;
+        uid = SpawnNextToOrDrop(protoName, target, xform, overrides);
+        return true;
     }
 
     public bool TrySpawnInContainer(
@@ -169,21 +160,44 @@ public partial class EntityManager
         ComponentRegistry? overrides = null)
     {
         uid = null;
-        if (containerComp == null && !TryGetComponent(containerUid, out containerComp))
+        return _containers.TryGetContainer(containerUid, containerId, out var container, containerComp)
+               && TrySpawnInContainer(protoName, container, out uid, overrides);
+    }
+
+    public bool TrySpawnInContainer(
+        string? protoName,
+        BaseContainer container,
+        [NotNullWhen(true)] out EntityUid? uid,
+        ComponentRegistry? overrides = null)
+    {
+        return TrySpawnInContainer(protoName, container, out uid, TransformQuery.Comp(container.Owner).MapUid, overrides);
+    }
+
+    /// <summary>
+    /// Attempts to spawn an entity prototype in a container then initialize it once it has been successfully inserted into the container.
+    /// Deletes the entity if it fails to insert.
+    /// </summary>
+    /// <returns>True if entity was spawned and inserted successfully</returns>
+    public bool TrySpawnInContainer(
+        string? protoName,
+        BaseContainer container,
+        [NotNullWhen(true)] out EntityUid? uid,
+        EntityUid? mapUid,
+        ComponentRegistry? overrides = null)
+    {
+        uid = CreateEntityUninitialized(protoName, out var meta, overrides);
+        InitializeAndStartEntity((uid.Value, meta), doMapInit: false);
+
+        if (!_containers.Insert(uid.Value, container))
+        {
+            DeleteEntity(uid);
+            uid = null;
             return false;
+        }
 
-        if (!containerComp.Containers.TryGetValue(containerId, out var container))
-            return false;
+        MapInitSpawned(uid.Value, meta, mapUid);
 
-        var doMapInit = _mapSystem.IsInitialized(TransformQuery.GetComponent(containerUid).MapUid);
-        uid = Spawn(protoName, overrides, doMapInit);
-
-        if (_containers.Insert(uid.Value, container))
-            return true;
-
-        DeleteEntity(uid.Value);
-        uid = null;
-        return false;
+        return true;
     }
 
     public EntityUid SpawnNextToOrDrop(string? protoName, EntityUid target, TransformComponent? xform = null, ComponentRegistry? overrides = null)
@@ -192,9 +206,12 @@ public partial class EntityManager
         if (!xform.ParentUid.IsValid())
             return Spawn(protoName);
 
-        var doMapInit = _mapSystem.IsInitialized(xform.MapUid);
-        var uid = Spawn(protoName, overrides, doMapInit);
+        var uid = CreateEntityUninitialized(protoName, out var meta, overrides);
+        InitializeAndStartEntity((uid, meta), doMapInit: false);
         _xforms.DropNextTo(uid, target);
+
+        MapInitSpawned(uid, meta, xform.MapUid);
+
         return uid;
     }
 
@@ -218,21 +235,54 @@ public partial class EntityManager
         ContainerManagerComponent? containerComp = null,
         ComponentRegistry? overrides = null)
     {
-        inserted = true;
-        xform ??= TransformQuery.GetComponent(containerUid);
-        var doMapInit = _mapSystem.IsInitialized(xform.MapUid);
-        var uid = Spawn(protoName, overrides, doMapInit);
+        xform ??= TransformQuery.Comp(containerUid);
+        var uid = CreateEntityUninitialized(protoName, out var meta, overrides);
+        InitializeAndStartEntity((uid, meta), doMapInit: false);
 
-        if ((containerComp == null && !TryGetComponent(containerUid, out containerComp))
-             || !containerComp.Containers.TryGetValue(containerId, out var container)
-             || !_containers.Insert(uid, container))
-        {
-            inserted = false;
-            if (xform.ParentUid.IsValid())
-                _xforms.DropNextTo(uid, (containerUid, xform));
-        }
+        inserted = _containers.InsertOrDrop((containerUid, containerComp, xform), uid, containerId);
+
+        MapInitSpawned(uid, meta, xform.MapUid);
 
         return uid;
+    }
+
+    public EntityUid SpawnInContainerOrDrop(
+        string? protoName,
+        BaseContainer container,
+        TransformComponent? xform = null,
+        ComponentRegistry? overrides = null)
+    {
+        return SpawnInContainerOrDrop(protoName, container, out _, xform, overrides);
+    }
+
+    public EntityUid SpawnInContainerOrDrop(
+        string? protoName,
+        BaseContainer container,
+        out bool inserted,
+        TransformComponent? xform = null,
+        ComponentRegistry? overrides = null)
+    {
+        xform ??= TransformQuery.Comp(container.Owner);
+        var uid = CreateEntityUninitialized(protoName, out var meta, overrides);
+        InitializeAndStartEntity((uid, meta), doMapInit: false);
+
+        inserted = _containers.InsertOrDrop(uid, container);
+        MapInitSpawned(uid, meta, xform.MapUid);
+
+        return uid;
+    }
+
+    /// <summary>
+    /// Map-initializes a newly spawned entity after it has been moved to its destination, if the map is initialized.
+    /// </summary>
+    private void MapInitSpawned(EntityUid uid, MetaDataComponent meta, EntityUid? mapUid)
+    {
+        // Event handlers may have deleted the entity while it was being inserted or dropped.
+        if (meta.EntityLifeStage >= EntityLifeStage.Terminating)
+            return;
+
+        if (_mapSystem.IsInitialized(mapUid))
+            RunMapInit(uid, meta);
     }
 
     #region Prediction
@@ -283,6 +333,25 @@ public partial class EntityManager
         return TrySpawnInContainer(protoName, containerUid, containerId, out uid, containerComp, overrides);
     }
 
+    public virtual bool PredictedTrySpawnInContainer(
+        string? protoName,
+        BaseContainer container,
+        [NotNullWhen(true)] out EntityUid? uid,
+        ComponentRegistry? overrides = null)
+    {
+        return TrySpawnInContainer(protoName, container, out uid, overrides);
+    }
+
+    public virtual bool PredictedTrySpawnInContainer(
+        string? protoName,
+        BaseContainer container,
+        [NotNullWhen(true)] out EntityUid? uid,
+        EntityUid? mapUid,
+        ComponentRegistry? overrides = null)
+    {
+        return TrySpawnInContainer(protoName, container, out uid, mapUid, overrides);
+    }
+
     public virtual EntityUid PredictedSpawnNextToOrDrop(string? protoName, EntityUid target, TransformComponent? xform = null, ComponentRegistry? overrides = null)
     {
         return SpawnNextToOrDrop(protoName, target, xform, overrides);
@@ -314,6 +383,29 @@ public partial class EntityManager
             out inserted,
             xform,
             containerComp,
+            overrides);
+    }
+
+    public virtual EntityUid PredictedSpawnInContainerOrDrop(
+        string? protoName,
+        BaseContainer container,
+        TransformComponent? xform = null,
+        ComponentRegistry? overrides = null)
+    {
+        return SpawnInContainerOrDrop(protoName, container, xform, overrides);
+    }
+
+    public virtual EntityUid PredictedSpawnInContainerOrDrop(
+        string? protoName,
+        BaseContainer container,
+        out bool inserted,
+        TransformComponent? xform = null,
+        ComponentRegistry? overrides = null)
+    {
+        return SpawnInContainerOrDrop(protoName,
+            container,
+            out inserted,
+            xform,
             overrides);
     }
 

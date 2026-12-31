@@ -24,6 +24,7 @@ public partial class SerializationManager
 
     private readonly ConcurrentDictionary<(Type value, Type node), PushCompositionDelegate> _compositionPushers = new();
 
+    /// <inheritdoc />
     public DataNode PushComposition(
         Type type,
         DataNode[] parents,
@@ -57,6 +58,7 @@ public partial class SerializationManager
         return node;
     }
 
+    /// <inheritdoc />
     public DataNode PushComposition(
         Type type,
         DataNode parent,
@@ -160,6 +162,7 @@ public partial class SerializationManager
         return result;
     }
 
+    /// <inheritdoc />
     public MappingDataNode CombineMappings(MappingDataNode child, MappingDataNode parent)
     {
         //todo implement different inheritancebehaviours for yamlfield
@@ -224,6 +227,7 @@ public partial class SerializationManager
         return newMapping;
     }
 
+    /// <inheritdoc />
     public TNode PushInheritance<TType, TNode>(ITypeInheritanceHandler<TType, TNode> inheritanceHandler,
         TNode parent, TNode child,
         ISerializationContext? context = null) where TNode : DataNode
@@ -231,6 +235,7 @@ public partial class SerializationManager
         return inheritanceHandler.PushInheritance(this, child, parent, DependencyCollection, context);
     }
 
+    /// <inheritdoc />
     public TNode PushInheritance<TType, TNode, TInheritanceHandler>(TNode parent, TNode child,
         ISerializationContext? context = null) where TNode : DataNode
         where TInheritanceHandler : ITypeInheritanceHandler<TType, TNode>

@@ -52,7 +52,7 @@ END TEMPLATE-->
 
 ### Other
 
-*None yet*
+* Fixture proxies use enlarged AABBs and only re-query the broadphase once a shape leaves its enlarged AABB. Approximate lookups can return things up to that much further away.
 
 ### Internal
 

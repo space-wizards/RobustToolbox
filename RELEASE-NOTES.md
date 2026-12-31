@@ -48,13 +48,14 @@ END TEMPLATE-->
 ### Bugfixes
 
 * `Tile.WithVariant(byte)` and `Tile.WithFlag(byte)` now properly copy RotationMirroring from the original tile.
+* Fixed contained entities ending up outside of their containers on the client when they were moved between containers while out of PVS range.
 * Fix PVS disconnections not being cleared.
 * Fix body inertia losing precision for fixtures far from the body origin e.g. grid chunks.
 * Fixed a server crash when a player disconnects while the PVS data of deleted entities is still being cleared.
 
 ### Other
 
-*None yet*
+* Fixture proxies use enlarged AABBs and only re-query the broadphase once a shape leaves its enlarged AABB. Approximate lookups can return things up to that much further away.
 
 ### Internal
 

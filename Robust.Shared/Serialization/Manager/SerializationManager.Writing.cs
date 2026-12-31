@@ -267,6 +267,7 @@ public sealed partial class SerializationManager
 
     #endregion
 
+    /// <inheritdoc />
     public DataNode WriteValue<T>(T value, bool alwaysWrite = false, ISerializationContext? context = null, bool notNullableOverride = false)
     {
         if(value == null)
@@ -283,6 +284,7 @@ public sealed partial class SerializationManager
         return node;
     }
 
+    /// <inheritdoc />
     public DataNode WriteValue<T>(ITypeWriter<T> writer, T value, bool alwaysWrite = false,
         ISerializationContext? context = null, bool notNullableOverride = false)
     {
@@ -295,12 +297,14 @@ public sealed partial class SerializationManager
         return writer.Write(this, value, DependencyCollection, alwaysWrite, context);
     }
 
+    /// <inheritdoc />
     public DataNode WriteValue<T, TWriter>(T value, bool alwaysWrite = false, ISerializationContext? context = null, bool notNullableOverride = false)
         where TWriter : ITypeWriter<T>
     {
         return WriteValue(GetOrCreateCustomTypeSerializer<TWriter>(), value, alwaysWrite, context, notNullableOverride);
     }
 
+    /// <inheritdoc />
     public DataNode WriteValue(Type type, object? value, bool alwaysWrite = false, ISerializationContext? context = null, bool notNullableOverride = false)
     {
         if (value == null)

@@ -124,19 +124,31 @@ public abstract partial class SharedPhysicsSystem
     /*
      * Handles island generation and constraints solver code.
      */
-    private const int MaxIslands = 256;
-
-    private readonly ObjectPool<List<Entity<PhysicsComponent, TransformComponent>>> _islandBodyPool =
-        new DefaultObjectPool<List<Entity<PhysicsComponent, TransformComponent>>>(new ListPolicy<Entity<PhysicsComponent, TransformComponent>>(), MaxIslands);
-
-    private readonly ObjectPool<List<Contact>> _islandContactPool =
-        new DefaultObjectPool<List<Contact>>(new ListPolicy<Contact>(), MaxIslands);
+    private readonly IslandListPool<Entity<PhysicsComponent, TransformComponent>> _islandBodyPool = new();
+    private readonly IslandListPool<Contact> _islandContactPool = new();
 
     /// <summary>
     /// Due to joint relays we need to track the dummy joint and the original joint.
     /// </summary>
-    private readonly ObjectPool<List<(Joint Original, Joint Joint)>> _islandJointPool =
-        new DefaultObjectPool<List<(Joint Original, Joint Joint)>>(new ListPolicy<(Joint Original, Joint Joint)>(), MaxIslands);
+    private readonly IslandListPool<(Joint Original, Joint Joint)> _islandJointPool = new();
+
+    private readonly IslandListPool<(Joint Joint, float Error)> _islandBrokenJointPool = new();
+
+    private sealed class IslandListPool<T>
+    {
+        private readonly Stack<List<T>> _lists = new();
+
+        public List<T> Get()
+        {
+            return _lists.TryPop(out var list) ? list : new List<T>();
+        }
+
+        public void Return(List<T> list)
+        {
+            list.Clear();
+            _lists.Push(list);
+        }
+    }
 
     internal record struct IslandData(
         int Index,
@@ -178,9 +190,9 @@ public abstract partial class SharedPhysicsSystem
     private readonly HashSet<Entity<PhysicsComponent, TransformComponent>> _islandSet = new(64);
     private readonly Stack<Entity<PhysicsComponent, TransformComponent>> _bodyStack = new(64);
     private readonly List<Entity<PhysicsComponent, TransformComponent>> _awakeBodyList = new(256);
-    private readonly List<IslandData> _islands = new(MaxIslands);
+    private readonly List<IslandData> _islands = new(256);
     private readonly SolveIslandsJob _solveIslandsJob = new();
-    private readonly List<(Joint Original, Joint Joint)> _islandJoints = new(MaxIslands);
+    private readonly List<(Joint Original, Joint Joint)> _islandJoints = new(256);
 
     // Config
     private bool _warmStarting;
@@ -339,8 +351,7 @@ public abstract partial class SharedPhysicsSystem
             _islandBodyPool.Get(),
             _islandContactPool.Get(),
             _islandJointPool.Get(),
-            // TODO: pool these lists??
-            new List<(Joint Joint, float Error)>());
+            _islandBrokenJointPool.Get());
 
         // Build the relevant islands / graphs for all bodies.
         foreach (var ent in _awakeBodyList)
@@ -522,26 +533,26 @@ public abstract partial class SharedPhysicsSystem
                 }
             }
 
-            int idx;
-
             // Bodies not touching anything, hence we can just add it to the lone island.
             if (contacts.Count == 0 && joints.Count == 0)
             {
                 DebugTools.Assert(bodies.Count == 1 && bodies[0].Comp1.BodyType != BodyType.Static);
                 loneIsland.MapUid = mapUid.Value;
+                bodies[0].Comp1.IslandIndex[loneIsland.Index] = loneIsland.Bodies.Count;
                 loneIsland.Bodies.Add(bodies[0]);
-                idx = loneIsland.Index;
+
+                // Hand the lists back as the lone island has its own.
+                _islandBodyPool.Return(bodies);
+                _islandContactPool.Return(contacts);
+                _islandJointPool.Return(joints);
+                continue;
             }
-            else
+
+            var data = new IslandData(islandIndex++, false, bodies, contacts, joints, _islandBrokenJointPool.Get())
             {
-                // TODO: pool the joint/error lists?
-                var data = new IslandData(islandIndex++, false, bodies, contacts, joints, new List<(Joint Joint, float Error)>())
-                {
-                    MapUid = mapUid.Value
-                };
-                _islands.Add(data);
-                idx = data.Index;
-            }
+                MapUid = mapUid.Value
+            };
+            _islands.Add(data);
 
             // Allow static bodies to be re-used in other islands
             for (var i = 0; i < bodies.Count; i++)
@@ -554,7 +565,7 @@ public abstract partial class SharedPhysicsSystem
                     body.Island = false;
                 }
 
-                body.IslandIndex[idx] = i;
+                body.IslandIndex[data.Index] = i;
             }
         }
 
@@ -593,7 +604,7 @@ public abstract partial class SharedPhysicsSystem
         }
 
         _islandJointPool.Return(island.Joints);
-        island.BrokenJoints.Clear();
+        _islandBrokenJointPool.Return(island.BrokenJoints);
     }
 
     protected virtual void Cleanup(float frameTime)

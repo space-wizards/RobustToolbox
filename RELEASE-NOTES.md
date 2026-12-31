@@ -46,6 +46,10 @@ END TEMPLATE-->
 
 ### Bugfixes
 
+* Fixed audio effects set by the server not being applied to newly played audio on the client.
+* Fixed auxiliary audio slots never being freed, which broke all audio effects once OpenAL ran out of them.
+* Fixed changes to an audio effect not doing anything until it was set on the auxiliary slot again.
+* Fixed audio effects still calling into OpenAL on headless clients, or if the audio device doesn't support them.
 * Fixed contained entities ending up outside of their containers on the client when they were moved between containers while out of PVS range.
 * Fix PVS disconnections not being cleared.
 * Fix body inertia losing precision for fixtures far from the body origin e.g. grid chunks.

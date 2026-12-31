@@ -85,6 +85,13 @@ public abstract partial class SharedAudioSystem
     }
 
     /// <summary>
+    /// Called after an effect's properties have changed so that any auxiliary slots using it can be updated.
+    /// </summary>
+    protected virtual void UpdateEffect(Entity<AudioEffectComponent> ent)
+    {
+    }
+
+    /// <summary>
     /// Applies an audio preset prototype to an audio effect entity.
     /// </summary>
     public void SetEffectPreset(EntityUid effectUid, AudioEffectComponent effectComp, AudioPresetPrototype preset)
@@ -114,6 +121,7 @@ public abstract partial class SharedAudioSystem
         effectComp.DecayHFLimit = preset.DecayHFLimit;
 
         Dirty(effectUid, effectComp);
+        UpdateEffect((effectUid, effectComp));
     }
 
     /// <summary>
@@ -146,5 +154,6 @@ public abstract partial class SharedAudioSystem
         effectComp.DecayHFLimit = preset.DecayHFLimit;
 
         Dirty(effectUid, effectComp);
+        UpdateEffect((effectUid, effectComp));
     }
 }

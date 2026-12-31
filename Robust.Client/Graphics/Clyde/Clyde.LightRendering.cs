@@ -340,6 +340,8 @@ namespace Robust.Client.Graphics.Clyde
         {
             GL.Disable(EnableCap.CullFace);
             CheckGlError();
+            GL.FrontFace(FrontFaceDirection.Ccw);
+            CheckGlError();
 
             GL.DepthMask(false);
             CheckGlError();

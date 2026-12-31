@@ -4,6 +4,8 @@ using System.Linq.Expressions;
 using System.Reflection;
 using System.Reflection.Emit;
 using Robust.Shared.ContentPack;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Serialization.Manager.Attributes;
 
 namespace Robust.Shared.Serialization.Manager;
 
@@ -92,6 +94,10 @@ public partial class SerializationManager
         return type.IsValueType
                || type == typeof(object)
                || type.IsAssignableTo(typeof(ISerializationGenerated<>).MakeGenericType(type))
+               // Prototypes and records don't get generated serializers on this version, but are all instantiated on startup.
+               || type.IsDefined(typeof(DataDefinitionAttribute), false)
+               || type.IsDefined(typeof(DataRecordAttribute), false)
+               || type.IsDefined(typeof(PrototypeAttribute), false)
                || type.Namespace?.StartsWith("System.Collections", StringComparison.Ordinal) == true
                || DependencyCollection.IsSandboxConstructionAllowed(type);
     }

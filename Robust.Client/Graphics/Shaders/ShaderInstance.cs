@@ -112,6 +112,23 @@ namespace Robust.Client.Graphics
             set => Depth = _depth with { Func = value };
         }
 
+        private CullMode _cull;
+
+        /// <summary>
+        ///     Which side of the triangles is skipped when drawing with this shader.
+        /// </summary>
+        public CullMode Cull
+        {
+            get => _cull;
+            set
+            {
+                EnsureAlive();
+                EnsureMutable();
+                _cull = value;
+                SetCullImpl(value);
+            }
+        }
+
         public void SetParameter(string name, float value)
         {
             EnsureAlive();
@@ -236,6 +253,7 @@ namespace Robust.Client.Graphics
             var duplicate = DuplicateImpl();
             duplicate._stencil = _stencil;
             duplicate._depth = _depth;
+            duplicate._cull = _cull;
             return duplicate;
         }
 
@@ -277,6 +295,7 @@ namespace Robust.Client.Graphics
         private protected abstract void SetParameterImpl(string name, Texture value);
         private protected abstract void SetStencilImpl(StencilParameters value);
         private protected abstract void SetDepthImpl(DepthParameters value);
+        private protected abstract void SetCullImpl(CullMode value);
     }
 
     [DataDefinition]

@@ -306,8 +306,7 @@ namespace Robust.Client.Graphics.Clyde
             GL.DepthMask(true);
             CheckGlError();
 
-            GL.Enable(EnableCap.CullFace);
-            CheckGlError();
+            IsCulling = true;
             GL.FrontFace(FrontFaceDirection.Cw);
             CheckGlError();
 
@@ -338,8 +337,7 @@ namespace Robust.Client.Graphics.Clyde
 
         private void FinalizeDepthDraw()
         {
-            GL.Disable(EnableCap.CullFace);
-            CheckGlError();
+            IsCulling = false;
             GL.FrontFace(FrontFaceDirection.Ccw);
             CheckGlError();
 
@@ -840,6 +838,7 @@ namespace Robust.Client.Graphics.Clyde
 
             var state = PushRenderStateFull();
             IsBlending = false;
+            IsCulling = false;
             CalcScreenMatrices(viewport.Size, out var proj, out var view);
             SetProjViewBuffer(proj, view);
 

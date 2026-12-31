@@ -43,6 +43,7 @@ END TEMPLATE-->
 * Added `TrySpawnInContainer` and `SpawnInContainerOrDrop` overloads that take a `BaseContainer`.
 * Added a `SharedContainerSystem.InsertOrDrop` overload that takes a container ID.
 * Added `[SubscribeAllEvent]` to replace `[EventSubscription]`, which is now obsolete.
+* Added `ShaderInstance.Cull` and `cull:` in shader prototypes to skip the back or front side of triangles.
 
 ### Bugfixes
 

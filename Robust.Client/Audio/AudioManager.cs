@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using OpenTK.Audio.OpenAL;
+using Robust.Client.Audio.Effects;
 using Robust.Client.Audio.Sources;
 using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
@@ -37,6 +38,8 @@ internal sealed partial class AudioManager : IAudioInternal
 
     private readonly Dictionary<int, WeakReference<BufferedAudioSource>> _bufferedAudioSources =
         new();
+
+    private readonly HashSet<AuxiliaryAudio> _auxiliarySlots = new();
 
     private readonly HashSet<string> _alcDeviceExtensions = new();
     private readonly HashSet<string> _alContextExtensions = new();
@@ -102,6 +105,32 @@ internal sealed partial class AudioManager : IAudioInternal
         OpenALSawmill.Debug("OpenAL Renderer: {0}", AL.Get(ALGetString.Renderer));
         OpenALSawmill.Debug("OpenAL Version: {0}", AL.Get(ALGetString.Version));
         OpenALSawmill.Debug("HRTF status: {0}", hrtfEnabled == 1 ? "Enabled" : "Disabled");
+    }
+
+    /// <summary>
+    /// Checks whether the default audio device can be opened and an OpenAL context can be created on it.
+    /// </summary>
+    internal static bool IsAudioAvailable()
+    {
+        var device = ALC.OpenDevice(null);
+
+        if (device == ALDevice.Null)
+            return false; // No device, so there is nothing to close.
+
+        try
+        {
+            var context = ALC.CreateContext(device, new[] { 0 });
+
+            if (context == ALContext.Null)
+                return false;
+
+            ALC.DestroyContext(context);
+            return true;
+        }
+        finally
+        {
+            ALC.CloseDevice(device);
+        }
     }
 
     public IReadOnlyList<string> GetAudioDevices()

@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Arch.LowLevel.Jagged;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Utility;
 
 namespace Robust.Shared.GameObjects;
 
@@ -24,12 +25,24 @@ public abstract partial class EntityManager
     /// <summary>
     /// Archetypes by index. Index 0 is the empty archetype.
     /// </summary>
-    private readonly JaggedArray<Archetype> _archetypes = new(ArchetypeBucketSize, ArchetypeBucketSize);
+    private JaggedArray<Archetype> _archetypes = new(ArchetypeBucketSize, ArchetypeBucketSize);
 
-    internal int ArchetypeCount { get; private set; }
+    private readonly List<EntitySpawnPlan> _cachedSpawnPlans = [];
+
+    private float _archetypeTrimInterval;
+    private float _archetypeTrimAccumulator;
+
+    private readonly Stack<int> _freeArchetypes = new();
+    private readonly Stack<int> _freeDispatchIndices = new();
+
+    private readonly List<int> _removedDispatchIndices = [];
+
+    internal int ArchetypeCount => _archetypeLookup.Count;
+
+    private int _nextArchetype;
 
     /// <summary>
-    /// Number of archetypes that have a <see cref="Archetype.DispatchIndex"/>.
+    /// Upper bound of every <see cref="Archetype.DispatchIndex"/>.
     /// </summary>
     internal int DispatchArchetypeCount { get; private set; }
 
@@ -44,7 +57,7 @@ public abstract partial class EntityManager
         var arch = _archetypes[archetype];
         var index = arch.DispatchIndex;
         if (index < 0)
-            index = arch.DispatchIndex = DispatchArchetypeCount++;
+            index = arch.DispatchIndex = _freeDispatchIndices.TryPop(out var free) ? free : DispatchArchetypeCount++;
 
         return index;
     }
@@ -99,17 +112,96 @@ public abstract partial class EntityManager
 
     internal void ArchetypeAddEntity(EntityUid uid)
     {
-        if (ArchetypeCount == 0)
-            InternArchetype([]);
-
+        EnsureEmptyArchetype();
         _entArchetypes.EnsureCapacity(uid.Id + 1);
-        _entArchetypes[uid.Id] = 0;
+        SetArchetype(uid, 0);
     }
 
     internal void ArchetypeRemoveEntity(EntityUid uid)
     {
         if (uid.Id < _entArchetypes.Capacity)
-            _entArchetypes[uid.Id] = NoArchetype;
+            SetArchetype(uid, NoArchetype);
+    }
+
+    private void SetArchetype(EntityUid uid, int next)
+    {
+        var current = _entArchetypes[uid.Id];
+        if (current == next)
+            return;
+
+        _entArchetypes[uid.Id] = next;
+
+        if (next != NoArchetype)
+            _archetypes[next].EntityCount++;
+
+        if (current == NoArchetype)
+            return;
+
+        var old = _archetypes[current];
+        old.EntityCount--;
+        DebugTools.Assert(old.EntityCount >= 0);
+    }
+
+    private void EnsureEmptyArchetype()
+    {
+        if (_nextArchetype == 0)
+            _archetypes[InternArchetype([])].Pinned = true;
+    }
+
+    private void UpdateArchetypeTrim(float frameTime)
+    {
+        if (_archetypeTrimInterval <= 0f)
+            return;
+
+        _archetypeTrimAccumulator += frameTime;
+        if (_archetypeTrimAccumulator < _archetypeTrimInterval)
+            return;
+
+        _archetypeTrimAccumulator = 0f;
+        TrimArchetypes();
+    }
+
+    /// <summary>
+    /// Removes archetypes that no longer have any entities, along with their event tables.
+    /// </summary>
+    internal void TrimArchetypes()
+    {
+        for (var i = 0; i < _nextArchetype; i++)
+        {
+            if (_archetypes[i] is { EntityCount: 0, Pinned: false } archetype)
+                RemoveArchetype(i, archetype);
+        }
+
+        if (_removedDispatchIndices.Count == 0)
+            return;
+
+        EventBusInternal.ClearDispatchIndices(_removedDispatchIndices);
+        foreach (var index in _removedDispatchIndices)
+        {
+            _freeDispatchIndices.Push(index);
+        }
+
+        _removedDispatchIndices.Clear();
+    }
+
+    private void RemoveArchetype(int index, Archetype archetype)
+    {
+        foreach (var (comp, other) in archetype.AddEdges)
+        {
+            _archetypes[other].RemoveEdges.Remove(comp);
+        }
+
+        foreach (var (comp, other) in archetype.RemoveEdges)
+        {
+            _archetypes[other].AddEdges.Remove(comp);
+        }
+
+        if (archetype.DispatchIndex >= 0)
+            _removedDispatchIndices.Add(archetype.DispatchIndex);
+
+        _archetypeLookup.Remove(archetype.Mask);
+        _archetypes[index] = null!;
+        _freeArchetypes.Push(index);
     }
 
     internal void ArchetypeAddComponent(EntityUid uid, CompIdx idx)
@@ -118,7 +210,7 @@ public abstract partial class EntityManager
         if (current == NoArchetype)
             return;
 
-        _entArchetypes[uid.Id] = ArchetypeAddTransition(current, idx);
+        SetArchetype(uid, ArchetypeAddTransition(current, idx));
     }
 
     /// <summary>
@@ -127,12 +219,15 @@ public abstract partial class EntityManager
     private int ArchetypeAddTransition(int current, CompIdx idx)
     {
         var archetype = _archetypes[current];
-        if (!archetype.AddEdges.TryGetValue(idx.Value, out var next))
-        {
-            next = archetype.Has(idx) ? current : InternArchetype(Archetype.WithBit(archetype.Mask, idx, true));
-            archetype.AddEdges[idx.Value] = next;
-        }
+        if (archetype.AddEdges.TryGetValue(idx.Value, out var next))
+            return next;
 
+        if (archetype.Has(idx))
+            return current;
+
+        next = InternArchetype(Archetype.WithBit(archetype.Mask, idx, true));
+        archetype.AddEdges[idx.Value] = next;
+        _archetypes[next].RemoveEdges[idx.Value] = current;
         return next;
     }
 
@@ -145,10 +240,9 @@ public abstract partial class EntityManager
         if (plan.ArchetypeFrom != null)
             return;
 
-        if (ArchetypeCount == 0)
-            InternArchetype([]);
-
+        EnsureEmptyArchetype();
         var current = ArchetypeAddTransition(ArchetypeAddTransition(0, _metaReg.Idx), _xformReg.Idx);
+        _archetypes[current].Pinned = true;
 
         var regs = plan.Registrations;
         var from = new int[regs.Length];
@@ -166,10 +260,12 @@ public abstract partial class EntityManager
             from[i] = current;
             current = ArchetypeAddTransition(current, idx);
             to[i] = current;
+            _archetypes[current].Pinned = true;
         }
 
         plan.ArchetypeFrom = from;
         plan.ArchetypeTo = to;
+        _cachedSpawnPlans.Add(plan);
     }
 
     internal void ArchetypeRemoveComponent(EntityUid uid, CompIdx idx)
@@ -181,11 +277,15 @@ public abstract partial class EntityManager
         var archetype = _archetypes[current];
         if (!archetype.RemoveEdges.TryGetValue(idx.Value, out var next))
         {
-            next = archetype.Has(idx) ? InternArchetype(Archetype.WithBit(archetype.Mask, idx, false)) : current;
+            if (!archetype.Has(idx))
+                return;
+
+            next = InternArchetype(Archetype.WithBit(archetype.Mask, idx, false));
             archetype.RemoveEdges[idx.Value] = next;
+            _archetypes[next].AddEdges[idx.Value] = current;
         }
 
-        _entArchetypes[uid.Id] = next;
+        SetArchetype(uid, next);
     }
 
     private int InternArchetype(ulong[] mask)
@@ -193,10 +293,28 @@ public abstract partial class EntityManager
         if (_archetypeLookup.TryGetValue(mask, out var existing))
             return existing;
 
-        var index = ArchetypeCount++;
+        var index = _freeArchetypes.TryPop(out var free) ? free : _nextArchetype++;
         _archetypes.EnsureCapacity(index + 1);
         _archetypes[index] = new Archetype(mask);
         _archetypeLookup.Add(mask, index);
         return index;
+    }
+
+    internal void ResetArchetypes()
+    {
+        foreach (var plan in _cachedSpawnPlans)
+        {
+            plan.ArchetypeFrom = null;
+            plan.ArchetypeTo = null;
+        }
+
+        _cachedSpawnPlans.Clear();
+        _archetypes = new JaggedArray<Archetype>(ArchetypeBucketSize, ArchetypeBucketSize);
+        _archetypeLookup.Clear();
+        _archetypeLookup.TrimExcess();
+        _freeArchetypes.Clear();
+        _freeDispatchIndices.Clear();
+        _nextArchetype = 0;
+        DispatchArchetypeCount = 0;
     }
 }

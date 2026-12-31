@@ -142,28 +142,31 @@ namespace Robust.Client.Graphics.Clyde
                 enumerator = _mapSystem.GetMapChunks(mapGrid.Owner, mapGrid.Comp, worldBounds);
 
                 // Draw chunks
-                while (enumerator.MoveNext(out var chunk))
+                using (DebugGroupImmediate("Tiles", mapGrid.Owner))
                 {
-                    var datum = data[chunk.Indices];
-                    DebugTools.Assert(datum.TileCount > 0);
-                    if (datum.TileCount > 0)
+                    while (enumerator.MoveNext(out var chunk))
                     {
-                        BindVertexArray(datum.VAO);
-                        CheckGlError();
+                        var datum = data[chunk.Indices];
+                        DebugTools.Assert(datum.TileCount > 0);
+                        if (datum.TileCount > 0)
+                        {
+                            BindVertexArray(datum.VAO);
+                            CheckGlError();
 
-                        _debugStats.LastGLDrawCalls += 1;
-                        GL.DrawElements(GetQuadGLPrimitiveType(), datum.TileCount * GetQuadBatchIndexCount(), DrawElementsType.UnsignedShort, 0);
-                        CheckGlError();
-                    }
+                            _debugStats.LastGLDrawCalls += 1;
+                            GL.DrawElements(GetQuadGLPrimitiveType(), datum.TileCount * GetQuadBatchIndexCount(), DrawElementsType.UnsignedShort, 0);
+                            CheckGlError();
+                        }
 
-                    if (_drawTileEdges && datum.EdgeCount > 0)
-                    {
-                        BindVertexArray(datum.EdgeVAO);
-                        CheckGlError();
+                        if (_drawTileEdges && datum.EdgeCount > 0)
+                        {
+                            BindVertexArray(datum.EdgeVAO);
+                            CheckGlError();
 
-                        _debugStats.LastGLDrawCalls += 1;
-                        GL.DrawElements(GetQuadGLPrimitiveType(), datum.EdgeCount * GetQuadBatchIndexCount(), DrawElementsType.UnsignedShort, 0);
-                        CheckGlError();
+                            _debugStats.LastGLDrawCalls += 1;
+                            GL.DrawElements(GetQuadGLPrimitiveType(), datum.EdgeCount * GetQuadBatchIndexCount(), DrawElementsType.UnsignedShort, 0);
+                            CheckGlError();
+                        }
                     }
                 }
 

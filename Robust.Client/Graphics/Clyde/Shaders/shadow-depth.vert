@@ -13,6 +13,7 @@ attribute vec2 subVertex;
 
 // x: actual angle, y: line angle + 90 degrees, z: Distance at y
 varying vec3 fragControl;
+varying highp vec2 segmentDepth;
 
 // Note: This is *not* the standard projectionMatrix!
 uniform vec2 shadowLightCentre;
@@ -72,7 +73,14 @@ void main()
 
     // Calculate the necessary control data for the fragment shader.
     vec2 lineNormal = pB - pA; // hypothetical: <- would have negative X, zero Y
-    lineNormal /= length(lineNormal);
+    float edgeLength = length(lineNormal);
+    lineNormal /= edgeLength;
+
+    // The closest point can lie inside the segment. The farthest is always an endpoint.
+    vec2 closest = pA + lineNormal * clamp(-dot(pA, lineNormal), 0.0, edgeLength);
+    vec2 endpointDepth = vec2(length(pA), length(pB));
+    segmentDepth = vec2(length(closest), max(endpointDepth.x, endpointDepth.y));
+
     fragControl = vec3(
         // Angle
         targetAngle,
@@ -86,7 +94,7 @@ void main()
     //  because GLES SL 1.00 doesn't have gl_FragDepth.
     // Keep in mind: Ultimately, this doesn't matter, because we use the colour buffer for actual casting,
     //  and we don't really need to have correction
-    float zbufferDepth = 1.0 - (1.0 / (length(mix(pA, pB, subVertex.x)) + DEPTH_ZBUFFER_PREDIV_BIAS));
+    float zbufferDepth = 1.0 - (1.0 / (mix(endpointDepth.x, endpointDepth.y, subVertex.x) + DEPTH_ZBUFFER_PREDIV_BIAS));
 
     gl_Position = vec4(targetAngle / PI, mix(1.0, -1.0, subVertex.y), zbufferDepth, 1.0);
 }

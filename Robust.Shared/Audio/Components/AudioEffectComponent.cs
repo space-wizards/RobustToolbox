@@ -11,7 +11,7 @@ namespace Robust.Shared.Audio.Components;
 /// <summary>
 /// Stores OpenAL audio effect data that can be bound to an <see cref="AudioAuxiliaryComponent"/>.
 /// </summary>
-[RegisterComponent, NetworkedComponent, Access(typeof(SharedAudioSystem)), AutoGenerateComponentState]
+[RegisterComponent, NetworkedComponent, Access(typeof(SharedAudioSystem)), AutoGenerateComponentState(true)]
 public sealed partial class AudioEffectComponent : Component, IAudioEffect
 {
     [ViewVariables]

@@ -11,8 +11,15 @@ public sealed class MarkupNode : IComparable<MarkupNode>, IEquatable<MarkupNode>
 {
     public readonly string? Name;
     public readonly MarkupParameter Value;
-    public readonly Dictionary<string, MarkupParameter> Attributes;
     public readonly bool Closing;
+
+    // Most nodes have no attributes so this remains null until something needs the dictionary.
+    private Dictionary<string, MarkupParameter>? _attributes;
+
+    /// <summary>
+    /// The attributes of this tag. Use <see cref="TryGetAttribute"/> if you want to read and avoid allocating.
+    /// </summary>
+    public Dictionary<string, MarkupParameter> Attributes => _attributes ??= new();
 
     public bool IsPlainText => Name == null;
 
@@ -22,7 +29,6 @@ public sealed class MarkupNode : IComparable<MarkupNode>, IEquatable<MarkupNode>
     /// <param name="text">The plaintext the tag will consist of</param>
     public MarkupNode(string text)
     {
-        Attributes = new Dictionary<string, MarkupParameter>();
         Value = new MarkupParameter(text);
     }
 
@@ -30,8 +36,20 @@ public sealed class MarkupNode : IComparable<MarkupNode>, IEquatable<MarkupNode>
     {
         Name = name;
         Value = value ?? new MarkupParameter();
-        Attributes = attributes ?? new Dictionary<string, MarkupParameter>();
+        _attributes = attributes;
         Closing = closing;
+    }
+
+    /// <summary>
+    /// Tries to get an attribute of this tag without allocating.
+    /// </summary>
+    public bool TryGetAttribute(string name, out MarkupParameter value)
+    {
+        if (_attributes != null)
+            return _attributes.TryGetValue(name, out value);
+
+        value = default;
+        return false;
     }
 
     public override string ToString()
@@ -40,9 +58,12 @@ public sealed class MarkupNode : IComparable<MarkupNode>, IEquatable<MarkupNode>
             return FormattedMessage.EscapeText(Value.StringValue ?? "");
 
         var attributesString = "";
-        foreach (var (k, v) in Attributes)
+        if (_attributes != null)
         {
-            attributesString += $" {k}{v}";
+            foreach (var (k, v) in _attributes)
+            {
+                attributesString += $" {k}{v}";
+            }
         }
 
         return $"[{(Closing ? "/" : "")}{Name}{Value.ToString().ReplaceLineEndings("\\n")}{attributesString}]";
@@ -67,12 +88,15 @@ public sealed class MarkupNode : IComparable<MarkupNode>, IEquatable<MarkupNode>
         if (Closing != node.Closing)
             return false;
 
-        if (Attributes.Count != node.Attributes.Count)
+        if ((_attributes?.Count ?? 0) != (node._attributes?.Count ?? 0))
             return false;
 
-        foreach (var (key, value) in Attributes)
+        if (_attributes == null)
+            return true;
+
+        foreach (var (key, value) in _attributes)
         {
-            if (!node.Attributes.TryGetValue(key, out var nodeValue))
+            if (!node.TryGetAttribute(key, out var nodeValue))
                 return false;
 
             if (!value.Equals(nodeValue))

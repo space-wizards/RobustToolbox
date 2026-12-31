@@ -19,6 +19,7 @@ using Robust.Shared.IoC;
 using Robust.Shared.Log;
 using Robust.Shared.Maths;
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Memory;
 using SixLabors.ImageSharp.PixelFormats;
 
 namespace Robust.Client.ResourceManagement
@@ -33,7 +34,20 @@ namespace Robust.Client.ResourceManagement
         [Dependency] private ILogManager _logManager = default!;
         [Dependency] private IConfigurationManager _configurationManager = default!;
 
-        private readonly List<SpriteComponent> _toDeserialize = new();
+        private List<SpriteComponent>? _toDeserialize = new();
+
+        /// <summary>
+        /// Makes an ImageSharp configuration that doesn't pool image memory.
+        /// </summary>
+        /// <remarks>
+        /// Preloading has thousands of images alive at once and the default config pools them which we don't want and just want them dropped.
+        /// </remarks>
+        private static SixLabors.ImageSharp.Configuration CreatePreloadConfiguration()
+        {
+            var configuration = SixLabors.ImageSharp.Configuration.Default.Clone();
+            configuration.MemoryAllocator = new SimpleGcMemoryAllocator();
+            return configuration;
+        }
 
         public void PreloadTextures()
         {
@@ -54,7 +68,7 @@ namespace Robust.Client.ResourceManagement
 
         public void AddToDeserialize(SpriteComponent component)
         {
-            _toDeserialize.Add(component);
+            _toDeserialize?.Add(component);
         }
 
         public void LoadBaseRsi(EntityUid uid, SpriteComponent component)
@@ -83,6 +97,9 @@ namespace Robust.Client.ResourceManagement
 
         public void AfterDeserialization()
         {
+            if (_toDeserialize == null)
+                return;
+
             try
 			{
                 if (!_configurationManager.GetCVar(CVars.ResSpritePreloadingEnabled))
@@ -95,7 +112,7 @@ namespace Robust.Client.ResourceManagement
             }
 			finally
 			{
-				_toDeserialize.Clear();
+				_toDeserialize = null;
 			}
         }
 
@@ -111,6 +128,7 @@ namespace Robust.Client.ResourceManagement
                 .Select(p => new TextureResource.LoadStepData {Path = p})
                 .ToArray();
 
+            var configuration = CreatePreloadConfiguration();
             Parallel.ForEach(texList, data =>
             {
                 try
@@ -122,7 +140,7 @@ namespace Robust.Client.ResourceManagement
                         return;
                     }
 
-                    TextureResource.LoadPreTextureData(_manager, data);
+                    TextureResource.LoadPreTextureData(_manager, data, configuration);
                 }
                 catch (Exception e)
                 {
@@ -210,6 +228,7 @@ namespace Robust.Client.ResourceManagement
                 .Select(p => new RSIResource.LoadStepData {Path = p})
                 .ToArray();
 
+            var configuration = CreatePreloadConfiguration();
             Parallel.For(
                 0,
                 rsiList.Length,
@@ -218,7 +237,7 @@ namespace Robust.Client.ResourceManagement
                     ref var datum = ref rsiList[i];
                     try
                     {
-                        RSIResource.LoadPreTexture(_manager, ref datum);
+                        RSIResource.LoadPreTexture(_manager, ref datum, configuration);
                     }
                     catch (Exception e)
                     {

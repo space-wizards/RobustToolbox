@@ -319,7 +319,7 @@ namespace Robust.Shared.Configuration
                     }
 
                     var keyIndex = name.LastIndexOf(TABLE_DELIMITER);
-                    var tblPath = name.Substring(0, keyIndex).Split(TABLE_DELIMITER);
+                    var tblPath = keyIndex >= 0 ? name.Substring(0, keyIndex).Split(TABLE_DELIMITER) : [];
                     var keyName = name.Substring(keyIndex + 1);
 
                     // locate the Table in the config tree

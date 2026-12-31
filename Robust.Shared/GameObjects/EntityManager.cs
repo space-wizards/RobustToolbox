@@ -5,6 +5,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using Prometheus;
+using Robust.Shared.Configuration;
 using Robust.Shared.Console;
 using Robust.Shared.Containers;
 using Robust.Shared.GameStates;
@@ -43,6 +44,7 @@ namespace Robust.Shared.GameObjects
         [IoC.Dependency] private INetManager _netMan = default!;
         [IoC.Dependency] private IReflectionManager _reflection = default!;
         [IoC.Dependency] private EntityConsoleHost _entityConsoleHost = default!;
+        [IoC.Dependency] private IConfigurationManager _config = default!;
 
         // I feel like PJB might shed me for putting a system dependency here, but its required for setting entity
         // positions on spawn....
@@ -155,6 +157,8 @@ namespace Robust.Shared.GameObjects
             _xformName = _xformReg.Name;
             _sawmill = LogManager.GetSawmill("entity");
             ResolveSawmill = LogManager.GetSawmill("resolve");
+
+            _config.OnValueChanged(CVars.EntityArchetypeTrimInterval, value => _archetypeTrimInterval = value, true);
 
 #if DEBUG
             _mainThreadId = Environment.CurrentManagedThreadId;
@@ -295,6 +299,11 @@ namespace Robust.Shared.GameObjects
             using (_prof.Group("ComponentCull"))
             {
                 CullRemovedComponents();
+            }
+
+            using (_prof.Group("ArchetypeTrim"))
+            {
+                UpdateArchetypeTrim(frameTime);
             }
         }
 
@@ -874,6 +883,9 @@ namespace Robust.Shared.GameObjects
 
             if (Entities.Count != 0)
                 throw new Exception($"Failed to flush all entities. Entity count: {Entities.Count}");
+
+            ResetArchetypes();
+            EventBusInternal.ClearArchetypeCaches();
 
             AfterEntityFlush?.Invoke();
         }

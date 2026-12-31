@@ -1,13 +1,17 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Numerics;
 using System.Threading;
 using OpenTK.Audio.OpenAL;
+using Robust.Client.Audio.Effects;
 using Robust.Client.Audio.Sources;
 using Robust.Client.Graphics;
 using Robust.Shared;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.AudioLoading;
+using Robust.Shared.Audio.Effects;
 using Robust.Shared.Audio.Sources;
 using Robust.Shared.Maths;
 
@@ -86,7 +90,6 @@ internal partial class AudioManager
         // Default orientation: at: (0, 0, -1)  up: (0, 1, 0)
         var at = new OpenTK.Mathematics.Vector3(0f, 0f, -1f);
         var up = new OpenTK.Mathematics.Vector3(vec.Y, vec.X, 0f);
-        AL.Listener(ALListenerfv.Orientation, new []{0, 0, -1, vec.X, vec.Y, 0});
         AL.Listener(ALListenerfv.Orientation, ref at, ref up);
     }
 
@@ -368,6 +371,64 @@ internal partial class AudioManager
         return audioSource;
     }
 
+    /// <inheritdoc />
+    public IAudioEffect CreateAudioEffect()
+    {
+        if (!IsEfxSupported)
+            return new DummyAudioEffect();
+
+        return new AudioEffect(this);
+    }
+
+    /// <inheritdoc />
+    public IAuxiliaryAudio CreateAuxiliaryAudio()
+    {
+        if (!IsEfxSupported)
+            return new DummyAuxiliaryAudio();
+
+        var slot = ALC.EFX.GenAuxiliaryEffectSlot();
+        _checkAlError();
+
+        if (slot == 0)
+        {
+            OpenALSawmill.Error("Failed to generate auxiliary effect slot. Too many simultaneous slots? {0}", Environment.StackTrace);
+            return new DummyAuxiliaryAudio();
+        }
+
+        var auxiliary = new AuxiliaryAudio(this, slot);
+        _auxiliarySlots.Add(auxiliary);
+        return auxiliary;
+    }
+
+    internal void RemoveAuxiliaryAudio(AuxiliaryAudio auxiliary)
+    {
+        // OpenAL refuses to delete a slot while any source is still sending to it
+        DetachSources(_audioSources, auxiliary.Handle);
+        DetachSources(_bufferedAudioSources, auxiliary.Handle);
+        _checkAlError();
+
+        ALC.EFX.DeleteAuxiliaryEffectSlot(auxiliary.Handle);
+        _checkAlError();
+        _auxiliarySlots.Remove(auxiliary);
+    }
+
+    private static void DetachSources<T>(Dictionary<int, WeakReference<T>> sources, int slot) where T : BaseAudioSource
+    {
+        foreach (var (handle, source) in sources)
+        {
+            // If it's finalized but not deleted yet then it might still be holding onto the slot, so always detach it
+            if (source.TryGetTarget(out var target))
+            {
+                if (target.AuxiliaryHandle != slot)
+                    continue;
+
+                target.AuxiliaryHandle = 0;
+            }
+
+            ALC.EFX.Source(handle, EFXSourceInteger3.AuxiliarySendFilter, 0, 0, 0);
+        }
+    }
+
     private void ApplyDefaultParams(IAudioSource source)
     {
         source.MaxDistance = AudioParams.Default.MaxDistance;
@@ -398,6 +459,12 @@ internal partial class AudioManager
 
     public void DisposeAllAudio()
     {
+        // This detaches sources from their slots, so it needs to happen while we still know about them
+        foreach (var auxiliary in _auxiliarySlots.ToArray())
+        {
+            auxiliary.Dispose();
+        }
+
         // TODO: Do we even need to stop?
         foreach (var source in _audioSources.Values)
         {

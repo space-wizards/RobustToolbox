@@ -148,14 +148,7 @@ public sealed partial class AudioSystem : SharedAudioSystem
         ApplyAudioParams(component.Params, component);
         component.Source.Global = component.Global;
 
-        if (TryComp<AudioAuxiliaryComponent>(component.Auxiliary, out var auxComp))
-        {
-            component.Source.SetAuxiliary(auxComp.Auxiliary);
-        }
-        else
-        {
-            component.Source.SetAuxiliary(null);
-        }
+        ApplyAuxiliary(component);
 
         switch (component.State)
         {
@@ -258,6 +251,8 @@ public sealed partial class AudioSystem : SharedAudioSystem
             }
             else
             {
+                // May have been set before we had a source.
+                newSource.ClientGain = component.ClientGain;
                 component.Source = newSource;
             }
         }
@@ -265,6 +260,7 @@ public sealed partial class AudioSystem : SharedAudioSystem
         // Need to set all initial data for first frame.
         ApplyAudioParams(component.Params, component);
         component.Source.Global = component.Global;
+        ApplyAuxiliary(component);
 
         // Don't play until first frame so occlusion etc. are correct.
         component.Gain = 0f;

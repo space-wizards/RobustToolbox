@@ -11,13 +11,21 @@ namespace Robust.Server.GameStates;
 // range/chunk restrictions.
 internal sealed partial class PvsSystem
 {
+    private readonly record struct CachedEntityOverride(
+        EntityUid Target,
+        PvsIndex TargetPtr,
+        int DependentOffset,
+        int DependentCount);
+
     private readonly List<PvsChunk.ChunkEntity> _cachedForceOverride = new();
     private readonly List<PvsChunk.ChunkEntity> _cachedGlobalOverride = new();
+    private readonly List<CachedEntityOverride> _cachedEntityOverrides = new();
+    private readonly List<PvsIndex> _cachedEntityOverrideDependents = new();
 
     private readonly HashSet<EntityUid> _forceOverrideSet = new();
     private readonly HashSet<EntityUid> _globalOverrideSet = new();
 
-    private void AddAllOverrides(PvsSession session)
+    private int AddAllOverrides(PvsSession session)
     {
         var fromTick = session.FromTick;
         var mask = RaiseExpandEvent(session, fromTick);
@@ -33,12 +41,52 @@ internal sealed partial class PvsSystem
         }
 
         if (!_pvsOverride.SessionOverrides.TryGetValue(session.Session, out var sessionOverrides))
-            return;
+            return mask;
 
         foreach (var uid in sessionOverrides)
         {
             RecursivelyAddOverride(session, uid, fromTick, addChildren: true, mask);
         }
+
+        return mask;
+    }
+
+    private void AddEntityOverrides(PvsSession session, int mask)
+    {
+        var entries = CollectionsMarshal.AsSpan(_cachedEntityOverrides);
+        if (entries.IsEmpty)
+            return;
+
+        var dependents = CollectionsMarshal.AsSpan(_cachedEntityOverrideDependents);
+        var curTick = _gameTiming.CurTick;
+        var fromTick = session.FromTick;
+
+        bool added;
+        do
+        {
+            added = false;
+            foreach (ref readonly var entry in entries)
+            {
+                if (session.DataMemory.GetRef(entry.TargetPtr.Index).LastSeen == curTick)
+                    continue;
+
+                ref var targetMeta = ref _metadataMemory.GetRef(entry.TargetPtr.Index);
+                if ((mask & targetMeta.VisMask) != targetMeta.VisMask)
+                    continue;
+
+                var entryDependents = dependents.Slice(entry.DependentOffset, entry.DependentCount);
+                foreach (var dependentPtr in entryDependents)
+                {
+                    if (session.DataMemory.GetRef(dependentPtr.Index).LastSeen != curTick)
+                        continue;
+
+                    if (RecursivelyAddOverride(session, entry.Target, fromTick, addChildren: true, mask))
+                        added = true;
+
+                    break;
+                }
+            }
+        } while (added && entries.Length > 1);
     }
 
     /// <summary>
@@ -184,6 +232,45 @@ internal sealed partial class PvsSystem
         {
             CacheOverrideParents(uid, _cachedGlobalOverride, _globalOverrideSet, out var xform);
             CacheOverrideChildren(xform, _cachedGlobalOverride, _globalOverrideSet);
+        }
+
+        CacheEntityOverrides();
+    }
+
+    private void CacheEntityOverrides()
+    {
+        if (!_pvsOverride.EntityOverridesDirty)
+            return;
+
+        _pvsOverride.EntityOverridesDirty = false;
+        _cachedEntityOverrides.Clear();
+        _cachedEntityOverrideDependents.Clear();
+
+        foreach (var (target, dependents) in _pvsOverride.EntityOverrides)
+        {
+            if (!_metaQuery.TryGetComponent(target, out var targetMeta)
+                || targetMeta.PvsData == PvsIndex.Invalid
+                || targetMeta.EntityLifeStage >= EntityLifeStage.Terminating)
+            {
+                continue;
+            }
+
+            var offset = _cachedEntityOverrideDependents.Count;
+            foreach (var dependent in dependents)
+            {
+                if (!_metaQuery.TryGetComponent(dependent, out var depMeta)
+                    || depMeta.PvsData == PvsIndex.Invalid
+                    || depMeta.EntityLifeStage >= EntityLifeStage.Terminating)
+                {
+                    continue;
+                }
+
+                _cachedEntityOverrideDependents.Add(depMeta.PvsData);
+            }
+
+            var count = _cachedEntityOverrideDependents.Count - offset;
+            if (count > 0)
+                _cachedEntityOverrides.Add(new(target, targetMeta.PvsData, offset, count));
         }
     }
 

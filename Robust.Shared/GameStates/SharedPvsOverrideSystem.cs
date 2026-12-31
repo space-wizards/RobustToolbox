@@ -47,4 +47,21 @@ public abstract class SharedPvsOverrideSystem : EntitySystem
     {
 
     }
+
+    /// <summary>
+    /// Forces <paramref name="uid"/>, all of its parents, and all of its children to be sent to any session
+    /// that receives <paramref name="dependent"/> in PVS. Still respects visibility masks.
+    /// </summary>
+    public virtual void AddEntityOverride(EntityUid uid, EntityUid dependent)
+    {
+
+    }
+
+    /// <summary>
+    /// Removes an entity override added via <see cref="AddEntityOverride"/>.
+    /// </summary>
+    public virtual void RemoveEntityOverride(EntityUid uid, EntityUid dependent)
+    {
+
+    }
 }

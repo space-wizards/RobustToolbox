@@ -22,9 +22,11 @@ namespace Robust.Shared.Serialization.Manager
 {
     public sealed partial class SerializationManager : ISerializationManager
     {
-        [Dependency] private readonly INetManager _net = default!;
-        [Dependency] private readonly IReflectionManager _reflectionManager = default!;
+        [Dependency] private INetManager _net = default!;
+        [Dependency] private IReflectionManager _reflectionManager = default!;
+        [Dependency] private IDependencyCollection _dependencyCollection = default!;
 
+        /// <inheritdoc />
         public IReflectionManager ReflectionManager => _reflectionManager;
 
         public const string LogCategory = "serialization";
@@ -36,11 +38,12 @@ namespace Robust.Shared.Serialization.Manager
 
         private ImmutableHashSet<Type> _copyByRefRegistrations = ImmutableHashSet<Type>.Empty;
 
-        [field: Dependency]
-        public IDependencyCollection DependencyCollection { get; } = default!;
+        public IDependencyCollection DependencyCollection => _dependencyCollection;
 
+        /// <inheritdoc />
         public bool IsServer { get; private set; }
 
+        /// <inheritdoc />
         public void Initialize()
         {
             if (_initializing)
@@ -289,6 +292,7 @@ namespace Robust.Shared.Serialization.Manager
                 .Invoke([this, isRecord]);
         }
 
+        /// <inheritdoc />
         public void Shutdown()
         {
             _constantsMapping.Clear();
@@ -327,6 +331,7 @@ namespace Robust.Shared.Serialization.Manager
             return dataDefinition != null;
         }
 
+        /// <inheritdoc />
         public bool TryGetVariableType(Type type, string variableName, [NotNullWhen(true)] out Type? variableType)
         {
             if (!TryGetDefinition(type, out var definition))

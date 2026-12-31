@@ -16,6 +16,7 @@ public sealed partial class SerializationManager
 
     private readonly ConcurrentDictionary<Type, EqualityBoxingDelegate> _equalityBoxingDelegates = new();
 
+    /// <inheritdoc />
     public bool DataFieldEquals<T>(T left, T right, ISerializationContext? context = null)
     {
         if (ReferenceEquals(left, right))
@@ -41,6 +42,7 @@ public sealed partial class SerializationManager
         return ((HashSet<T>) left).SetEquals((HashSet<T>) right);
     }
 
+    /// <inheritdoc />
     public bool DataFieldEquals(Type type, object? left, object? right, ISerializationContext? context = null)
     {
         if (ReferenceEquals(left, right))

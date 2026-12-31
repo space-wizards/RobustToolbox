@@ -73,16 +73,19 @@ namespace Robust.Shared.Serialization.Manager
             }
         }
 
+        /// <inheritdoc />
         public Type GetFlagTypeFromTag(Type tagType)
         {
             return _flagsMapping[tagType];
         }
 
+        /// <inheritdoc />
         public int GetFlagHighestBit(Type tagType)
         {
             return _highestFlagBit[tagType];
         }
 
+        /// <inheritdoc />
         public Type GetConstantTypeFromTag(Type tagType)
         {
             return _constantsMapping[tagType];

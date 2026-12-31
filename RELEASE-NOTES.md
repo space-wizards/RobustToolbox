@@ -46,14 +46,16 @@ END TEMPLATE-->
 
 ### Bugfixes
 
+* Fixed contained entities ending up outside of their containers on the client when they were moved between containers while out of PVS range.
 * Fix PVS disconnections not being cleared.
 * Fix body inertia losing precision for fixtures far from the body origin e.g. grid chunks.
 * Fixed a server crash when a player disconnects while the PVS data of deleted entities is still being cleared.
 * Fixed memory growing throughout a round from archetypes that no longer have any entities.
+* Fixed `gl_FrontFacing` being inverted in shaders after lighting is drawn.
 
 ### Other
 
-*None yet*
+* Fixture proxies use enlarged AABBs and only re-query the broadphase once a shape leaves its enlarged AABB. Approximate lookups can return things up to that much further away.
 
 ### Internal
 

@@ -53,6 +53,28 @@ internal sealed class Archetype
     }
 
     /// <summary>
+    /// Returns a copy of <paramref name="mask"/> with all of <paramref name="components"/> set.
+    /// </summary>
+    public static ulong[] WithComponents(ulong[] mask, ReadOnlySpan<ComponentRegistration> components)
+    {
+        var length = mask.Length;
+        foreach (var reg in components)
+        {
+            length = Math.Max(length, (reg.Idx.Value >> 6) + 1);
+        }
+
+        var result = new ulong[length];
+        mask.AsSpan().CopyTo(result);
+
+        foreach (var reg in components)
+        {
+            result[reg.Idx.Value >> 6] |= 1UL << (reg.Idx.Value & 63);
+        }
+
+        return result;
+    }
+
+    /// <summary>
     /// Returns a trimmed copy of <paramref name="mask"/> with <paramref name="idx"/> set or cleared.
     /// </summary>
     public static ulong[] WithBit(ulong[] mask, CompIdx idx, bool set)

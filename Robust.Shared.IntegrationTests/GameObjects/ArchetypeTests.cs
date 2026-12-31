@@ -145,6 +145,23 @@ internal sealed partial class ArchetypeTests
         Assert.That(sys.LastB, Is.Not.SameAs(original));
     }
 
+    [Test]
+    public void DeletingDoesNotAddArchetypes()
+    {
+        var (entMan, _) = Setup();
+        var uid = entMan.Spawn();
+
+        // Deletion removes these in a different order.
+        entMan.AddComponent<ArchCComponent>(uid);
+        entMan.AddComponent<ArchBComponent>(uid);
+        entMan.AddComponent<ArchAComponent>(uid);
+
+        var count = entMan.ArchetypeCount;
+        entMan.DeleteEntity(uid);
+        Assert.That(entMan.ArchetypeCount, Is.EqualTo(count));
+        Assert.That(entMan.GetArchetypeIndex(uid), Is.EqualTo(EntityManager.NoArchetype));
+    }
+
     internal enum TestMode : byte
     {
         None,

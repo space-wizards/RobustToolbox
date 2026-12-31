@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Diagnostics.Contracts;
@@ -325,23 +326,18 @@ namespace Robust.Shared.Prototypes
             SerializationManager serManager)
         {
             var (entity, meta) = ent;
-            entityManager.EnsureArchetypeChain(plan);
-
             var regs = plan.Registrations;
-            var archetypeFrom = plan.ArchetypeFrom!;
-            var archetypeTo = plan.ArchetypeTo!;
+            var components = ArrayPool<IComponent?>.Shared.Rent(regs.Length);
 
             for (var i = 0; i < regs.Length; i++)
             {
                 var reg = regs[i];
 
-                // While the entity is in the archetype the plan expects it can't have this component yet, so there's
-                // no need to look for it.
-                var expected = archetypeFrom[i] != EntityManager.NoArchetype &&
-                               entityManager.GetArchetypeIndex(entity) == archetypeFrom[i];
-
-                if (!expected && entityManager.TryGetComponent(entity, reg.Idx, out var existing))
+                // Every entity already has these.
+                if (reg.Type == typeof(TransformComponent) || reg.Type == typeof(MetaDataComponent))
                 {
+                    components[i] = null;
+                    var existing = entityManager.GetComponent(entity, reg.Idx);
                     CopyFromPlan(plan, i, ref existing, serManager);
 
                     if (plan.NoNetSync[i] && reg.NetID is { } netId)
@@ -355,13 +351,11 @@ namespace Robust.Shared.Prototypes
                 component.Owner = entity;
 #pragma warning restore CS0618
                 CopyFromPlan(plan, i, ref component, serManager);
-                entityManager.AddComponentFromPlan(
-                    entity,
-                    component,
-                    reg,
-                    meta,
-                    expected ? archetypeTo[i] : EntityManager.NoArchetype);
+                components[i] = component;
             }
+
+            entityManager.AddNewComponents(entity, meta, regs, components, plan);
+            ArrayPool<IComponent?>.Shared.Return(components, clearArray: true);
         }
 
         /// <summary>

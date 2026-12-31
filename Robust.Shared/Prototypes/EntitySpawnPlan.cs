@@ -31,12 +31,9 @@ internal sealed class EntitySpawnPlan
     public readonly bool[] NoNetSync;
 
     /// <summary>
-    /// The archetype changes when spawning this prototype on a new entity.
+    /// The archetype of new entities spawned from this prototype.
     /// </summary>
-    public int[]? ArchetypeFrom;
-
-    /// <inheritdoc cref="ArchetypeFrom"/>
-    public int[]? ArchetypeTo;
+    public int Archetype = EntityManager.NoArchetype;
 
     public EntitySpawnPlan(ComponentRegistry source, IComponentFactory factory)
     {

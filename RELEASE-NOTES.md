@@ -47,13 +47,29 @@ END TEMPLATE-->
 ### Bugfixes
 
 * XAML compile diagnostics (such as unresolved xmlns prefixes) now include the `.xaml` file path when MSBuild reports them.
+* Fixed audio effects set by the server not being applied to newly played audio on the client.
+* Fixed auxiliary audio slots never being freed, which broke all audio effects once OpenAL ran out of them.
+* Fixed changes to an audio effect not doing anything until it was set on the auxiliary slot again.
+* Fixed audio effects still calling into OpenAL on headless clients, or if the audio device doesn't support them.
+* Fixed contained entities ending up outside of their containers on the client when they were moved between containers while out of PVS range.
 * Fix PVS disconnections not being cleared.
 * Fix body inertia losing precision for fixtures far from the body origin e.g. grid chunks.
 * Fixed a server crash when a player disconnects while the PVS data of deleted entities is still being cleared.
+* Entity network messages from clients can no longer be queued forever on the server. Messages stamped too far in the future are now moved back to a limit, exceeding a per-client queue limit disconnects the client, and queued messages are dropped when a client disconnects. See the new `net.entity_msg_max_tick_lead` and `net.entity_msg_max_queued_per_client` CVars.
+* Fixed sandbox checks being skipped for parts of some methods.
+* The client now validates the transfer channel endpoint sent by the server. Endpoints on a private or loopback address only work if the server itself is on one.
+* Fixed the console log handler hanging on some messages containing emoji.
+* The `loglevel` command can no longer create sawmills.
+* The status host no longer tries to generate ACZ data if `build.download_url` is set, and errors while packaging assets no longer crash the process.
+* Sandboxed content can no longer clear or create dependency collections, mount custom content roots, or construct and inherit some engine managers.
+* Sandboxed content can no longer use `ISerializationManager` to create engine types that are not data definitions.
+* Sandboxed content can no longer register engine types to `IDependencyCollection` without a factory.
+* Fixed memory growing throughout a round from archetypes that no longer have any entities.
+* Fixed `gl_FrontFacing` being inverted in shaders after lighting is drawn.
 
 ### Other
 
-*None yet*
+* Fixture proxies use enlarged AABBs and only re-query the broadphase once a shape leaves its enlarged AABB. Approximate lookups can return things up to that much further away.
 
 ### Internal
 

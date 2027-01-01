@@ -491,7 +491,7 @@ namespace Robust.Shared.GameObjects
             if (archetype != NoArchetype)
             {
                 DebugTools.Assert(GetArchetype(GetArchetypeIndex(uid)).AddEdges.TryGetValue(reg.Idx.Value, out var next) && next == archetype);
-                _entArchetypes[uid.Id] = archetype;
+                SetArchetype(uid, archetype);
             }
 
             ComponentAdded?.Invoke(eventArgs);

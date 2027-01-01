@@ -11,7 +11,7 @@ public sealed partial class SerializationManager
 {
     //null values are the bane of my existence ~<paul
 
-    public static Expression GetNullExpression(Expression managerConst, Type type)
+    private static Expression GetNullExpression(Expression managerConst, Type type)
     {
         return type.IsValueType
             ? Expression.Call(managerConst, nameof(GetNullable), new[] { type })
@@ -23,7 +23,7 @@ public sealed partial class SerializationManager
         return null;
     }
 
-    public static Expression WrapNullableIfNeededExpression(Expression expr, bool nullable)
+    private static Expression WrapNullableIfNeededExpression(Expression expr, bool nullable)
     {
         if (nullable && expr.Type.IsValueType && !expr.Type.IsNullable())
             return Expression.New(expr.Type.EnsureNullableType().GetConstructor(new[] { expr.Type })!, expr);
@@ -35,14 +35,21 @@ public sealed partial class SerializationManager
         return value as T? ?? default;
     }
 
+    /// <inheritdoc cref="DataNode.IsNull"/>
     public static bool IsNull(DataNode node)
     {
         return node.IsNull;
     }
 
+    /// <summary>
+    /// Creates and returns a new <see cref="ValueDataNode"/> that evaluates to null.
+    /// </summary>
+    /// <returns>A new instance of the null <see cref="ValueDataNode"/></returns>
+    /// <seealso cref="ValueDataNode.Null"/>
+    /// <seealso cref="DataNode.IsNull"/>
     public ValueDataNode NullNode() => ValueDataNode.Null();
 
-    public static Expression StructNullHasValue(Expression valueExpression)
+    private static Expression StructNullHasValue(Expression valueExpression)
     {
         Debug.Assert(valueExpression.Type.IsValueType);
         Debug.Assert(valueExpression.Type.IsNullable());

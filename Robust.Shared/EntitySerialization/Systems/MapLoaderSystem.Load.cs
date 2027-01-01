@@ -211,6 +211,8 @@ public sealed partial class MapLoaderSystem
         if (opts.MergeMap is {} map)
             MapInitalizeMerged(merged, map);
 
+        EntityManager.TrimArchetypes();
+
         result = deserializer.Result;
         Log.Debug($"Loaded map in {_stopwatch.Elapsed}");
         return true;

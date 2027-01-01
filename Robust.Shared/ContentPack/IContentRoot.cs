@@ -9,6 +9,8 @@ namespace Robust.Shared.ContentPack
     /// <summary>
     ///     Common interface for mounting various things in the VFS.
     /// </summary>
+    // Sandboxed content can call IResourceManager.AddRoot. This limits it to MemoryContentRoot.
+    [NotContentImplementable]
     public interface IContentRoot
     {
         /// <summary>

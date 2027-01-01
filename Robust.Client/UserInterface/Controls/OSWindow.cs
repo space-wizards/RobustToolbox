@@ -1,5 +1,6 @@
 ﻿using System;
 using System.ComponentModel;
+using System.Numerics;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface.CustomControls;
 using Robust.Shared.IoC;
@@ -143,8 +144,22 @@ namespace Robust.Client.UserInterface.Controls
             _root.AddChild(this);
             SetPositionFirst();
 
+            var size = new Vector2(parameters.Width, parameters.Height);
+            if (SizeToContent != WindowSizeToContent.Manual)
+            {
+                // Text doesn't scale linearly for some fonts, and UIScale can only be
+                // grabbed after creating the window. So re-measure in case it's inaccurate.
+                Measure(Vector2Helpers.Infinity);
+
+                if ((SizeToContent & WindowSizeToContent.Width) != 0)
+                    size.X = DesiredSize.X;
+
+                if ((SizeToContent & WindowSizeToContent.Height) != 0)
+                    size.Y = DesiredSize.Y;
+            }
+
             // Resize the window by our UIScale
-            ClydeWindow.Size = new((int)(parameters.Width * UIScale), (int)(parameters.Height * UIScale));
+            ClydeWindow.Size = (size * UIScale).Ceiled();
             return ClydeWindow;
         }
 

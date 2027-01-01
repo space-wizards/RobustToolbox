@@ -1,4 +1,5 @@
 using System;
+using Robust.Shared.ContentPack;
 using Robust.Shared.Serialization;
 using Robust.Shared.Serialization.Manager.Attributes;
 using YamlDotNet.RepresentationModel;
@@ -59,6 +60,7 @@ namespace Robust.Shared.Utility
         }
 
         [Serializable, NetSerializable]
+        [ContentAccessAllowed]
         public sealed class Texture : SpriteSpecifier
         {
             public ResPath TexturePath { get; internal set; }

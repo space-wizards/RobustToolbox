@@ -2,6 +2,7 @@
 # Yes, I typed most of this out by hand.
 
 # ILVerify errors that are allowed.
+# ILVerify stops verifying a method after any error, so methods with these get verified again with the error ignored.
 AllowedVerifierErrors:
 # InitOnly happens a lot when calling e.g. ToString() on a readonly field.
 # It's fine and doesn't break anything runtime related so...
@@ -48,24 +49,58 @@ BlockedMembers:
       # which InjectDependencies/Resolve would then hand to engine code.
       - "Robust.Shared.IoC.IDependencyCollection InitThread()"
       - "void InitThread(Robust.Shared.IoC.IDependencyCollection, bool)"
+      # Disposes and removes all engine services.
+      - "void Clear()"
     IDependencyCollection:
       Methods:
       # Child containers let content shadow engine services with substitutes, then resolve
       # engine types (e.g. DynamicTypeFactory) against them.
       - "Robust.Shared.IoC.IDependencyCollection FromParent(Robust.Shared.IoC.IDependencyCollection)"
       - "Robust.Shared.IoC.IDependencyCollection CreateFrom(Robust.Shared.IoC.IDependencyCollection)"
+      - "Robust.Shared.IoC.IDependencyCollection Create()"
+      - "void Clear()"
       # The Type-taking overloads invoke the constructor (non-public included) of ANY type,
       # with no sandbox gate and no assignability check. Content only needs the generic overloads.
       - "void Register(System.Type, Robust.Shared.IoC.DependencyFactoryDelegate`1<object>, bool)"
       - "void Register(System.Type, System.Type, Robust.Shared.IoC.DependencyFactoryDelegate`1<object>, bool)"
       - "void RegisterInstance(System.Type, object, bool)"
       - "void RegisterBaseGenericLazy(System.Type, Robust.Shared.IoC.DependencyFactoryBaseGenericLazyDelegate`1<object>)"
+  # Block constructors that let content create independent engine managers.
+  Robust.Shared.Console:
+    ConsoleHost:
+      Methods:
+      - "void .ctor(bool)"
+  Robust.Shared.ContentPack:
+    IResourceManager:
+      Methods:
+      - "void AddRoot(Robust.Shared.Utility.ResPath, Robust.Shared.ContentPack.IContentRoot)"
+  Robust.Shared.GameObjects:
+    EntityManager:
+      Methods:
+      - "void .ctor()"
+  Robust.Shared.Network:
+    NetManager:
+      Methods:
+      # Prevent content from opening its own connections.
+      - "void .ctor()"
+  Robust.Shared.Prototypes:
+    PrototypeManager:
+      Methods:
+      - "void .ctor()"
   Robust.Shared.Reflection:
     ReflectionManager:
       Methods:
       # Content subclasses would implement [NotContentImplementable] IReflectionManager via the base class,
       # which the NotContentImplementable check deliberately exempts. The constructor stays protected
       # because unsandboxed test assemblies (e.g. SS14's Content.Tests) subclass it.
+      - "void .ctor()"
+  Robust.Shared.Timing:
+    GameTiming:
+      Methods:
+      - "void .ctor()"
+  Robust.Shared.Upload:
+    SharedPrototypeLoadManager:
+      Methods:
       - "void .ctor()"
 
 # The type whitelist does NOT care about which assembly types come from.

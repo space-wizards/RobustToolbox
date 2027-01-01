@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using OpenTK.Audio.OpenAL;
+using Robust.Client.Audio.Effects;
 using Robust.Client.Audio.Sources;
 using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
@@ -37,6 +38,8 @@ internal sealed partial class AudioManager : IAudioInternal
 
     private readonly Dictionary<int, WeakReference<BufferedAudioSource>> _bufferedAudioSources =
         new();
+
+    private readonly HashSet<AuxiliaryAudio> _auxiliarySlots = new();
 
     private readonly HashSet<string> _alcDeviceExtensions = new();
     private readonly HashSet<string> _alContextExtensions = new();

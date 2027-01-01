@@ -1,63 +1,102 @@
 using Robust.Client.Audio.Effects;
 using Robust.Shared.Audio.Components;
+using Robust.Shared.Audio.Effects;
 using Robust.Shared.GameObjects;
 
 namespace Robust.Client.Audio;
 
 public sealed partial class AudioSystem
 {
-    protected override void InitializeEffect()
+    [SubscribeLocalEvent]
+    private void OnEffectAdd(Entity<AudioEffectComponent> ent, ref ComponentAdd args)
     {
-        base.InitializeEffect();
-        SubscribeLocalEvent<AudioEffectComponent, ComponentAdd>(OnEffectAdd);
-        SubscribeLocalEvent<AudioEffectComponent, ComponentShutdown>(OnEffectShutdown);
-
-        SubscribeLocalEvent<AudioAuxiliaryComponent, ComponentAdd>(OnAuxiliaryAdd);
-        SubscribeLocalEvent<AudioAuxiliaryComponent, AfterAutoHandleStateEvent>(OnAuxiliaryAuto);
+        ent.Comp.Effect = _audio.CreateAudioEffect();
     }
 
-    private void OnEffectAdd(EntityUid uid, AudioEffectComponent component, ComponentAdd args)
+    [SubscribeLocalEvent]
+    private void OnEffectShutdown(Entity<AudioEffectComponent> ent, ref ComponentShutdown args)
     {
-        var effect = new AudioEffect(_audio);
-        component.Effect = effect;
-    }
+        SetSlotEffects(ent, null);
 
-    private void OnEffectShutdown(EntityUid uid, AudioEffectComponent component, ref ComponentShutdown args)
-    {
-        if (component.Effect is AudioEffect effect)
+        if (ent.Comp.Effect is AudioEffect effect)
         {
             effect.Dispose();
         }
     }
 
-    private void OnAuxiliaryAdd(EntityUid uid, AudioAuxiliaryComponent component, ComponentAdd args)
+    [SubscribeLocalEvent]
+    private void OnAuxiliaryAdd(Entity<AudioAuxiliaryComponent> ent, ref ComponentAdd args)
     {
-        component.Auxiliary = new AuxiliaryAudio();
+        ent.Comp.Auxiliary = _audio.CreateAuxiliaryAudio();
     }
 
-    private void OnAuxiliaryAuto(EntityUid uid, AudioAuxiliaryComponent component, ref AfterAutoHandleStateEvent args)
+    [SubscribeLocalEvent]
+    private void OnAuxiliaryShutdown(Entity<AudioAuxiliaryComponent> ent, ref ComponentShutdown args)
     {
-        if (TryComp<AudioEffectComponent>(component.Effect, out var effectComp))
+        ent.Comp.Auxiliary.Dispose();
+    }
+
+    [SubscribeLocalEvent]
+    private void OnEffectAuto(Entity<AudioEffectComponent> ent, ref AfterAutoHandleStateEvent args)
+    {
+        UpdateEffect(ent);
+    }
+
+    /// <inheritdoc />
+    protected override void UpdateEffect(Entity<AudioEffectComponent> ent)
+    {
+        // OpenAL copies the effect into the slot, so changes don't do anything until it gets set again
+        SetSlotEffects(ent, ent.Comp.Effect);
+    }
+
+    /// <summary>
+    /// Sets the effect on every auxiliary slot that is using the specified effect entity.
+    /// </summary>
+    private void SetSlotEffects(EntityUid uid, IAudioEffect? effect)
+    {
+        var query = AllEntityQuery<AudioAuxiliaryComponent>();
+
+        while (query.MoveNext(out var auxiliary))
         {
-            component.Auxiliary.SetEffect(effectComp.Effect);
+            if (auxiliary.Effect == uid)
+                auxiliary.Auxiliary.SetEffect(effect);
+        }
+    }
+
+    /// <summary>
+    /// Sends the audio source to the auxiliary slot set on the component.
+    /// </summary>
+    private void ApplyAuxiliary(AudioComponent component)
+    {
+        component.Source.SetAuxiliary(CompOrNull<AudioAuxiliaryComponent>(component.Auxiliary)?.Auxiliary);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnAuxiliaryAuto(Entity<AudioAuxiliaryComponent> ent, ref AfterAutoHandleStateEvent args)
+    {
+        if (TryComp<AudioEffectComponent>(ent.Comp.Effect, out var effectComp))
+        {
+            ent.Comp.Auxiliary.SetEffect(effectComp.Effect);
         }
         else
         {
-            component.Auxiliary.SetEffect(null);
+            ent.Comp.Auxiliary.SetEffect(null);
+        }
+
+        // Entity states are applied one at a time, so audio using this may have started before we had a slot to give it
+        var query = AllEntityQuery<AudioComponent>();
+
+        while (query.MoveNext(out var audio))
+        {
+            if (audio.Auxiliary == ent.Owner)
+                ApplyAuxiliary(audio);
         }
     }
 
     public override void SetAuxiliary(EntityUid uid, AudioComponent audio, EntityUid? auxUid)
     {
         base.SetAuxiliary(uid, audio, auxUid);
-        if (TryComp<AudioAuxiliaryComponent>(audio.Auxiliary, out var auxComp))
-        {
-            audio.Source.SetAuxiliary(auxComp.Auxiliary);
-        }
-        else
-        {
-            audio.Source.SetAuxiliary(null);
-        }
+        ApplyAuxiliary(audio);
     }
 
     public override void SetEffect(EntityUid auxUid, AudioAuxiliaryComponent aux, EntityUid? effectUid)

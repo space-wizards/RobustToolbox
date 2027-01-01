@@ -364,6 +364,24 @@ namespace Robust.Shared
             CVarDef.Create("net.input_redundant", true, CVar.ARCHIVE | CVar.CLIENTONLY);
 
         /// <summary>
+        /// How many ticks ahead of the server's current tick an entity network message from a client may be scheduled.
+        /// </summary>
+        /// <remarks>
+        /// Messages stamped further ahead than this are moved back to the limit.
+        /// </remarks>
+        public static readonly CVarDef<int> NetEntityMsgMaxTickLead =
+            CVarDef.Create("net.entity_msg_max_tick_lead", 100, CVar.SERVERONLY);
+
+        /// <summary>
+        /// Maximum amount of entity network messages from a single client that may be queued at once.
+        /// </summary>
+        /// <remarks>
+        /// Clients are disconnected if they exceed this limit.
+        /// </remarks>
+        public static readonly CVarDef<int> NetEntityMsgMaxQueuedPerClient =
+            CVarDef.Create("net.entity_msg_max_queued_per_client", 512, CVar.SERVERONLY);
+
+        /// <summary>
         /// Ticks per second on the server.
         /// This influences both how frequently game code processes, and how frequently updates are sent to clients.
         /// </summary>
@@ -960,6 +978,17 @@ namespace Robust.Shared
         /// </summary>
         public static readonly CVarDef<float> GameTimeScale =
             CVarDef.Create("game.time_scale", 1f, CVar.REPLICATED | CVar.SERVER);
+
+        /*
+         * ENTITY
+         */
+
+        /// <summary>
+        /// How often to remove archetypes that no longer have any entities, in seconds. Zero disables it.
+        /// </summary>
+        /// <remarks>Map loading current also trims them to immediately prune the intermediate archetypes if any exist. This just fixes long-running rounds.</remarks>
+        public static readonly CVarDef<float> EntityArchetypeTrimInterval =
+            CVarDef.Create("entity.archetype_trim_interval", 10f);
 
         /*
          * LOG

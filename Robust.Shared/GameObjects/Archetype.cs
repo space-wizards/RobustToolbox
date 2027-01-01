@@ -23,10 +23,20 @@ internal sealed class Archetype
     /// <summary>
     ///<see cref="CompIdx.Value"/> -> archetype index.
     /// </summary>
+    /// <remarks>
+    /// Every edge has its reverse on the other archetype.
+    /// </remarks>
     public readonly Dictionary<int, int> AddEdges = new();
     public readonly Dictionary<int, int> RemoveEdges = new();
 
     public int DispatchIndex = -1;
+
+    public int EntityCount;
+
+    /// <summary>
+    /// Kept while empty as a spawn plan stores its index.
+    /// </summary>
+    public bool Pinned;
 
     public Archetype(ulong[] mask)
     {

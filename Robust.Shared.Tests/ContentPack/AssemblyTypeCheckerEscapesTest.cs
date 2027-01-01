@@ -196,27 +196,66 @@ internal sealed class AssemblyTypeCheckerEscapesTest
         AssertBlocked(asm, "Unable to find method returning a reference");
     }
 
-    private static void AssertAllowed(TestAssembly asm)
+    [Test]
+    [TestCase(ILOpCode.Conv_u)]
+    [TestCase(ILOpCode.Conv_i)]
+    [TestCase(ILOpCode.Conv_u8)]
+    [TestCase(ILOpCode.Conv_i8)]
+    [TestCase(ILOpCode.Conv_ovf_u)]
+    [TestCase(ILOpCode.Conv_ovf_i_un)]
+    public void ReadOnlyRefWriteThroughPointerBlocked(ILOpCode conversion)
     {
-        var (result, errors) = Check(asm);
+        var asm = new TestAssembly();
+        asm.AddSpanAccess(code =>
+        {
+            code.OpCode(ILOpCode.Dup);
+            code.OpCode(conversion);
+            code.LoadConstantI4('a');
+            code.OpCode(ILOpCode.Stind_i2);
+        });
+
+        AssertBlocked(asm, "Writing to a readonly reference is not allowed");
+    }
+
+    /// <summary>
+    /// ILVerify doesn't look at the blocks following one with an error, including errors that we allow.
+    /// </summary>
+    [Test]
+    public void AllowedVerifierErrorDoesNotHideOthers(
+        [Values("InitOnly", "Constrained")] string error,
+        [Values] bool conditional,
+        [Values] bool valid)
+    {
+        var asm = new TestAssembly();
+        asm.AddVerifierError(error, conditional, valid);
+
+        if (valid)
+            AssertAllowed(asm, verifyIL: true);
+        else
+            AssertBlocked(asm, "ILVerify: ", verifyIL: true);
+    }
+
+    private static void AssertAllowed(TestAssembly asm, bool verifyIL = false)
+    {
+        var (result, errors) = Check(asm, verifyIL);
         Assert.That(errors, Is.Empty);
         Assert.That(result, Is.True);
     }
 
-    private static void AssertBlocked(TestAssembly asm, string message)
+    private static void AssertBlocked(TestAssembly asm, string message, bool verifyIL = false)
     {
-        var (result, errors) = Check(asm);
+        var (result, errors) = Check(asm, verifyIL);
         Assert.That(result, Is.False);
         Assert.That(errors, Has.Some.Contains(message));
     }
 
-    private static (bool result, List<string> errors) Check(TestAssembly asm)
+    private static (bool result, List<string> errors) Check(TestAssembly asm, bool verifyIL)
     {
         var errors = new List<string>();
         var sawmill = new Mock<ISawmill>();
         sawmill.Setup(s => s.Error(It.IsAny<string>())).Callback<string>(errors.Add);
 
-        var checker = new AssemblyTypeChecker(sawmill.Object) { VerifyIL = false, DisableTypeCheck = false };
+        var checker = new AssemblyTypeChecker(sawmill.Object) { VerifyIL = verifyIL, DisableTypeCheck = false };
         using var stream = asm.Build();
         return (checker.CheckAssembly(stream), errors);
     }
@@ -381,6 +420,76 @@ internal sealed class AssemblyTypeCheckerEscapesTest
                 Metadata.GetOrAddBlob(methodSignature),
                 new MethodBodyStreamEncoder(_il).AddMethodBody(code,
                     localVariablesSignature: Metadata.AddStandaloneSignature(Metadata.GetOrAddBlob(locals))),
+                default);
+        }
+
+        /// <summary>
+        /// Add a method that has an allowed ILVerify error in the first block, and possibly invalid code in a later one.
+        /// </summary>
+        public void AddVerifierError(string error, bool conditional, bool valid)
+        {
+            // Must be the last type, so that it owns the method.
+            AddType("Content.Test", "Accessor");
+
+            var entityUid = AddTypeRef(RobustShared, "Robust.Shared.GameObjects", nameof(EntityUid));
+            var code = new InstructionEncoder(new BlobBuilder());
+
+            switch (error)
+            {
+                case "InitOnly":
+                    var fieldSignature = new BlobBuilder();
+                    new BlobEncoder(fieldSignature).FieldSignature().Type(entityUid, true);
+                    code.OpCode(ILOpCode.Ldsflda);
+                    code.Token(Metadata.AddMemberReference(entityUid,
+                        Metadata.GetOrAddString(nameof(EntityUid.Invalid)),
+                        Metadata.GetOrAddBlob(fieldSignature)));
+                    code.OpCode(ILOpCode.Pop);
+                    break;
+
+                case "Constrained":
+                    var callSignature = new BlobBuilder();
+                    new BlobEncoder(callSignature).MethodSignature().Parameters(1,
+                        r => r.Type().Boolean(),
+                        p => p.AddParameter().Type().String());
+                    code.OpCode(ILOpCode.Ldnull);
+                    code.OpCode(ILOpCode.Constrained);
+                    code.Token(entityUid);
+                    code.Call(Metadata.AddMemberReference(AddTypeRef(Runtime, "System", "String"),
+                        Metadata.GetOrAddString("IsNullOrEmpty"),
+                        Metadata.GetOrAddBlob(callSignature)));
+                    code.OpCode(ILOpCode.Pop);
+                    break;
+
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(error));
+            }
+
+            // Start a new block by branching to the next instruction.
+            if (conditional)
+                code.LoadConstantI4(0);
+
+            code.OpCode(conditional ? ILOpCode.Brtrue_s : ILOpCode.Br_s);
+            code.CodeBuilder.WriteByte(0);
+
+            if (!valid)
+            {
+                // Read from an arbitrary address.
+                code.LoadConstantI4(0);
+                code.OpCode(ILOpCode.Conv_u);
+                code.OpCode(ILOpCode.Ldind_u2);
+                code.OpCode(ILOpCode.Pop);
+            }
+
+            code.OpCode(ILOpCode.Ret);
+
+            var methodSignature = new BlobBuilder();
+            new BlobEncoder(methodSignature).MethodSignature().Parameters(0, r => r.Void(), _ => { });
+
+            Metadata.AddMethodDefinition(MethodAttributes.Public | MethodAttributes.Static,
+                MethodImplAttributes.IL,
+                Metadata.GetOrAddString("Access"),
+                Metadata.GetOrAddBlob(methodSignature),
+                new MethodBodyStreamEncoder(_il).AddMethodBody(code),
                 default);
         }
 

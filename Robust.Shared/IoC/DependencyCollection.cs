@@ -9,6 +9,7 @@ using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using JetBrains.Annotations;
+using Robust.Shared.ContentPack;
 using Robust.Shared.IoC.Exceptions;
 using Robust.Shared.Utility;
 using NotNull = System.Diagnostics.CodeAnalysis.NotNullAttribute;
@@ -168,6 +169,10 @@ namespace Robust.Shared.IoC
             where TImplementation : class, TInterface
             where TInterface : class
         {
+            // This runs any constructor, and content can get here with type arguments it could never reference itself.
+            if (!this.IsSandboxConstructionAllowed(typeof(TImplementation)))
+                throw new SandboxArgumentException("Registering non-content types is not allowed.");
+
             Register<TInterface, TImplementation>(services =>
             {
                 var objectType = typeof(TImplementation);

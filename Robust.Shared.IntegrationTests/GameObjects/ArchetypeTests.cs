@@ -145,6 +145,60 @@ internal sealed partial class ArchetypeTests
         Assert.That(sys.LastB, Is.Not.SameAs(original));
     }
 
+    [Test]
+    public void EmptyArchetypesAreRemoved()
+    {
+        var (entMan, sys) = Setup();
+
+        var other = entMan.Spawn();
+        entMan.AddComponent<ArchAComponent>(other);
+        var otherArch = entMan.GetArchetypeIndex(other);
+        entMan.TrimArchetypes();
+        var count = entMan.ArchetypeCount;
+
+        sys.Mode = TestMode.None;
+        var uid = entMan.Spawn();
+        for (var i = 0; i < 3; i++)
+        {
+            // The new archetypes reuse the indices of trimmed ones.
+            entMan.AddComponent<ArchBComponent>(uid);
+            AssertHandlers(uid, 1);
+            entMan.AddComponent<ArchCComponent>(uid);
+            AssertHandlers(uid, 2);
+            entMan.TrimArchetypes();
+            entMan.RemoveComponent<ArchBComponent>(uid);
+            AssertHandlers(uid, 1);
+            entMan.TrimArchetypes();
+            entMan.AddComponent<ArchAComponent>(uid);
+            AssertHandlers(uid, 2);
+            entMan.RemoveComponent<ArchCComponent>(uid);
+            AssertHandlers(uid, 1);
+            Assert.That(entMan.GetArchetypeIndex(uid), Is.EqualTo(otherArch));
+            entMan.RemoveComponent<ArchAComponent>(uid);
+            AssertHandlers(uid, 0);
+            entMan.TrimArchetypes();
+            AssertHandlers(other, 1);
+        }
+
+        entMan.DeleteEntity(uid);
+        entMan.TrimArchetypes();
+        Assert.That(entMan.GetArchetypeIndex(other), Is.EqualTo(otherArch));
+        Assert.That(entMan.ArchetypeCount, Is.EqualTo(count));
+        AssertHandlers(other, 1);
+
+        entMan.FlushEntities();
+        Assert.That(entMan.ArchetypeCount, Is.Zero);
+        AssertHandlers(entMan.Spawn(), 0);
+        return;
+
+        void AssertHandlers(EntityUid target, int expected)
+        {
+            var ev = new ArchTestEvent();
+            entMan.EventBus.RaiseLocalEvent(target, ref ev);
+            Assert.That(ev.Count, Is.EqualTo(expected));
+        }
+    }
+
     internal enum TestMode : byte
     {
         None,

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 using Prometheus;
 using Robust.Shared.GameObjects;
@@ -59,18 +61,71 @@ internal sealed partial class PvsSystem
     /// </summary>
     private void SerializeSessionState(PvsSession data)
     {
-        var state = ComputeSessionState(data);
-        InterlockedHelper.Min(ref _oldestAck, data.FromTick.Value);
-        DebugTools.AssertEqual(data.StateStream, null);
-
-        // PVS benchmarks use dummy sessions.
-        // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
-        if (data.Session.Channel is not DummyChannel)
+        try
         {
-            data.StateStream = data.GetStateBuffer();
-            _serializer.SerializeDirect(data.StateStream, state);
+            var state = ComputeSessionState(data);
+            InterlockedHelper.Min(ref _oldestAck, data.FromTick.Value);
+            DebugTools.AssertEqual(data.StateStream, null);
+
+            // PVS benchmarks use dummy sessions.
+            // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
+            if (data.Session.Channel is not DummyChannel)
+            {
+                // Only set StateStream on success so we never send a partial state.
+                var stream = data.GetStateBuffer();
+                try
+                {
+                    _serializer.SerializeDirect(stream, state);
+                }
+                catch (Exception)
+                {
+                    if (!RemoveFailedComponents(data))
+                        throw;
+
+                    stream.SetLength(0);
+                    _serializer.SerializeDirect(stream, state);
+                }
+
+                data.StateStream = stream;
+            }
+        }
+        finally
+        {
+            ClearSessionState(data);
+        }
+    }
+
+    /// <summary>
+    /// Slow path for when a state fails to serialize. Removes the component states responsible so the rest can still be sent.
+    /// </summary>
+    private bool RemoveFailedComponents(PvsSession data)
+    {
+        var removed = false;
+        foreach (var state in data.States)
+        {
+            if (state.ComponentChanges.Value is not List<ComponentChange> changes)
+                continue;
+
+            for (var i = changes.Count - 1; i >= 0; i--)
+            {
+                var change = changes[i];
+                if (change.State == null)
+                    continue;
+
+                try
+                {
+                    _serializer.Serialize(Stream.Null, change.State);
+                }
+                catch (Exception e)
+                {
+                    var name = EntityManager.ComponentFactory.GetComponentName(change.NetID);
+                    Log.Log(LogLevel.Error, e, $"Failed to serialize {name} on {ToPrettyString(GetEntity(state.NetEntity))} for {data.Session}, skipping it.");
+                    changes.RemoveAt(i);
+                    removed = true;
+                }
+            }
         }
 
-        ClearSessionState(data);
+        return removed;
     }
 }

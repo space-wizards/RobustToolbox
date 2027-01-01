@@ -65,6 +65,7 @@ END TEMPLATE-->
 * Sandboxed content can no longer register engine types to `IDependencyCollection` without a factory.
 * Fixed memory growing throughout a round from archetypes that no longer have any entities.
 * Fixed `gl_FrontFacing` being inverted in shaders after lighting is drawn.
+* Fixed clients getting disconnected by partial game states if the server fails to serialize one. Component states that fail to serialize now get logged and skipped.
 
 ### Other
 

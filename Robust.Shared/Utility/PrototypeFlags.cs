@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using Robust.Shared.ContentPack;
 using Robust.Shared.Prototypes;
 
 namespace Robust.Shared.Utility
@@ -10,6 +11,7 @@ namespace Robust.Shared.Utility
     /// </summary>
     /// <typeparam name="T">The prototype variant.</typeparam>
     [Obsolete("Use a hashset of ProtoId instead")]
+    [ContentAccessAllowed]
     public sealed class PrototypeFlags<T> : IReadOnlyPrototypeFlags<T>
         where T : class, IPrototype
     {

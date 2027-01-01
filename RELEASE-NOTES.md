@@ -60,7 +60,7 @@ END TEMPLATE-->
 * Fixed the console log handler hanging on some messages containing emoji.
 * The `loglevel` command can no longer create sawmills.
 * The status host no longer tries to generate ACZ data if `build.download_url` is set, and errors while packaging assets no longer crash the process.
-* Sandboxed content can no longer clear or create dependency collections, mount content roots, or construct and inherit some engine managers.
+* Sandboxed content can no longer clear or create dependency collections, mount custom content roots, or construct and inherit some engine managers.
 * Sandboxed content can no longer use `ISerializationManager` to create engine types that are not data definitions.
 * Sandboxed content can no longer register engine types to `IDependencyCollection` without a factory.
 * Fixed memory growing throughout a round from archetypes that no longer have any entities.

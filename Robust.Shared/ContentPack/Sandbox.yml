@@ -70,10 +70,6 @@ BlockedMembers:
     ConsoleHost:
       Methods:
       - "void .ctor(bool)"
-  Robust.Shared.ContentPack:
-    IResourceManager:
-      Methods:
-      - "void AddRoot(Robust.Shared.Utility.ResPath, Robust.Shared.ContentPack.IContentRoot)"
   Robust.Shared.GameObjects:
     EntityManager:
       Methods:

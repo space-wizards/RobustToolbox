@@ -63,6 +63,7 @@ public static class Diagnostics
     public const string IdDataFieldOutsideDefinition = "RA0057";
     public const string IdEntitySystemSubscriptionConversionPossible = "RA0058";
     public const string IdEntitySystemNamingViolation = "RA0059";
+    public const string IdNetworkedFieldNotNetSerializable = "RA0060";
 
     public static SuppressionDescriptor MeansImplicitAssignment =>
         new SuppressionDescriptor("RADC1000", "CS0649", "Marked as implicitly assigned.");

@@ -37,6 +37,7 @@ END TEMPLATE-->
 
 * `MassData.I` from `FixtureSystem.GetMassData` is now the inertia about the shape's centroid instead of the body origin.
 * The container spawn methods now raise `MapInitEvent` after the entity has been inserted or dropped instead of before while it was still in nullspace. Container and parent change eventbus handlers may now see these entities before they are map-initialized.
+* Networking a field whose type is an abstract class that isn't `[NetSerializable]` is now an error.
 
 ### New features
 

@@ -18,6 +18,11 @@ public sealed class MarkupDrawingContext
     public readonly Stack<Color> Color;
 
     /// <summary>
+    /// The stack of text background colors.
+    /// </summary>
+    public readonly Stack<Color?> BackgroundColor;
+
+    /// <summary>
     /// The stack of fonts.
     /// </summary>
     public readonly Stack<Font> Font;
@@ -64,6 +69,7 @@ public sealed class MarkupDrawingContext
     {
         _owner = owner;
         Color = new Stack<Color>(capacity);
+        BackgroundColor = new Stack<Color?>(capacity);
         Font = new Stack<Font>(capacity);
     }
 
@@ -76,6 +82,7 @@ public sealed class MarkupDrawingContext
     public void Clear()
     {
         Color.Clear();
+        BackgroundColor.Clear();
         Font.Clear();
         Tags.Clear();
     }

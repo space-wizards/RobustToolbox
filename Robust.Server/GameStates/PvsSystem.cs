@@ -355,10 +355,12 @@ internal sealed partial class PvsSystem : EntitySystem
         session.Budget.UnackedEnterLimit = _unackedEnterBudget;
 
         // Process all PVS overrides.
-        AddAllOverrides(session);
+        var mask = AddAllOverrides(session);
 
         // Process all entities in visible PVS chunks
         AddPvsChunks(session);
+
+        AddEntityOverrides(session, mask);
 
 #if DEBUG
         VerifySessionData(session);

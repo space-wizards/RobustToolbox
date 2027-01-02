@@ -132,6 +132,9 @@ internal sealed partial class PvsSystem
         _pendingReturns.Clear();
         _deletionJob.ToClear.Clear();
         _assignedEnts.Clear();
+        _cachedEntityOverrides.Clear();
+        _cachedEntityOverrideDependents.Clear();
+        _pvsOverride.EntityOverridesDirty = true;
 
         // Remove all pointers stored in any player's PVS send-histories. Required to avoid accidentally writing to
         // invalid bits of memory while processing late game-state acks. This also forces all players to receive a full

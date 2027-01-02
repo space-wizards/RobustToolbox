@@ -23,6 +23,9 @@ public sealed partial class PvsOverrideSystem : SharedPvsOverrideSystem
     internal HashSet<EntityUid> ForceSend = new();
     internal Dictionary<ICommonSession, HashSet<EntityUid>> SessionOverrides = new();
     internal Dictionary<ICommonSession, HashSet<EntityUid>> SessionForceSend = new();
+    internal Dictionary<EntityUid, HashSet<EntityUid>> EntityOverrides = new();
+    private readonly Dictionary<EntityUid, HashSet<EntityUid>> _entityOverrideDependents = new();
+    internal bool EntityOverridesDirty;
 
     public override void Initialize()
     {
@@ -70,6 +73,12 @@ public sealed partial class PvsOverrideSystem : SharedPvsOverrideSystem
 
         if (GlobalOverride.Contains(uid.Value) || ForceSend.Contains(uid.Value))
             shell.WriteLine(Loc.GetString("cmd-pvs-override-info-global", ("nuid", args[0])));
+
+        if (EntityOverrides.TryGetValue(uid.Value, out var dependents))
+        {
+            var entities = string.Join(", ", dependents.Select(x => GetNetEntity(x).ToString()));
+            shell.WriteLine(Loc.GetString("cmd-pvs-override-info-entities", ("nuid", args[0]), ("entities", entities)));
+        }
 
         HashSet<ICommonSession> sessions = new();
         sessions.UnionWith(SessionOverrides.Where(x => x.Value.Contains(uid.Value)).Select(x => x.Key));
@@ -129,6 +138,36 @@ public sealed partial class PvsOverrideSystem : SharedPvsOverrideSystem
         {
             if (set.Remove(uid) && set.Count == 0)
                 SessionForceSend.Remove(session);
+        }
+
+        if (EntityOverrides.Remove(uid, out var dependents))
+        {
+            foreach (var dependent in dependents)
+            {
+                if (_entityOverrideDependents.TryGetValue(dependent, out var targets)
+                    && targets.Remove(uid)
+                    && targets.Count == 0)
+                {
+                    _entityOverrideDependents.Remove(dependent);
+                }
+            }
+
+            EntityOverridesDirty = true;
+        }
+
+        if (_entityOverrideDependents.Remove(uid, out var overridden))
+        {
+            foreach (var target in overridden)
+            {
+                if (EntityOverrides.TryGetValue(target, out var set)
+                    && set.Remove(uid)
+                    && set.Count == 0)
+                {
+                    EntityOverrides.Remove(target);
+                }
+            }
+
+            EntityOverridesDirty = true;
         }
     }
 
@@ -250,6 +289,44 @@ public sealed partial class PvsOverrideSystem : SharedPvsOverrideSystem
         {
             SessionOverrides.GetOrNew(session).Add(uid);
         }
+    }
+
+    /// <inheritdoc/>
+    public override void AddEntityOverride(EntityUid uid, EntityUid dependent)
+    {
+        base.AddEntityOverride(uid, dependent);
+
+        if (uid == dependent || TerminatingOrDeleted(uid) || TerminatingOrDeleted(dependent))
+            return;
+
+        if (!EntityOverrides.GetOrNew(uid).Add(dependent))
+            return;
+
+        _entityOverrideDependents.GetOrNew(dependent).Add(uid);
+        _hasOverride.Add(uid);
+        _hasOverride.Add(dependent);
+        EntityOverridesDirty = true;
+    }
+
+    /// <inheritdoc/>
+    public override void RemoveEntityOverride(EntityUid uid, EntityUid dependent)
+    {
+        base.RemoveEntityOverride(uid, dependent);
+
+        if (!EntityOverrides.TryGetValue(uid, out var dependents) || !dependents.Remove(dependent))
+            return;
+
+        if (dependents.Count == 0)
+            EntityOverrides.Remove(uid);
+
+        if (_entityOverrideDependents.TryGetValue(dependent, out var targets)
+            && targets.Remove(uid)
+            && targets.Count == 0)
+        {
+            _entityOverrideDependents.Remove(dependent);
+        }
+
+        EntityOverridesDirty = true;
     }
 
     #region Map/Grid Events

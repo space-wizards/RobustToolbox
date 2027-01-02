@@ -151,6 +151,29 @@ namespace Robust.Client.Graphics.Clyde
             }
         }
 
+        private bool IsCulling
+        {
+            get => (_glCaps & GLCaps.Culling) == GLCaps.Culling;
+            set
+            {
+                if (value == IsCulling)
+                    return;
+
+                if (value)
+                {
+                    _glCaps |= GLCaps.Culling;
+                    GL.Enable(EnableCap.CullFace);
+                }
+                else
+                {
+                    _glCaps &= ~GLCaps.Culling;
+                    GL.Disable(EnableCap.CullFace);
+                }
+
+                CheckGlError();
+            }
+        }
+
         private bool IsBlending
         {
             get => (_glCaps & GLCaps.Blending) == GLCaps.Blending;
@@ -415,6 +438,7 @@ namespace Robust.Client.Graphics.Clyde
             _queuedScreenUvRect = DefaultScreenUvRect;
             SetScissorFull(null);
             IsDepthTesting = false;
+            IsCulling = false;
         }
 
         private void FlushBatchQueue()
@@ -546,6 +570,16 @@ namespace Robust.Client.Graphics.Clyde
                 GL.DepthMask(instance.Depth.WriteEnabled);
                 CheckGlError();
                 GL.DepthFunc(ToGLDepthFunc(instance.Depth.Func));
+                CheckGlError();
+            }
+
+            IsCulling = instance.Cull != CullMode.None;
+
+            if (instance.Cull != CullMode.None)
+            {
+                // Flipping the target also flips the winding.
+                var back = (instance.Cull == CullMode.Back) != _currentBoundRenderTarget.FlipY;
+                GL.CullFace(back ? CullFaceMode.Back : CullFaceMode.Front);
                 CheckGlError();
             }
 
@@ -1273,6 +1307,7 @@ namespace Robust.Client.Graphics.Clyde
             IsStencilling = (state.GLCaps & GLCaps.Stencilling) == GLCaps.Stencilling;
             IsBlending = (state.GLCaps & GLCaps.Blending) == GLCaps.Blending;
             IsDepthTesting = (state.GLCaps & GLCaps.DepthTesting) == GLCaps.DepthTesting;
+            IsCulling = (state.GLCaps & GLCaps.Culling) == GLCaps.Culling;
 
             SetScissorFull(state.ScissorState);
 
@@ -1516,6 +1551,8 @@ namespace Robust.Client.Graphics.Clyde
             Stencilling = 1 << 2,
 
             DepthTesting = 1 << 3,
+
+            Culling = 1 << 4,
         }
     }
 }

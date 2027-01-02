@@ -33,6 +33,9 @@ namespace Robust.Client.Graphics
         [DataField("depth")]
         private DepthParameters? _depth;
 
+        [DataField("cull")]
+        private CullMode _cull;
+
         /// <summary>
         ///     Retrieves a ready-to-use instance of this shader.
         /// </summary>
@@ -88,6 +91,8 @@ namespace Robust.Client.Graphics
 
             if (_depth is {} depth)
                 instance.Depth = depth with { Enabled = true };
+
+            instance.Cull = _cull;
 
             instance.MakeImmutable();
             _cachedInstance = instance;

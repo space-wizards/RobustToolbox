@@ -467,6 +467,10 @@ namespace Robust.Client.Graphics.Clyde
             {
             }
 
+            private protected override void SetCullImpl(CullMode value)
+            {
+            }
+
             public override void Dispose()
             {
             }

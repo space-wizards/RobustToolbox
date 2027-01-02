@@ -65,7 +65,7 @@ public sealed class ComponentPauseGenerator : IIncrementalGenerator
                     symbol,
                     typeDeclarationSyntax);
 
-                var dirty = AttributeHelper.GetNamedArgumentBool(syntaxContext.Attributes[0], "Dirty", false);
+                var explicitDirty = AttributeHelper.GetNamedArgumentBool(syntaxContext.Attributes[0], "Dirty", false);
 
                 var fieldBuilder = ImmutableArray.CreateBuilder<FieldInfo>();
                 foreach (var member in symbol.GetMembers())
@@ -103,16 +103,21 @@ public sealed class ComponentPauseGenerator : IIncrementalGenerator
                     }
 
                     // If any pause field has [AutoNetworkedField], automatically mark it to dirty on unpause.
-                    if (AttributeHelper.HasAttribute(member, AutoNetworkFieldAttributeName, out var _))
-                        dirty = true;
+                    var fieldDirty = explicitDirty
+                        || AttributeHelper.HasAttribute(member, AutoNetworkFieldAttributeName, out var _);
 
-                    fieldBuilder.Add(new FieldInfo(member.Name, nullable, invalid, dictionary, member.Locations[0]));
+                    fieldBuilder.Add(new FieldInfo(
+                        member.Name,
+                        nullable,
+                        invalid,
+                        dictionary,
+                        fieldDirty,
+                        member.Locations[0]));
                 }
 
                 return new ComponentInfo(
                     partialTypeInfo,
                     EquatableArray<FieldInfo>.FromImmutableArray(fieldBuilder.ToImmutable()),
-                    dirty,
                     !symbol.ImplementsInterface(IComponentTypeName),
                     typeDeclarationSyntax.Identifier.GetLocation());
             });
@@ -142,6 +147,31 @@ public sealed class ComponentPauseGenerator : IIncrementalGenerator
                 return;
             }
 
+            var anyValidField = false;
+            var anyDirtyField = false;
+            var alwaysDirty = false;
+            foreach (var field in info.Fields)
+            {
+                if (field.Invalid)
+                {
+                    productionContext.ReportDiagnostic(Diagnostic.Create(WrongTypeAttributeDiagnostic, field.Location));
+                    continue;
+                }
+
+                anyValidField = true;
+                if (field.Dirty)
+                {
+                    anyDirtyField = true;
+                    if (!field.Nullable && !field.Dictionary)
+                        alwaysDirty = true;
+                }
+            }
+
+            if (!anyValidField)
+                return;
+
+            var needsDirtyFlag = anyDirtyField && !alwaysDirty;
+
             var builder = new StringBuilder();
 
             builder.AppendLine("""
@@ -168,44 +198,77 @@ public sealed class ComponentPauseGenerator : IIncrementalGenerator
 
                     private void OnEntityUnpaused(EntityUid uid, {{info.PartialTypeInfo.Name}} component, ref EntityUnpausedEvent args)
                     {
+                        if (args.PausedTime == global::System.TimeSpan.Zero)
+                            return;
+
                 """);
 
-            var anyValidField = false;
+            if (needsDirtyFlag)
+                builder.AppendLine("        var dirty = false;");
+
             foreach (var field in info.Fields)
             {
                 if (field.Invalid)
-                {
-                    productionContext.ReportDiagnostic(Diagnostic.Create(WrongTypeAttributeDiagnostic, field.Location));
                     continue;
-                }
 
                 if (field.Nullable)
                 {
-                    builder.AppendLine($"""
-                                if (component.{field.Name}.HasValue)
-                                    component.{field.Name} = component.{field.Name}.Value + args.PausedTime;
-                        """);
+                    if (needsDirtyFlag && field.Dirty)
+                    {
+                        builder.AppendLine($$"""
+                                    if (component.{{field.Name}}.HasValue)
+                                    {
+                                        component.{{field.Name}} = component.{{field.Name}}.Value + args.PausedTime;
+                                        dirty = true;
+                                    }
+                            """);
+                    }
+                    else
+                    {
+                        builder.AppendLine($"""
+                                    if (component.{field.Name}.HasValue)
+                                        component.{field.Name} = component.{field.Name}.Value + args.PausedTime;
+                            """);
+                    }
                 }
                 else if (field.Dictionary)
                 {
-                    builder.AppendLine($"""
-                                foreach (var key in component.{field.Name}.Keys)
-                                    component.{field.Name}[key] += args.PausedTime;
-                        """);
+                    if (needsDirtyFlag && field.Dirty)
+                    {
+                        builder.AppendLine($$"""
+                                    if (component.{{field.Name}}.Count > 0)
+                                    {
+                                        foreach (var key in component.{{field.Name}}.Keys)
+                                            component.{{field.Name}}[key] += args.PausedTime;
+                                        dirty = true;
+                                    }
+                            """);
+                    }
+                    else
+                    {
+                        builder.AppendLine($"""
+                                    foreach (var key in component.{field.Name}.Keys)
+                                        component.{field.Name}[key] += args.PausedTime;
+                            """);
+                    }
                 }
                 else
                 {
                     builder.AppendLine($"        component.{field.Name} += args.PausedTime;");
                 }
-
-                anyValidField = true;
             }
 
-            if (!anyValidField)
-                return;
-
-            if (info.Dirty)
+            if (alwaysDirty)
+            {
                 builder.AppendLine("        Dirty(uid, component);");
+            }
+            else if (needsDirtyFlag)
+            {
+                builder.AppendLine("""
+                            if (dirty)
+                                Dirty(uid, component);
+                    """);
+            }
 
             builder.AppendLine("""
                     }
@@ -255,11 +318,16 @@ public sealed class ComponentPauseGenerator : IIncrementalGenerator
     public sealed record ComponentInfo(
         PartialTypeInfo PartialTypeInfo,
         EquatableArray<FieldInfo> Fields,
-        bool Dirty,
         bool NotComponent,
         Location Location);
 
-    public sealed record FieldInfo(string Name, bool Nullable, bool Invalid, bool Dictionary, Location Location);
+    public sealed record FieldInfo(
+        string Name,
+        bool Nullable,
+        bool Invalid,
+        bool Dictionary,
+        bool Dirty,
+        Location Location);
 
     public sealed record AllFieldInfo(string Name, string ParentDisplayName, Location Location);
 }

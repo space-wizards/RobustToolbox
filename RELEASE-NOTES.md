@@ -37,12 +37,15 @@ END TEMPLATE-->
 
 * `MassData.I` from `FixtureSystem.GetMassData` is now the inertia about the shape's centroid instead of the body origin.
 * The container spawn methods now raise `MapInitEvent` after the entity has been inserted or dropped instead of before while it was still in nullspace. Container and parent change eventbus handlers may now see these entities before they are map-initialized.
+* `SpawnNextToOrDrop(string?,EntityUid,TransformComponent?,ComponentRegistry?)` methods have been marked obsolete in favour of `SpawnNextToOrDrop(EntProtoId?,Entity<TransformComponent?>,Vector2 = default,ComponentRegistry?)`. Because of this, some `Entity<T>`s will need to first be explicity converted into `EntityUid`s. Some intances of the obsoletetion warning will not need any changes and will be properly converted as is.
+* DropNextTo and anything using it will now inherit the rotation of the target instead of the target's parent.
 
 ### New features
 
 * Added `TrySpawnInContainer` and `SpawnInContainerOrDrop` overloads that take a `BaseContainer`.
 * Added a `SharedContainerSystem.InsertOrDrop` overload that takes a container ID.
 * Added `[SubscribeAllEvent]` to replace `[EventSubscription]`, which is now obsolete.
+* SpawnNextToOrDrop methods can now offset their spawns by passing in a Vector2. This offset is always relative to the target.
 
 ### Bugfixes
 

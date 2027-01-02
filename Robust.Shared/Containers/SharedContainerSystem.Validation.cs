@@ -55,12 +55,12 @@ public abstract partial class SharedContainerSystem : EntitySystem
             if (!xformQuery.TryGetComponent(child, out var childXform))
                 continue;
 
-            DebugTools.Assert(!xform.Anchored,
+            DebugTools.Assert(!childXform.Anchored,
                 $"Child of contained entity is anchored, Entity: {ToPrettyString(child)}");
             DebugTools.Assert(!physicsQuery.TryGetComponent(child, out var physics) || (!physics.Awake && !physics.CanCollide),
                 $"Child of contained entity is can collide, Entity: {ToPrettyString(child)}");
-            DebugTools.Assert(xform.Broadphase == null,
-                $"Child of contained entity is has non-null broadphase, Entity: {ToPrettyString(child)}");
+            DebugTools.Assert(childXform.Broadphase is not { Valid: true },
+                $"Child of contained entity is on a broadphase, Entity: {ToPrettyString(child)}");
             ValidateChildren(childXform, xformQuery, physicsQuery);
         }
     }

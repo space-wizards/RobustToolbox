@@ -1,0 +1,25 @@
+﻿using System.Collections.Generic;
+using Robust.Shared.Serialization.Manager.Attributes;
+
+namespace Robust.Shared.GameObjects;
+
+/// <summary>
+/// Tracks entities that are currently related to the Owner of this component.
+/// Used for tracking Entity Relations in other components to
+/// properly clean them when the entity is terminated.
+/// </summary>
+[RegisterComponent, UnsavedComponent]
+[Access(typeof(EntityManager), typeof(EntityRelationsSystem))]
+public sealed partial class EntityRelationsComponent : Component
+{
+    /// <summary>
+    /// A list of currently active entity relations.
+    /// </summary>
+    /// <remarks>
+    /// Not HashSet because one entity can relate by
+    /// 2+ different components on the same owner, and to handle that safely
+    /// the relation is listed multiple times.
+    /// </remarks>
+    [DataField]
+    public List<EntityUid> Relations = new();
+}

@@ -384,7 +384,9 @@ public partial class EntityManager
         }
     }
 
-    public void EnsureEntityDictionary<TComp, TValue>(Dictionary<NetEntity, TValue> netEntities, EntityUid callerEntity,
+    public void EnsureEntityDictionary<TComp, TValue>(
+        Dictionary<NetEntity, TValue> netEntities,
+        EntityUid callerEntity,
         Dictionary<EntityUid, TValue> entities)
     {
         entities.Clear();
@@ -395,7 +397,9 @@ public partial class EntityManager
         }
     }
 
-    public void EnsureEntityDictionaryNullableValue<TComp, TValue>(Dictionary<NetEntity, TValue?> netEntities, EntityUid callerEntity,
+    public void EnsureEntityDictionaryNullableValue<TComp, TValue>(
+        Dictionary<NetEntity, TValue?> netEntities,
+        EntityUid callerEntity,
         Dictionary<EntityUid, TValue?> entities)
     {
         entities.Clear();
@@ -406,7 +410,9 @@ public partial class EntityManager
         }
     }
 
-    public void EnsureEntityDictionary<TComp, TKey>(Dictionary<TKey, NetEntity> netEntities, EntityUid callerEntity,
+    public void EnsureEntityDictionary<TComp, TKey>(
+        Dictionary<TKey, NetEntity> netEntities,
+        EntityUid callerEntity,
         Dictionary<TKey, EntityUid> entities) where TKey : notnull
     {
         entities.Clear();
@@ -417,7 +423,9 @@ public partial class EntityManager
         }
     }
 
-    public void EnsureEntityDictionary<TComp, TKey>(Dictionary<TKey, NetEntity?> netEntities, EntityUid callerEntity,
+    public void EnsureEntityDictionary<TComp, TKey>(
+        Dictionary<TKey, NetEntity?> netEntities,
+        EntityUid callerEntity,
         Dictionary<TKey, EntityUid?> entities) where TKey : notnull
     {
         entities.Clear();
@@ -428,7 +436,9 @@ public partial class EntityManager
         }
     }
 
-    public void EnsureEntityDictionary<TComp>(Dictionary<NetEntity, NetEntity> netEntities, EntityUid callerEntity,
+    public void EnsureEntityDictionary<TComp>(
+        Dictionary<NetEntity, NetEntity> netEntities,
+        EntityUid callerEntity,
         Dictionary<EntityUid, EntityUid> entities)
     {
         entities.Clear();
@@ -439,7 +449,9 @@ public partial class EntityManager
         }
     }
 
-    public void EnsureEntityDictionary<TComp>(Dictionary<NetEntity, NetEntity?> netEntities, EntityUid callerEntity,
+    public void EnsureEntityDictionary<TComp>(
+        Dictionary<NetEntity, NetEntity?> netEntities,
+        EntityUid callerEntity,
         Dictionary<EntityUid, EntityUid?> entities)
     {
         entities.Clear();

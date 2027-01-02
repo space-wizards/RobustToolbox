@@ -42,7 +42,10 @@ internal sealed partial class PvsSystem
             if (!data.Session.Channel.IsConnected)
                 return;
 
-            DebugTools.AssertNotNull(stateStream);
+            // Failed to serialize, the client just treats it as a dropped state.
+            if (stateStream == null)
+                return;
+
             using var payload = ZStdPayload.Create(stateStream, ctx, MsgState.CompressionThreshold);
             var msg = new MsgState
             {

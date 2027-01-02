@@ -57,6 +57,7 @@ internal sealed class XamlCustomizations
                 typeSystem.GetType("Robust.Client.UserInterface.XAML.DeferredContentAttribute")
             },
             RootObjectProvider = typeSystem.GetType("Robust.Client.UserInterface.XAML.ITestRootObjectProvider"),
+            ParentStackProvider = typeSystem.GetType("Robust.Client.UserInterface.XAML.ITestParentStackProvider"),
             UriContextProvider = typeSystem.GetType("Robust.Client.UserInterface.XAML.ITestUriContext"),
             ProvideValueTarget = typeSystem.GetType("Robust.Client.UserInterface.XAML.ITestProvideValueTarget"),
         };
@@ -97,6 +98,12 @@ internal sealed class XamlCustomizations
             ContextNameScopeFieldName,
             XamlVisibility.Public,
             false);
+        var providerType = TypeSystem.GetType("Robust.Client.UserInterface.XAML.IXamlNameScopeProvider");
+        xaml.TypeBuilder.AddInterfaceImplementation(providerType);
+        var getter = xaml.TypeBuilder.DefineMethod(nameScopeType, Array.Empty<IXamlType>(),
+            "get_NameScope", XamlVisibility.Public, false, true);
+        getter.Generator.Ldarg_0().Ldfld(field).Ret();
+        xaml.TypeBuilder.DefineProperty(nameScopeType, "NameScope", null, getter);
         xaml.ConstructorBuilder.Generator
             .Ldarg_0()
             .Newobj(nameScopeType.GetConstructor())

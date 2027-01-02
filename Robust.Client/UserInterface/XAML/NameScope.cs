@@ -1,9 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace Robust.Client.UserInterface.XAML
 {
-/// <summary>
+    /// <summary>
     /// Implements a name scope.
     /// </summary>
     public sealed class NameScope
@@ -11,6 +11,7 @@ namespace Robust.Client.UserInterface.XAML
         public bool IsCompleted { get; private set; }
 
         private readonly Dictionary<string, Control> _inner = new Dictionary<string, Control>();
+        internal event Action<NameScope>? OnCompleted;
 
         public void Register(string name, Control element)
         {
@@ -67,6 +68,9 @@ namespace Robust.Client.UserInterface.XAML
         public void Complete()
         {
             IsCompleted = true;
+            var completed = OnCompleted;
+            OnCompleted = null;
+            completed?.Invoke(this);
         }
     }
 }

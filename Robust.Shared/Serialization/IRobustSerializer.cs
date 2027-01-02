@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Threading.Tasks;
 using Robust.Shared.ContentPack;
+using Robust.Shared.GameObjects;
 using Robust.Shared.Maths;
 using Robust.Shared.Network;
 
@@ -11,6 +13,8 @@ namespace Robust.Shared.Serialization
     [NotContentImplementable]
     public interface IRobustSerializer
     {
+        IEntityManager EntityManager { get; }
+
         /// <summary>
         /// Specifies how the serializer should handle read floating point values.
         /// </summary>
@@ -54,6 +58,14 @@ namespace Robust.Shared.Serialization
         /// <typeparam name="T">Exact type of object to deserialize.</typeparam>
         void DeserializeDirect<T>(Stream stream, out T value);
         object Deserialize(Stream stream);
+
+        /// <summary>
+        /// Reads the type of an object written by <see cref="Serialize"/> without deserializing it.
+        /// The stream position is left unchanged.
+        /// </summary>
+        /// <returns>False if the type ID is unknown, or the object is null.</returns>
+        bool TryGetSerializedType(Stream stream, [NotNullWhen(true)] out Type? type);
+        void ValidateSerializedSize(Type type, int bytes);
         bool CanSerialize(Type type);
 
         /// <summary>

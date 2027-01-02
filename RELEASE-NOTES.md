@@ -40,12 +40,14 @@ END TEMPLATE-->
 
 ### New features
 
+* Added `Tile.WithRotationMirroring(byte)`
 * Added `TrySpawnInContainer` and `SpawnInContainerOrDrop` overloads that take a `BaseContainer`.
 * Added a `SharedContainerSystem.InsertOrDrop` overload that takes a container ID.
 * Added `[SubscribeAllEvent]` to replace `[EventSubscription]`, which is now obsolete.
 
 ### Bugfixes
 
+* `Tile.WithVariant(byte)` and `Tile.WithFlag(byte)` now properly copy RotationMirroring from the original tile.
 * Fixed audio effects set by the server not being applied to newly played audio on the client.
 * Fixed auxiliary audio slots never being freed, which broke all audio effects once OpenAL ran out of them.
 * Fixed changes to an audio effect not doing anything until it was set on the auxiliary slot again.

@@ -98,6 +98,7 @@ namespace Robust.Shared.Serialization
         private const uint FirstMappedIndexStart = 2;
 
         [Dependency] private INetManager _net = default!;
+        [Dependency] private IRobustSerializer _serializer = default!;
 
         // I don't want to create 50 line changes in this commit so...
         // ReSharper disable once InconsistentNaming
@@ -354,6 +355,16 @@ namespace Robust.Shared.Serialization
                 return;
             }
 
+            if (!msgMapStr.TypesHash.AsSpan().SequenceEqual(_serializer.GetSerializableTypesHash()))
+            {
+                LogSzr.Warning(
+                    $"{channel.UserName} has different network types. " +
+                    $"Client hash: {Convert.ToHexString(msgMapStr.TypesHash)}, server hash: {_serializer.GetSerializableTypesHashString()}. " +
+                    "Use dump_netserializer_type_map on both to compare them.");
+                channel.Disconnect("Your client's serialize hash does not match the server's.\nContact the server's host.");
+                return;
+            }
+
             if (!msgMapStr.NeedsStrings)
             {
                 LogSzr.Debug($"Completing handshake with {channel.UserName}.");
@@ -429,6 +440,7 @@ namespace Robust.Shared.Serialization
                 var handshake = new MsgMapStrClientHandshake();
                 LogSzr.Debug("Asking server to send mapped strings.");
                 handshake.NeedsStrings = true;
+                handshake.TypesHash = _serializer.GetSerializableTypesHash();
                 msgMapStr.MsgChannel.SendMessage(handshake);
             }
             else
@@ -457,6 +469,7 @@ namespace Robust.Shared.Serialization
             LogSzr.Debug("Letting server know we're good to go.");
             var handshake = new MsgMapStrClientHandshake();
             handshake.NeedsStrings = false;
+            handshake.TypesHash = _serializer.GetSerializableTypesHash();
             channel.SendMessage(handshake);
 
             if (ClientHandshakeComplete == null)

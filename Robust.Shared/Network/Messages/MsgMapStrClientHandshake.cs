@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using JetBrains.Annotations;
 using Lidgren.Network;
 using Robust.Shared.Serialization;
@@ -28,10 +29,18 @@ namespace Robust.Shared.Network.Messages
         /// </value>
         public bool NeedsStrings { get; set; }
 
+        public byte[] TypesHash { get; set; } = [];
+
         public override void ReadFromBuffer(NetIncomingMessage buffer, IRobustSerializer serializer)
-            => NeedsStrings = buffer.ReadBoolean();
+        {
+            NeedsStrings = buffer.ReadBoolean();
+            TypesHash = buffer.ReadBytes(SHA256.HashSizeInBytes);
+        }
 
         public override void WriteToBuffer(NetOutgoingMessage buffer, IRobustSerializer serializer)
-            => buffer.Write(NeedsStrings);
+        {
+            buffer.Write(NeedsStrings);
+            buffer.Write(TypesHash);
+        }
     }
 }

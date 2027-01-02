@@ -43,6 +43,7 @@ END TEMPLATE-->
 * Added `TrySpawnInContainer` and `SpawnInContainerOrDrop` overloads that take a `BaseContainer`.
 * Added a `SharedContainerSystem.InsertOrDrop` overload that takes a container ID.
 * Added `[SubscribeAllEvent]` to replace `[EventSubscription]`, which is now obsolete.
+* Clients with different network types to the server now get disconnected during the handshake.
 
 ### Bugfixes
 

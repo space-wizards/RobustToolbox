@@ -30,6 +30,7 @@ namespace Robust.Shared.Serialization
         private Serializer _serializer = default!;
 
         private HashSet<Type> _serializableTypes = default!;
+        private string _serializableTypesHash = default!;
         private bool _initialized;
         private SerializerFloatFlags _floatFlags;
 
@@ -137,7 +138,8 @@ namespace Robust.Shared.Serialization
 
             _serializer = new Serializer(types, settings);
             _serializableTypes = new HashSet<Type>(_serializer.GetTypeMap().Keys);
-            LogSzr.Info($"Serializer Types Hash: {_serializer.GetSHA256()}");
+            _serializableTypesHash = _serializer.GetSHA256();
+            LogSzr.Info($"Serializer Types Hash: {_serializableTypesHash}");
         }
 
         /// <summary>
@@ -161,8 +163,8 @@ namespace Robust.Shared.Serialization
             });
         }
 
-        public byte[] GetSerializableTypesHash() => Convert.FromHexString(_serializer.GetSHA256());
-        public string GetSerializableTypesHashString() => _serializer.GetSHA256();
+        public byte[] GetSerializableTypesHash() => Convert.FromHexString(_serializableTypesHash);
+        public string GetSerializableTypesHashString() => _serializableTypesHash;
 
         internal void GetHashManifest(Stream stream, bool writeNewline=false)
         {

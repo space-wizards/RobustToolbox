@@ -43,6 +43,7 @@ END TEMPLATE-->
 * Added `TrySpawnInContainer` and `SpawnInContainerOrDrop` overloads that take a `BaseContainer`.
 * Added a `SharedContainerSystem.InsertOrDrop` overload that takes a container ID.
 * Added `[SubscribeAllEvent]` to replace `[EventSubscription]`, which is now obsolete.
+* `PlacementRequestAttemptEvent` now reports how many entities or tiles a request would place via `SpawnCount`, and subscribers can limit it to a smaller `AllowedCount` to partially allow the request.
 
 ### Bugfixes
 

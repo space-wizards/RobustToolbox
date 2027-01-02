@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Robust.Shared.Analyzers;
 using Robust.Shared.GameObjects;
@@ -20,9 +21,15 @@ public enum PlacementRequestType : byte
 }
 
 [ByRefEvent]
-public record struct PlacementRequestAttemptEvent(ICommonSession Session, PlacementRequestType Type)
+public record struct PlacementRequestAttemptEvent(ICommonSession Session, PlacementRequestType Type, int SpawnCount = 1)
 {
     public bool Cancelled;
+
+    /// <summary>
+    /// The number of entities or tiles that may be placed. When null, all of <see cref="SpawnCount"/> is allowed.
+    /// Subscribers may set this to partially allow a request, e.g., for placement rate limiting.
+    /// </summary>
+    public int? AllowedCount;
 }
 
 public abstract partial class SharedPlacementSystem : EntitySystem
@@ -43,19 +50,27 @@ public abstract partial class SharedPlacementSystem : EntitySystem
         return new Tile(tileDef.TileId, rotationMirroring: rotationMirroring);
     }
 
-    protected bool CanRequest(ICommonSession session, PlacementRequestType type)
+    /// <returns>The number of allowed spawns. Zero if the request was canceled or fully disallowed.</returns>
+    protected int CanRequest(ICommonSession session, PlacementRequestType type, int spawnCount = 1)
     {
-        var ev = new PlacementRequestAttemptEvent(session, type);
+        var ev = new PlacementRequestAttemptEvent(session, type, spawnCount);
         RaiseLocalEvent(ref ev);
-        return !ev.Cancelled;
+
+        if (ev.Cancelled)
+            return 0;
+
+        return Math.Clamp(ev.AllowedCount ?? spawnCount, 0, spawnCount);
     }
 
-    protected List<EntityCoordinates> GetValidCoordinates(ICommonSession session, string what, List<NetCoordinates> netCoordinates)
+    protected List<EntityCoordinates> GetValidCoordinates(ICommonSession session, string what, List<NetCoordinates> netCoordinates, int limit = int.MaxValue)
     {
-        var result = new List<EntityCoordinates>(netCoordinates.Count);
+        var result = new List<EntityCoordinates>(Math.Clamp(limit, 0, netCoordinates.Count));
 
         foreach (var netCoords in netCoordinates)
         {
+            if (result.Count >= limit)
+                break;
+
             var coordinates = GetCoordinates(netCoords);
 
             if (!coordinates.IsValid(EntityManager))
@@ -75,7 +90,9 @@ public abstract partial class SharedPlacementSystem : EntitySystem
     {
         var session = args.SenderSession;
 
-        if (!CanRequest(session, PlacementRequestType.PlaceEntities))
+        var allowed = CanRequest(session, PlacementRequestType.PlaceEntities, msg.Coordinates.Count);
+
+        if (allowed <= 0)
             return;
 
         // Don't have an entity, don't get to place.
@@ -89,7 +106,7 @@ public abstract partial class SharedPlacementSystem : EntitySystem
         }
 
         //TODO: Distance check, so you can't place things off of screen.
-        var coordinates = GetValidCoordinates(session, msg.Prototype, msg.Coordinates);
+        var coordinates = GetValidCoordinates(session, msg.Prototype, msg.Coordinates, allowed);
 
         if (coordinates.Count == 0)
             return;

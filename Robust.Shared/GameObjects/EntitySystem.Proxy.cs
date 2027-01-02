@@ -698,6 +698,55 @@ public partial class EntitySystem
 
     #endregion
 
+    #region Entity Get
+
+    /// <inheritdoc cref="IEntityManager.TryEnt&lt;T&gt;"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [ProxyFor(typeof(EntityManager))]
+    [Pure]
+    protected bool TryEnt<T>(EntityUid? uid, out Entity<T> ent) where T : IComponent?
+    {
+        return EntityManager.TryEnt(uid, out ent);
+    }
+
+    /// <inheritdoc cref="IEntityManager.TryEnt&lt;T1, T2&gt;"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [ProxyFor(typeof(EntityManager))]
+    [Pure]
+    protected bool TryEnt<T1, T2>(EntityUid? uid, out Entity<T1, T2> ent)
+        where T1 : IComponent?
+        where T2 : IComponent?
+    {
+        return EntityManager.TryEnt(uid, out ent);
+    }
+
+    /// <inheritdoc cref="IEntityManager.TryEnt&lt;T1, T2&gt;"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [ProxyFor(typeof(EntityManager))]
+    [Pure]
+    protected bool TryEnt<T1, T2, T3>(EntityUid? uid, out Entity<T1, T2, T3> ent)
+        where T1 : IComponent?
+        where T2 : IComponent?
+        where T3 : IComponent?
+    {
+        return EntityManager.TryEnt(uid, out ent);
+    }
+
+    /// <inheritdoc cref="IEntityManager.TryEnt&lt;T1, T2&gt;"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [ProxyFor(typeof(EntityManager))]
+    [Pure]
+    protected bool TryEnt<T1, T2, T3, T4>(EntityUid? uid, out Entity<T1, T2, T3, T4> ent)
+        where T1 : IComponent?
+        where T2 : IComponent?
+        where T3 : IComponent?
+        where T4 : IComponent?
+    {
+        return EntityManager.TryEnt(uid, out ent);
+    }
+
+    #endregion
+
     #region Component Get
 
     /// <inheritdoc cref="IEntityManager.GetComponent&lt;T&gt;"/>

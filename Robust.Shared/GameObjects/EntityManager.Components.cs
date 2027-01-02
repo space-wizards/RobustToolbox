@@ -1253,6 +1253,77 @@ namespace Robust.Shared.GameObjects
         }
 
         /// <inheritdoc/>
+        [Pure]
+        public bool TryEnt<T>(EntityUid? uid, out Entity<T> ent) where T : IComponent?
+        {
+            if (TryGetComponent(uid, out T? comp))
+            {
+                ent = (uid.Value, comp);
+                return true;
+            }
+
+            ent = default;
+            return false;
+        }
+
+        /// <inheritdoc/>
+        [Pure]
+        public bool TryEnt<T1, T2>(EntityUid? uid, out Entity<T1, T2> ent)
+            where T1 : IComponent?
+            where T2 : IComponent?
+        {
+            if (TryGetComponent(uid, out T1? comp1) &&
+                TryGetComponent(uid, out T2? comp2))
+            {
+                ent = (uid.Value, comp1, comp2);
+                return true;
+            }
+
+            ent = default;
+            return false;
+        }
+
+        /// <inheritdoc/>
+        [Pure]
+        public bool TryEnt<T1, T2, T3>(EntityUid? uid, out Entity<T1, T2, T3> ent)
+            where T1 : IComponent?
+            where T2 : IComponent?
+            where T3 : IComponent?
+        {
+            if (TryGetComponent(uid, out T1? comp1) &&
+                TryGetComponent(uid, out T2? comp2) &&
+                TryGetComponent(uid, out T3? comp3))
+            {
+                ent = (uid.Value, comp1, comp2, comp3);
+                return true;
+            }
+
+            ent = default;
+            return false;
+        }
+
+        /// <inheritdoc/>
+        [Pure]
+        public bool TryEnt<T1, T2, T3, T4>(EntityUid? uid, out Entity<T1, T2, T3, T4> ent)
+            where T1 : IComponent?
+            where T2 : IComponent?
+            where T3 : IComponent?
+            where T4 : IComponent?
+        {
+            if (TryGetComponent(uid, out T1? comp1) &&
+                TryGetComponent(uid, out T2? comp2) &&
+                TryGetComponent(uid, out T3? comp3) &&
+                TryGetComponent(uid, out T4? comp4))
+            {
+                ent = (uid.Value, comp1, comp2, comp3, comp4);
+                return true;
+            }
+
+            ent = default;
+            return false;
+        }
+
+        /// <inheritdoc/>
         public bool TryCopyComponent<T>(EntityUid source, EntityUid target, ref T? sourceComponent, [NotNullWhen(true)] out T? targetComp, MetaDataComponent? meta = null) where T : IComponent
         {
             if (!MetaQuery.Resolve(target, ref meta))
@@ -2198,6 +2269,21 @@ namespace Robust.Shared.GameObjects
         [Pure]
         public bool TryComp([NotNullWhen(true)] EntityUid? uid, [NotNullWhen(true)] out TComp1? component)
             => TryGetComponent(uid, out component);
+
+        /// <inheritdoc cref="IEntityManager.TryEnt&lt;T&gt;"/>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        [Pure]
+        public bool TryEnt(EntityUid? uid, out Entity<TComp1> ent)
+        {
+            if (TryGetComponent(uid, out var comp))
+            {
+                ent = (uid.Value, comp);
+                return true;
+            }
+
+            ent = default;
+            return false;
+        }
 
         /// <summary>
         ///     Tests if the given entity has <typeparamref name="TComp1"/>.

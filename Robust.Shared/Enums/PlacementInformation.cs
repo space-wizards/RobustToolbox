@@ -34,6 +34,10 @@ public sealed class PlacementInformation
     /// </summary>
     public int TileType { get; set; }
 
+    // Sirius: target tile layer and alpha for tile placement.
+    public byte TileLayer { get; set; } = 1; // TileLayer.Surface
+    public byte TileAlpha { get; set; } = 255;
+
     /// <summary>
     /// Number of times the entity can be placed
     /// </summary>

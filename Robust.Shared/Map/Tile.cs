@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.ComponentModel;
 using JetBrains.Annotations;
 using Robust.Shared.Maths;
@@ -157,3 +157,69 @@ public readonly struct Tile : IEquatable<Tile>, ISpanFormattable
 
 public sealed class TileFlagLayer {}
 
+/// <summary>
+///     Sirius: per-cell layered tile value. Alpha is stored as 0..255 (255 = fully opaque).
+///     Surface remains the legacy <see cref="Tile"/> in MapChunk for compatibility.
+/// </summary>
+[PublicAPI, Serializable]
+public readonly struct TileLayerData : IEquatable<TileLayerData>
+{
+    public readonly int TypeId;
+    public readonly byte Flags;
+    public readonly byte Variant;
+    public readonly byte RotationMirroring;
+    public readonly byte Alpha;
+
+    public static readonly TileLayerData Empty = new(0, alpha: 255);
+
+    public bool IsEmpty => TypeId == 0;
+
+    public TileLayerData(int typeId, byte flags = 0, byte variant = 0, byte rotationMirroring = 0, byte alpha = 255)
+    {
+        TypeId = typeId;
+        Flags = flags;
+        Variant = variant;
+        RotationMirroring = rotationMirroring;
+        Alpha = alpha;
+    }
+
+    public TileLayerData(Tile tile, byte alpha = 255)
+        : this(tile.TypeId, tile.Flags, tile.Variant, tile.RotationMirroring, alpha)
+    {
+    }
+
+    public Tile ToTile()
+    {
+        return new Tile(TypeId, Flags, Variant, RotationMirroring);
+    }
+
+    public float AlphaFloat => Alpha / 255f;
+
+    public bool Equals(TileLayerData other)
+    {
+        return TypeId == other.TypeId && Flags == other.Flags && Variant == other.Variant &&
+               RotationMirroring == other.RotationMirroring && Alpha == other.Alpha;
+    }
+
+    public override bool Equals(object? obj)
+    {
+        return obj is TileLayerData other && Equals(other);
+    }
+
+    public override int GetHashCode()
+    {
+        unchecked
+        {
+            var hash = TypeId.GetHashCode() * 397;
+            hash = (hash ^ Flags.GetHashCode()) * 397;
+            hash = (hash ^ Variant.GetHashCode()) * 397;
+            hash = (hash ^ RotationMirroring.GetHashCode()) * 397;
+            return (hash ^ Alpha.GetHashCode());
+        }
+    }
+
+    public static bool operator ==(TileLayerData a, TileLayerData b) => a.Equals(b);
+    public static bool operator !=(TileLayerData a, TileLayerData b) => !a.Equals(b);
+
+    public override string ToString() => $"TileLayer {TypeId}, {Flags}, {Variant}, {RotationMirroring}, A={Alpha}";
+}

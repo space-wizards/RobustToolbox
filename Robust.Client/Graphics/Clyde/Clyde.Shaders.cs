@@ -18,6 +18,10 @@ namespace Robust.Client.Graphics.Clyde
         [ViewVariables]
         private ClydeShaderInstance _defaultShader = default!;
 
+        // Sirius: default unshaded instances with FOV stencil test (occluded-only / nothing).
+        private ClydeShaderInstance _occludedOnlyShader = default!;
+        private ClydeShaderInstance _occludedNeverShader = default!;
+
         private string _shaderLibrary = default!;
 
         private string _shaderWrapCodeDefaultFrag = default!;
@@ -178,6 +182,29 @@ namespace Robust.Client.Graphics.Clyde
                 .GetResource<ShaderSourceResource>("/Shaders/Internal/default-sprite.swsl");
 
             _defaultShader = (ClydeShaderInstance) InstanceShader(defaultLoadedShader);
+
+            // Sirius: ApplyFovToBuffer sets stencil = 1 on FOV-occluded (unseen) pixels, 0 on visible pixels.
+            _occludedOnlyShader = (ClydeShaderInstance) InstanceShader(defaultLoadedShader, lighting: false);
+            _occludedOnlyShader.Stencil = new StencilParameters
+            {
+                Enabled = true,
+                Func = StencilFunc.Equal,
+                Ref = 1,
+                ReadMask = 0xFF,
+                WriteMask = 0x00,
+                Op = StencilOp.Keep
+            };
+
+            _occludedNeverShader = (ClydeShaderInstance) InstanceShader(defaultLoadedShader, lighting: false);
+            _occludedNeverShader.Stencil = new StencilParameters
+            {
+                Enabled = true,
+                Func = StencilFunc.Never,
+                Ref = 0,
+                ReadMask = 0xFF,
+                WriteMask = 0x00,
+                Op = StencilOp.Keep
+            };
 
             _queuedShaderInstance = _defaultShader;
         }

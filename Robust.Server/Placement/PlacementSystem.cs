@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Robust.Server.GameObjects;
@@ -76,6 +77,9 @@ public sealed partial class PlacementSystem : SharedPlacementSystem
             return;
 
         var tile = GetPlacementTile(tileDef, msg.Direction, msg.Mirrored);
+        // Sirius
+        var tileLayer = (TileLayer) Math.Clamp((int) msg.TileLayer, 0, (int) TileLayer.Roof);
+        var tileAlpha = msg.TileAlpha;
 
         EntityUid? dragGrid = null;
         if (msg.ContinueDrag && _dragGrids.TryGetValue(session.UserId, out var existing) && !TerminatingOrDeleted(existing))
@@ -83,7 +87,7 @@ public sealed partial class PlacementSystem : SharedPlacementSystem
         else
             _dragGrids.Remove(session.UserId);
 
-        var changes = PlaceTiles(tile, coordinates, msg.CreateGrid, session.UserId, dragGrid);
+        var changes = PlaceTiles(tile, coordinates, msg.CreateGrid, session.UserId, dragGrid, tileLayer, tileAlpha);
 
         foreach (var change in changes)
         {
@@ -100,7 +104,9 @@ public sealed partial class PlacementSystem : SharedPlacementSystem
         IReadOnlyList<EntityCoordinates> coordinates,
         bool createGrid,
         NetUserId? placer = null,
-        EntityUid? offGridTarget = null)
+        EntityUid? offGridTarget = null,
+        TileLayer tileLayer = TileLayer.Surface,
+        byte tileAlpha = 255)
     {
         MapGridComponent? targetGrid = null;
         var targetMap = MapId.Nullspace;
@@ -156,7 +162,7 @@ public sealed partial class PlacementSystem : SharedPlacementSystem
 
         foreach (var (gridUid, indices) in onGrid)
         {
-            changes.Add(SetGridTiles((gridUid, _gridQuery.Comp(gridUid)), indices, tile, tiles, false));
+            changes.Add(SetGridTiles((gridUid, _gridQuery.Comp(gridUid)), indices, tile, tiles, false, tileLayer, tileAlpha));
         }
 
         foreach (var (mapId, positions) in offGrid)
@@ -172,7 +178,7 @@ public sealed partial class PlacementSystem : SharedPlacementSystem
                 indices.Add(_maps.WorldToTile(newGrid.Owner, newGrid.Comp, pos));
             }
 
-            changes.Add(SetGridTiles(newGrid, indices, tile, tiles, true));
+            changes.Add(SetGridTiles(newGrid, indices, tile, tiles, true, tileLayer, tileAlpha));
         }
 
         RaiseLocalEvent(new PlacementTileEvent(tile, changes, placer));
@@ -184,16 +190,32 @@ public sealed partial class PlacementSystem : SharedPlacementSystem
         HashSet<Vector2i> indices,
         Tile tile,
         List<(Vector2i, Tile)> tiles,
-        bool createdGrid)
+        bool createdGrid,
+        TileLayer layer = TileLayer.Surface,
+        byte alpha = 255)
     {
-        tiles.Clear();
-
-        foreach (var index in indices)
+        // Sirius: per-layer/alpha placement.
+        if (layer == TileLayer.Surface && alpha == 255)
         {
-            tiles.Add((index, tile));
+            tiles.Clear();
+
+            foreach (var index in indices)
+            {
+                tiles.Add((index, tile));
+            }
+
+            _maps.SetTiles(grid, tiles);
+            return new PlacementGridTiles(grid.Owner, createdGrid, [..indices]);
         }
 
-        _maps.SetTiles(grid, tiles);
+        var data = tile.TypeId == 0
+            ? TileLayerData.Empty
+            : new TileLayerData(tile.TypeId, 0, 0, (byte)tile.RotationMirroring, alpha);
+        foreach (var index in indices)
+        {
+            _maps.SetTileLayer(grid.Owner, grid.Comp, index, layer, data);
+        }
+
         return new PlacementGridTiles(grid.Owner, createdGrid, [..indices]);
     }
 

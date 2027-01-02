@@ -32,6 +32,9 @@ public sealed class RequestPlaceEntitiesEvent : EntityEventArgs
     public bool Replacement;
 
     public List<NetCoordinates> Coordinates = new();
+
+    public byte TileLayer { get; set; } = 1;
+    public byte TileAlpha { get; set; } = 255;
 }
 
 [Serializable, NetSerializable]
@@ -51,6 +54,9 @@ public sealed class RequestPlaceTilesEvent : EntityEventArgs
     public bool ContinueDrag;
 
     public List<NetCoordinates> Coordinates = new();
+
+    public byte TileLayer { get; set; } = 1;
+    public byte TileAlpha { get; set; } = 255;
 }
 
 [Serializable, NetSerializable]

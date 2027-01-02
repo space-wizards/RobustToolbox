@@ -141,7 +141,8 @@ namespace Robust.Client.Graphics.Clyde
                 null);
         }
 
-        private void RenderSingleWorldOverlay(Overlay overlay, Viewport vp, OverlaySpace space, in Box2 worldBox, in Box2Rotated worldBounds)
+        private void RenderSingleWorldOverlay(Overlay overlay, Viewport vp, OverlaySpace space, in Box2 worldBox, in Box2Rotated worldBounds,
+            ShaderInstance? defaultShader = null)
         {
             // Check that entity manager has started.
             // This is required for us to be able to use MapSystem.
@@ -152,7 +153,7 @@ namespace Robust.Client.Graphics.Clyde
             var mapId = vp.Eye?.Position.MapId ?? MapId.Nullspace;
             var args = new OverlayDrawArgs(space, null, vp, _renderHandle, new UIBox2i((0, 0), vp.Size), _mapSystem.GetMapOrInvalid(mapId), mapId, worldBox, worldBounds);
 
-            ResetOverlayDrawState();
+            ResetOverlayDrawState(defaultShader);
 
             using var _ = DebugGroupDeferred(overlay.GetType().Name);
 
@@ -184,14 +185,14 @@ namespace Robust.Client.Graphics.Clyde
             {
                 // cleanup state so shaders/transforms dont leak into future overlays
                 // many overlays already do cleanup manually, but ideally they don't have to at all
-                ResetOverlayDrawState();
+                ResetOverlayDrawState(defaultShader);
             }
         }
 
-        private void ResetOverlayDrawState()
+        private void ResetOverlayDrawState(ShaderInstance? shader = null)
         {
             _renderHandle.SetModelTransform(Matrix3x2.Identity);
-            _renderHandle.UseShader(null);
+            _renderHandle.UseShader(shader);
         }
 
         private static void ResetOverlayDrawState(DrawingHandleBase handle)
@@ -200,14 +201,15 @@ namespace Robust.Client.Graphics.Clyde
             handle.UseShader(null);
         }
 
-        private void RenderOverlays(Viewport vp, OverlaySpace space, in Box2 worldBox, in Box2Rotated worldBounds)
+        private void RenderOverlays(Viewport vp, OverlaySpace space, in Box2 worldBox, in Box2Rotated worldBounds,
+            ShaderInstance? defaultShader = null)
         {
             DebugTools.Assert(space != OverlaySpace.ScreenSpaceBelowWorld && space != OverlaySpace.ScreenSpace);
             using (DebugGroupDeferred("Overlays", space))
             {
                 foreach (var overlay in GetOverlaysForSpace(space))
                 {
-                    RenderSingleWorldOverlay(overlay, vp, space, worldBox, worldBounds);
+                    RenderSingleWorldOverlay(overlay, vp, space, worldBox, worldBounds, defaultShader);
                 }
             }
 
@@ -774,11 +776,22 @@ namespace Robust.Client.Graphics.Clyde
                         RenderOverlays(viewport, OverlaySpace.WorldSpaceBelowFOV, worldAABB, worldBounds);
                     }
 
+                    var fovApplied = false;
                     if (_lightManager.Enabled && _lightManager.DrawHardFov && eye.DrawLight && eye.DrawFov)
                     {
                         var mapUid = _mapSystem.GetMap(eye.Position.MapId);
                         if (_entityManager.GetComponent<MapComponent>(mapUid).LightingEnabled)
+                        {
                             ApplyFovToBuffer(viewport, eye);
+                            fovApplied = true;
+                        }
+                    }
+
+                    // Sirius: render occluded-only world overlays (e.g. roof layer) clipped by the FOV stencil.
+                    using (_prof.Group("Overlays WSAFOV"))
+                    {
+                        RenderOverlays(viewport, OverlaySpace.WorldSpaceAboveFOV, worldAABB, worldBounds,
+                            fovApplied ? _occludedOnlyShader : _occludedNeverShader);
                     }
                 }
 

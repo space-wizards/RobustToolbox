@@ -9,6 +9,16 @@
             <Button Name="ClearButton" Access="Public" Text="{Loc window-clear-button}"/>
         </BoxContainer>
         <ItemList Name="TileList" Access="Public" VerticalExpand="True"/>
+        <!-- Sirius: layer + alpha for 4-layer tile placement -->
+        <BoxContainer Orientation="Horizontal" SeparationOverride="4">
+            <Label Text="Слой:" VerticalAlignment="Center"/>
+            <OptionButton Name="LayerButton" Access="Public" HorizontalExpand="True"/>
+        </BoxContainer>
+        <BoxContainer Orientation="Horizontal" SeparationOverride="4">
+            <Label Text="Прозрачность:" VerticalAlignment="Center"/>
+            <Slider Name="AlphaSlider" Access="Public" HorizontalExpand="True" MinValue="0" MaxValue="255" Value="255"/>
+            <Label Name="AlphaLabel" Access="Public" MinWidth="36" Text="255"/>
+        </BoxContainer>
         <BoxContainer Orientation="Horizontal">
             <Button Name="MirroredButton" Access="Public" ToggleMode="True" Text="{Loc tile-spawn-window-mirror-button-text}"/>
             <Button Name="EraseButton" Access="Public" ToggleMode="True" Text="{Loc window-erase-button-text}"/>

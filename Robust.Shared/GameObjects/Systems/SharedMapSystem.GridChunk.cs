@@ -34,4 +34,22 @@ public abstract partial class SharedMapSystem
         OnTileModified(uid, grid, chunk, tileIndices, tile, oldTile, shapeChanged);
         return true;
     }
+
+    // Sirius: layered tile set.
+    internal bool SetChunkTileLayer(EntityUid uid, MapGridComponent grid, MapChunk chunk, ushort xIndex, ushort yIndex,
+        TileLayer layer, TileLayerData data, out TileLayerData oldData, out bool shapeChanged)
+    {
+        shapeChanged = false;
+        var oldCollision = chunk.GetCollisionTileData(xIndex, yIndex);
+        if (!chunk.TrySetTileLayer(xIndex, yIndex, layer, data, out oldData))
+            return false;
+
+        var newCollision = chunk.GetCollisionTileData(xIndex, yIndex);
+        shapeChanged = oldCollision.IsEmpty != newCollision.IsEmpty;
+        var tileIndices = new Vector2i(xIndex, yIndex);
+        // Use surface tile as the event payload for compatibility.
+        var surface = chunk.GetTile(xIndex, yIndex);
+        OnTileModified(uid, grid, chunk, tileIndices, surface, surface, shapeChanged);
+        return true;
+    }
 }

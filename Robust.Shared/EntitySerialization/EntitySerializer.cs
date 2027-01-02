@@ -40,7 +40,8 @@ public sealed partial class EntitySerializer : ISerializationContext,
     ITypeSerializer<NetEntity, ValueDataNode>,
     ITypeSerializer<MapId, ValueDataNode>
 {
-    public const int MapFormatVersion = 7;
+    // Sirius: v8 adds per-cell tile layers (Lower/OnSurface/Roof + alpha).
+    public const int MapFormatVersion = 8;
     // v6->v7: PR #5572 - Added more metadata, List maps/grids/orphans, include some life-stage information
     // v5->v6: PR #4307 - Converted Tile.TypeId from ushort to int
     // v4->v5: PR #3992 - Removed name & author fields

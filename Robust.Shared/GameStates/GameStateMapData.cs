@@ -19,6 +19,12 @@ namespace Robust.Shared.GameStates
         // Also it's stored row-major.
         public readonly Tile[]? TileData;
 
+        // Sirius: optional overlay layer data (same length/order as TileData when present).
+        public readonly byte[]? SurfaceAlphaData;
+        public readonly TileLayerData[]? LowerData;
+        public readonly TileLayerData[]? OnSurfaceData;
+        public readonly TileLayerData[]? RoofData;
+
         public readonly Box2i? CachedBounds;
 
         [MemberNotNullWhen(false, nameof(TileData), nameof(Fixtures))]
@@ -27,16 +33,24 @@ namespace Robust.Shared.GameStates
             return TileData == null;
         }
 
-        private ChunkDatum(Tile[] tileData, HashSet<string> fixtures, Box2i cachedBounds)
+        private ChunkDatum(Tile[] tileData, HashSet<string> fixtures, Box2i cachedBounds,
+            byte[]? surfaceAlphaData = null, TileLayerData[]? lowerData = null,
+            TileLayerData[]? onSurfaceData = null, TileLayerData[]? roofData = null)
         {
             TileData = tileData;
             Fixtures = fixtures;
             CachedBounds = cachedBounds;
+            SurfaceAlphaData = surfaceAlphaData;
+            LowerData = lowerData;
+            OnSurfaceData = onSurfaceData;
+            RoofData = roofData;
         }
 
-        public static ChunkDatum CreateModified(Tile[] tileData, HashSet<string> fixtures, Box2i cachedBounds)
+        public static ChunkDatum CreateModified(Tile[] tileData, HashSet<string> fixtures, Box2i cachedBounds,
+            byte[]? surfaceAlphaData = null, TileLayerData[]? lowerData = null,
+            TileLayerData[]? onSurfaceData = null, TileLayerData[]? roofData = null)
         {
-            return new ChunkDatum(tileData, fixtures, cachedBounds);
+            return new ChunkDatum(tileData, fixtures, cachedBounds, surfaceAlphaData, lowerData, onSurfaceData, roofData);
         }
     }
 }

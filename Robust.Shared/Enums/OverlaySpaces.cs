@@ -60,5 +60,11 @@ namespace Robust.Shared.Enums
         /// Called after GLClear but before FOV applied to the lighting buffer.
         /// </summary>
         BeforeLighting = 1 << 9,
+
+        /// <summary>
+        ///     Sirius: drawn after FOV is applied to the viewport framebuffer,
+        ///     with stencil test passing only on occluded (unseen) pixels.
+        /// </summary>
+        WorldSpaceAboveFOV = 1 << 10,
     }
 }

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../../MSBuild/Robust.Engine.props" />
+  <PropertyGroup>
+    <AssemblyName>UnresolvedNamespace</AssemblyName>
+    <RootNamespace>Robust.Xaml.Tests.Fixtures.UnresolvedNamespace</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <OutputType>Library</OutputType>
+    <SkipRobustAnalyzer>true</SkipRobustAnalyzer>
+    <AppendTargetFrameworkToOutputPath>true</AppendTargetFrameworkToOutputPath>
+    <DisableTransitiveProjectReferences>false</DisableTransitiveProjectReferences>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../Robust.Client/Robust.Client.csproj" />
+  </ItemGroup>
+  <Import Project="../../../MSBuild/XamlIL.targets" />
+  <!-- Leave embedded XAML uncompiled so XamlAotCompiler tests can compile it. -->
+  <Target Name="CompileRobustXaml" />
+  <Target Name="WriteTestReferences" AfterTargets="Build">
+    <WriteLinesToFile
+      File="$(MSBuildProjectDirectory)/obj/$(Configuration)/$(TargetFramework)/test-references.txt"
+      Lines="@(ReferencePath)"
+      Overwrite="true" />
+  </Target>
+</Project>

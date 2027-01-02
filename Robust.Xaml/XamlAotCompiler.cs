@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -87,14 +87,19 @@ internal partial class XamlAotCompiler
     {
         var asm = typeSystem.TargetAssemblyDefinition!;
         var embrsc = new EmbeddedResources(asm);
+        string? currentResourceFilePath = null;
 
         void LogDiagnostic(XamlDiagnostic diagnostic)
         {
+            var diagnosticFile = diagnostic.Document;
+            if (string.IsNullOrEmpty(diagnosticFile))
+                diagnosticFile = currentResourceFilePath ?? "";
+
             if (diagnostic.Severity == XamlDiagnosticSeverity.Warning)
             {
                 engine.LogWarningEvent(new BuildWarningEventArgs("Xaml",
                     diagnostic.Code,
-                    diagnostic.Document ?? "",
+                    diagnosticFile,
                     diagnostic.LineNumber ?? 0,
                     diagnostic.LinePosition ?? 0,
                     diagnostic.LineNumber ?? 0,
@@ -107,7 +112,7 @@ internal partial class XamlAotCompiler
             {
                 engine.LogErrorEvent(new BuildErrorEventArgs("Xaml",
                     diagnostic.Code,
-                    diagnostic.Document ?? "",
+                    diagnosticFile,
                     diagnostic.LineNumber ?? 0,
                     diagnostic.LinePosition ?? 0,
                     diagnostic.LineNumber ?? 0,
@@ -138,6 +143,7 @@ internal partial class XamlAotCompiler
 
             foreach (var res in group.Resources.Where(CheckXamlName))
             {
+                currentResourceFilePath = res.FilePath;
                 try
                 {
                     engine.LogMessage($"XAMLIL: {res.Name} -> {res.Uri}", MessageImportance.Low);
@@ -145,7 +151,7 @@ internal partial class XamlAotCompiler
                     var xamlText = new StreamReader(new MemoryStream(res.FileContents)).ReadToEnd();
                     var parsed = XDocumentXamlParser.Parse(xamlText);
 
-                    var initialRoot = (XamlAstObjectNode) parsed.Root;
+                    var initialRoot = (XamlAstObjectNode)parsed.Root;
 
                     var classDirective = initialRoot.Children.OfType<XamlAstXmlDirective>()
                         .FirstOrDefault(d => d.Namespace == XamlNamespaces.Xaml2006 && d.Name == "Class");
@@ -156,7 +162,7 @@ internal partial class XamlAotCompiler
                     }
                     else
                     {
-                        classname = res.Name.Replace(".xaml","");
+                        classname = res.Name.Replace(".xaml", "");
                     }
 
                     var classType = typeSystem.TargetAssembly!.FindType(classname);
@@ -202,6 +208,10 @@ internal partial class XamlAotCompiler
                 {
                     engine.LogErrorEvent(new BuildErrorEventArgs("XAMLIL", "", res.FilePath, 0, 0, 0, 0,
                         $"{res.FilePath}: {e.Message}", "", "CompileRobustXaml"));
+                }
+                finally
+                {
+                    currentResourceFilePath = null;
                 }
                 res.Remove();
             }

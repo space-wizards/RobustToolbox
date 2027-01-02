@@ -18,7 +18,7 @@ Don't change the format without looking at the script!
 
 ### Bugfixes
 
-*None yet*
+* XAML compile diagnostics (such as unresolved xmlns prefixes) now include the `.xaml` file path when MSBuild reports them.
 
 ### Other
 
@@ -46,6 +46,7 @@ END TEMPLATE-->
 
 ### Bugfixes
 
+* XAML compile diagnostics (such as unresolved xmlns prefixes) now include the `.xaml` file path when MSBuild reports them.
 * Fixed audio effects set by the server not being applied to newly played audio on the client.
 * Fixed auxiliary audio slots never being freed, which broke all audio effects once OpenAL ran out of them.
 * Fixed changes to an audio effect not doing anything until it was set on the auxiliary slot again.

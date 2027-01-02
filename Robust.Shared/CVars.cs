@@ -1183,7 +1183,7 @@ namespace Robust.Shared
         /// <remarks>
         ///     The bias needs to be large enough to prevent sprites on rotating grids from flickering, but should be
         ///     small enough that it is generally unnoticeable. Currently it is somewhat large to combat issues with
-        ///     eye-lerping & grid rotations.
+        ///     eye-lerping and grid rotations.
         /// </remarks>
         public static readonly CVarDef<double> RenderSpriteDirectionBias =
             CVarDef.Create("render.sprite_direction_bias", -0.05, CVar.ARCHIVE | CVar.CLIENTONLY);
@@ -1462,7 +1462,7 @@ namespace Robust.Shared
             CVarDef.Create("audio.attenuation", (int) Attenuation.LinearDistanceClamped, CVar.REPLICATED | CVar.ARCHIVE);
 
         /// <summary>
-        /// Scales listener & source velocities, which (if less than 1) de-emphasizes the doppler pitch-shifting effect
+        /// Scales listener and source velocities, which (if less than 1) de-emphasizes the doppler pitch-shifting effect
         /// and (if more than 1) exaggerates the effect. Setting this to 0 will disable the doppler effect.
         /// </summary>
         /// <remarks>

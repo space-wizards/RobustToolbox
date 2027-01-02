@@ -48,8 +48,8 @@ namespace Robust.Shared.GameObjects
         public event MoveEventHandler? OnGlobalMoveEvent;
 
         /// <summary>
-        ///     Internal move event handlers. This gets invoked before the global & directed move events. This is mainly
-        ///     for exception tolerance, we want to ensure that PVS, physics & entity lookups get updated before some
+        ///     Internal move event handlers. This gets invoked before the global and directed move events. This is mainly
+        ///     for exception tolerance, we want to ensure that PVS, physics and entity lookups get updated before some
         ///     content code throws an exception.
         /// </summary>
         internal event MoveEventHandler? OnBeforeMoveEvent;

@@ -262,7 +262,7 @@ namespace Robust.Shared.Maths
         /// </summary>
         /// <param name="vec">2D integer vector</param>
         /// <param name="dir">Direction by which we offset</param>
-        /// <returns>a newly vector offset by the <param name="dir">dir</param> or exception if the direction is invalid</returns>
+        /// <returns>a newly created vector offset by the <paramref name="dir">dir</paramref> or exception if the direction is invalid</returns>
         [Pure]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Vector2i Offset(this Vector2i vec, Direction dir)

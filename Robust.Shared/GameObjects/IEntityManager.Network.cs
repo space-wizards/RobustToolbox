@@ -52,7 +52,7 @@ public partial interface IEntityManager
     /// Tries to get a corresponding <see cref="EntityUid"/> if it exists, otherwise creates an entity for it.
     /// </summary>
     /// <param name="nEntity">The net entity we're trying to resolve.</param>
-    /// <param name="T">The type of the component that may need its state handling run later.</param>
+    /// <typeparam name="T">The type of the component that may need its state handling run later.</typeparam>
     /// <param name="callerEntity">The entity trying to resolve the net entity. This may be flagged for later component state handling.</param>
     public EntityUid EnsureEntity<T>(NetEntity nEntity, EntityUid callerEntity);
 
@@ -205,7 +205,7 @@ public partial interface IEntityManager
     /// Tries to get a corresponding <see cref="EntityCoordinates"/> if it exists, otherwise creates an entity for it.
     /// </summary>
     /// <param name="netCoordinates">The net coordinates we're trying to resolve.</param>
-    /// <param name="T">The type of the component that may need its state handling run later.</param>
+    /// <typeparam name="T">The type of the component that may need its state handling run later.</typeparam>
     /// <param name="callerEntity">The entity trying to resolve the net entity. This may be flagged for later component state handling.</param>
     public EntityCoordinates EnsureCoordinates<T>(NetCoordinates netCoordinates, EntityUid callerEntity);
 

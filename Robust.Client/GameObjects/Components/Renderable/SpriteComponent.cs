@@ -1638,8 +1638,8 @@ namespace Robust.Client.GameObjects
             }
 
             /// <summary>
-            /// Given the apparent rotation of an entity on screen (world + eye rotation), get layer's matrix for drawing &
-            /// relevant RSI direction.
+            /// Given the apparent rotation of an entity on screen (world + eye rotation), get layer's matrix for drawing
+            /// and relevant RSI direction.
             /// </summary>
             internal void GetLayerDrawMatrix(RsiDirection dir, out Matrix3x2 layerDrawMatrix, bool noRot)
             {

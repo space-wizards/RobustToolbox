@@ -23,7 +23,7 @@ internal sealed partial class CategorizationTest : RobustIntegrationTest
     ";
 
     /// <summary>
-    /// Check that file categories are correctly assigned when saving & loading different combinations of entites.
+    /// Check that file categories are correctly assigned when saving and loading different combinations of entities.
     /// </summary>
     [Test]
     [TestOf(typeof(FileCategory))]

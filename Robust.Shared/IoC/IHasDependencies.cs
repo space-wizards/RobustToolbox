@@ -21,7 +21,7 @@ public interface IHasDependencies
     /// <summary>
     /// Inject services into this type.
     /// </summary>
-    /// <param name="instances">
+    /// <param name="dependencies">
     /// The list of services to inject, indexed by <see cref="DependencyType.Index"/>
     /// </param>
     void Inject(IDependencyCollection dependencies);

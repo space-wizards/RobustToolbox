@@ -37,9 +37,8 @@ internal sealed partial class PvsSystem
     }
 
     /// <summary>
-    ///     Processes queued client acks in parallel
+    /// Processes queued client acks in parallel
     /// </summary>
-    /// <param name="histogram"></param>
     private WaitHandle? ProcessQueuedAcks()
     {
         // ProcessDisconnections has already waited for the send job and this runs on the game thread too sooo.

@@ -69,10 +69,9 @@ namespace Robust.Client.GameStates
         public bool Logging { get; set; }
 
         /// <summary>
-        ///     Constructs a new instance of <see cref="GameStateProcessor"/>.
+        /// Constructs a new instance of <see cref="GameStateProcessor"/>.
         /// </summary>
         /// <param name="timing">Timing information of the current state.</param>
-        /// <param name="clientGameStateManager"></param>
         public GameStateProcessor(IClientGameStateManager state, IClientGameTiming timing, ISawmill logger)
         {
             _timing = timing;

@@ -649,7 +649,7 @@ namespace Robust.Shared.Maths
         ///     (a copy of the input's Alpha value).
         ///     Each has a range of 0.0 to 1.0.
         /// </returns>
-        /// <param name="rgb">Color value to convert.</param>
+        /// <param name="color">Color value to convert.</param>
         [SuppressMessage("ReSharper", "CompareOfFloatsByEqualityOperator")]
         public static Vector4 ToHsv(Color color)
         {

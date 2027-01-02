@@ -17,7 +17,7 @@ internal sealed partial class PvsSystem
     [Dependency] private IRobustSerializer _serializer = default!;
 
     /// <summary>
-    /// Get and serialize <see cref="GameState"/> objects for each player. Compressing & sending the states is done later.
+    /// Get and serialize <see cref="GameState"/> objects for each player. Compressing and sending the states is done later.
     /// </summary>
     private void SerializeStates()
     {

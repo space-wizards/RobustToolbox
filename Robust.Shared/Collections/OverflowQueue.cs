@@ -103,7 +103,7 @@ public sealed class OverflowQueue<T>
     }
 
     /// <summary>
-    /// Returns true if the queue contains at least one object equal to item. Equality is determined using EqualityComparer<T>.Default.Equals().
+    /// Returns true if the queue contains at least one object equal to item. Equality is determined using <see cref="EqualityComparer&lt;T&gt;.Default.Equals()"/>.
     /// </summary>
     /// <param name="item">Item to look for.</param>
     /// <returns>True if the queue contains the item, false if not.</returns>

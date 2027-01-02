@@ -195,7 +195,7 @@ public partial class TestPair<TServer, TClient>
     }
 
     /// <summary>
-    /// Run the server & client in sync for some amount of time
+    /// Run the server and client in sync for some amount of time
     /// </summary>
     public async Task RunSeconds(float seconds)
     {

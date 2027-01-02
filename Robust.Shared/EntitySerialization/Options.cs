@@ -91,7 +91,7 @@ public record struct DeserializationOptions()
 
 /// <summary>
 /// Superset of <see cref="EntitySerialization.DeserializationOptions"/> that contain information relevant to loading
-/// maps & grids, potentially onto other existing maps.
+/// maps and grids, potentially onto other existing maps.
 /// </summary>
 public struct MapLoadOptions()
 {
@@ -115,7 +115,7 @@ public struct MapLoadOptions()
     public Vector2 Offset;
 
     /// <summary>
-    /// Rotation to apply to the position & local rotation of any loaded entities that are directly parented to a map.
+    /// Rotation to apply to the position and local rotation of any loaded entities that are directly parented to a map.
     /// </summary>
     public Angle Rotation;
 

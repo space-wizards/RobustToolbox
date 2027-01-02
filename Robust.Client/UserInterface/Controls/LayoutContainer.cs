@@ -139,8 +139,6 @@ namespace Robust.Client.UserInterface.Controls
 
         /// <summary>
         ///     Sets an anchor AND a margin preset. This is most likely the method you want.
-        ///
-
         /// </summary>
         /// <remarks>
         ///     Note that the current size and minimum size of the control affects how

@@ -12,7 +12,7 @@ namespace Robust.UnitTesting.Server.GameStates;
 public sealed class MissingParentTest : RobustIntegrationTest
 {
     /// <summary>
-    /// Check that PVS & clients can handle entities being sent before their parents are.
+    /// Check that PVS and clients can handle entities being sent before their parents are.
     /// </summary>
     [Test]
     public async Task TestMissingParent()

@@ -267,7 +267,7 @@ namespace Robust.Client.Graphics.Clyde
         }
 
         /// <summary>
-        ///     Draws depths for lighting & FOV into the currently bound framebuffer.
+        /// Draws depths for lighting and FOV into the currently bound framebuffer.
         /// </summary>
         /// <param name="lightPos">The position of the light source.</param>
         /// <param name="width">The width of the current framebuffer.</param>

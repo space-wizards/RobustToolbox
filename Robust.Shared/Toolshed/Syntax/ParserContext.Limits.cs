@@ -13,7 +13,7 @@ public sealed partial class ParserContext
     public const int MaxNestingDepth = 64;
 
     /// <summary>
-    /// The maximum number of recursive parse operations (command & type parses, including re-parses performed by
+    /// The maximum number of recursive parse operations (command and type parses, including re-parses performed by
     /// parsers that need to look ahead) a single input may perform before parsing is aborted.
     /// </summary>
     /// <remarks>

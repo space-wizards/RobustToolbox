@@ -42,7 +42,7 @@ namespace Robust.Shared.Utility
         ///     one, then <paramref name="typeRep"/> will be <c>""</c>.
         /// </summary>
         /// <param name="value">The object to represent.</param>
-        /// <param name="typeRef">
+        /// <param name="typeRep">
         ///   The representation of the object's type, if distinct from the
         ///   returned value. Otherwise, <c>""</c>.
         /// </param>

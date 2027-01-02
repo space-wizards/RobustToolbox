@@ -736,7 +736,7 @@ internal sealed class ToolshedCommandImplementor
 
 
 /// <summary>
-/// Class for caching information about a command's methods. Helps reduce LINQ & reflection calls when attempting
+/// Class for caching information about a command's methods. Helps reduce LINQ and reflection calls when attempting
 /// to find matching methods.
 /// </summary>
 internal sealed class CommandMethod

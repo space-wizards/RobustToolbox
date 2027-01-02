@@ -247,7 +247,7 @@ namespace Robust.Shared.Noise
         /// Sets the 2 distance indices used for distance2 return types
         /// Default: 0, 1
         /// Note: index0 should be lower than index1
-        /// Both indices must be >= 0, index1 must be < 4
+        /// Both indices must be >= 0, index1 must be less than 4
         /// </summary>
         public void SetCellularDistance2Indices(int cellularDistanceIndex0, int cellularDistanceIndex1)
         {

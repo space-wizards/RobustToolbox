@@ -10,11 +10,11 @@ using Robust.Shared.Input;
 using Robust.Shared.Maths;
 using Timer = Robust.Shared.Timing.Timer;
 
-/// <summary>
-/// Represents a scrollable list of items in a user interface.
-/// </summary>
 namespace Robust.Client.UserInterface.Controls
 {
+    /// <summary>
+    /// Represents a scrollable list of items in a user interface.
+    /// </summary>
     [Virtual]
     public class ItemList : Control, IList<ItemList.Item>
     {

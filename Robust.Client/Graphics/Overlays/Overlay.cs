@@ -25,7 +25,7 @@ namespace Robust.Client.Graphics
         public virtual bool RequestScreenTexture { get; set; } = false;
 
         /// <summary>
-        ///     If <see cref="RequestScreenTexture"> is true, then this will be set to the texture corresponding to the current frame. If false, it will always be null.
+        /// If <see cref="RequestScreenTexture"/> is true, then this will be set to the texture corresponding to the current frame. If false, it will always be null.
         /// </summary>
         public Texture? ScreenTexture = null;
 

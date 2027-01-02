@@ -19,7 +19,7 @@ namespace Robust.Client.Graphics
         /// </summary>
         /// <remarks>
         /// Generally, you should avoid using this whenever possible. E.g., when rendering overlays should use the
-        /// eye & viewbounds that gets passed to the draw method.
+        /// eye and viewbounds that gets passed to the draw method.
         /// Setting this property to null will use the default eye.
         /// </remarks>
         IEye CurrentEye { get; set; }

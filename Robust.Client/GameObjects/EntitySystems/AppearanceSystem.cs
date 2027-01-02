@@ -169,7 +169,7 @@ namespace Robust.Client.GameObjects
         public SpriteComponent? Sprite;
 
         /// <summary>
-        /// Looks up <paramref name="key"> in the appearance data if it can.
+        /// Looks up <paramref name="key"/> in the appearance data if it can.
         /// If it finds data of type <typeparamref name="T"/>,
         /// it outputs the value in <paramref name="data"/> and returns true.
         /// Otherwise, it outputs default into data, returning false.

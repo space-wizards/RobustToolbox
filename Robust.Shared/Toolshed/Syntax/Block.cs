@@ -77,7 +77,7 @@ public class Block(CommandRun expr)
 }
 
 /// <summary>
-/// A block of commands that take in no input, and return <see cref="T"/>.
+/// A block of commands that take in no input, and return <typeparamref name="T"/>.
 /// </summary>
 [Virtual]
 public class Block<T>(CommandRun expr) : Block(expr)
@@ -104,7 +104,7 @@ public class Block<T>(CommandRun expr) : Block(expr)
 }
 
 /// <summary>
-/// A block of commands that take in <see cref="TIn"/>, and return <see cref="TOut"/>.
+/// A block of commands that take in <typeparamref name="TIn"/>, and return <typeparamref name="TOut"/>.
 /// </summary>
 [Virtual]
 public class Block<TIn, TOut>(CommandRun expr) : Block(expr)

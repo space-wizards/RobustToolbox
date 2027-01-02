@@ -9,7 +9,7 @@ namespace Robust.UnitTesting.Shared.RichText;
 internal sealed class FormattedStringTest
 {
     /// <summary>
-    /// Test that permissive parsing properly normalizes & passes through markup, as appropriate.
+    /// Test that permissive parsing properly normalizes and passes through markup, as appropriate.
     /// </summary>
     [Test]
     [TestCase("", ExpectedResult = "")]

@@ -208,7 +208,7 @@ public sealed partial class EntityDeserializer :
     }
 
     /// <summary>
-    /// Finish entity startup & initialization, and delete any invalid entities
+    /// Finish entity startup and initialization, and delete any invalid entities
     /// </summary>
     public void StartEntities()
     {

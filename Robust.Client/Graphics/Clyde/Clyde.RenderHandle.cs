@@ -63,7 +63,7 @@ namespace Robust.Client.Graphics.Clyde
             /// <param name="br">Bottom right vertex of the quad in object space.</param>
             /// <param name="tl">Top left vertex of the quad in object space.</param>
             /// <param name="tr">Top right vertex of the quad in object space.</param>
-            /// <param name="modulate">A color to multiply the texture by when shading.</param
+            /// <param name="modulate">A color to multiply the texture by when shading.</param>
             /// <param name="subRegion">The four corners of the texture sub region in px.</param>
             public void DrawTextureScreen(Texture texture, Vector2 bl, Vector2 br, Vector2 tl, Vector2 tr,
                 in Color modulate, in UIBox2? subRegion)

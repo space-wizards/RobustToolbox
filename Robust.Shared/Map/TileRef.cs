@@ -33,7 +33,6 @@ namespace Robust.Shared.Map
         /// <summary>
         ///     Constructs a new instance of TileRef.
         /// </summary>
-        /// <param name="gridId">Identifier of the grid this tile belongs to.</param>
         /// <param name="gridUid">Identifier of the grid entity this tile belongs to.</param>
         /// <param name="xIndex">Positional X index of this tile on the grid.</param>
         /// <param name="yIndex">Positional Y index of this tile on the grid.</param>
@@ -44,7 +43,6 @@ namespace Robust.Shared.Map
         /// <summary>
         ///     Constructs a new instance of TileRef.
         /// </summary>
-        /// <param name="gridId">Identifier of the grid this tile belongs to.</param>
         /// <param name="gridUid">Identifier of the grid entity this tile belongs to.</param>
         /// <param name="gridIndices">Positional indices of this tile on the grid.</param>
         /// <param name="tile">Actual data of this tile.</param>

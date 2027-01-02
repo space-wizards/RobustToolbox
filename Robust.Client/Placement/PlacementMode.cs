@@ -90,14 +90,13 @@ namespace Robust.Client.Placement
         /// Aligns the location of placement based on cursor location
         /// </summary>
         /// <param name="mouseScreen"></param>
-        /// <returns>Returns whether the current position is a valid placement position</returns>
         public abstract void AlignPlacementMode(ScreenCoordinates mouseScreen);
 
         /// <summary>
         /// Verifies the location of placement is a valid position to place at
         /// </summary>
-        /// <param name="mouseScreen"></param>
-        /// <returns></returns>
+        /// <param name="position"></param>
+        /// <returns>Returns whether the current position is a valid placement position</returns>
         public abstract bool IsValidPosition(EntityCoordinates position);
 
         public virtual void Render(in OverlayDrawArgs args)

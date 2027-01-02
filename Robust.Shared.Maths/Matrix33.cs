@@ -111,7 +111,7 @@ namespace Robust.Shared.Maths
         /// Get the symmetric inverse of this matrix as a 3-by-3.
         /// Returns the zero matrix if singular.
         /// </summary>
-        /// <param name="mm"></param>
+        /// <param name="matrix"></param>
         public void GetSymInverse33(ref Matrix33 matrix)
         {
             float det = Vector3.Dot(EX, Vector3.Cross(EY, EZ));

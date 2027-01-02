@@ -255,7 +255,6 @@ public sealed partial class ToolshedManager
     /// </summary>
     /// <param name="parserContext">The input to parse from.</param>
     /// <param name="parsed">The parsed value, if any.</param>
-    /// <param name="error">A console error, if any, that can be reported to explain the parsing failure.</param>
     /// <typeparam name="T">The type to parse from the input.</typeparam>
     /// <returns>Success.</returns>
     public bool TryParse<T>(ParserContext parserContext, [NotNullWhen(true)] out T? parsed)

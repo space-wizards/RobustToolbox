@@ -594,6 +594,7 @@ Types:
     DebuggerTypeProxyAttribute: { All: True }
     DebuggerVisualizerAttribute: { All: True }
     Stopwatch: { All: True }
+    UnreachableException: { All: True }
   System.Globalization:
   # all the calendars are here, screw making our own.
     Calendar: { All: True }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using JetBrains.Annotations;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
@@ -358,6 +359,91 @@ namespace Robust.Shared.GameObjects
         /// <param name="component">Component with the specified network id.</param>
         /// <returns>If the component existed in the entity.</returns>
         bool TryGetComponent([NotNullWhen(true)] EntityUid? uid, ushort netId, [NotNullWhen(true)] out IComponent? component, MetaDataComponent? meta = null);
+
+        /// <summary>
+        ///     Returns the given <see cref="uid"/> paired with its component
+        ///     of type <see cref="T"/>.
+        /// </summary>
+        /// <typeparam name="T">A trait or type of component to retrieve.</typeparam>
+        /// <param name="uid">Entity UID to check.</param>
+        /// <param name="ent">
+        /// <see cref="Entity{T}"/> if the component exists.
+        /// If the component does not exist, Owner will be
+        /// <see cref="EntityUid.Invalid"/> and the component will be null
+        /// if it is a class, or the default value of <see cref="T"/>
+        /// if it is a struct.
+        /// </param>
+        /// <returns>If the component existed in the entity.</returns>
+        [Pure]
+        bool TryEnt<T>(EntityUid? uid, out Entity<T> ent) where T : IComponent?;
+
+        /// <summary>
+        ///     Returns the given <see cref="uid"/> paired with its components
+        ///     of type <see cref="T1"/> and <see cref="T2"/>.
+        /// </summary>
+        /// <typeparam name="T1">A trait or type of component to retrieve.</typeparam>
+        /// <typeparam name="T2">A trait or type of component to retrieve.</typeparam>
+        /// <param name="uid">Entity UID to check.</param>
+        /// <param name="ent">
+        /// <see cref="Entity{T}"/> if the components exists.
+        /// If the components do not exist, Owner will be
+        /// <see cref="EntityUid.Invalid"/> and the components will be null
+        /// if they are a class, or the default value of <see cref="T1"/>,
+        /// <see cref="T2"/> if they are a struct.
+        /// </param>
+        /// <returns>If the components existed in the entity.</returns>
+        [Pure]
+        bool TryEnt<T1, T2>(EntityUid? uid, out Entity<T1, T2> ent)
+            where T1 : IComponent?
+            where T2 : IComponent?;
+
+        /// <summary>
+        ///     Returns the given <see cref="uid"/> paired with its components
+        ///     of type <see cref="T1"/>, <see cref="T2"/>, and <see cref="T3"/>.
+        /// </summary>
+        /// <typeparam name="T1">A trait or type of component to retrieve.</typeparam>
+        /// <typeparam name="T2">A trait or type of component to retrieve.</typeparam>
+        /// <typeparam name="T3">A trait or type of component to retrieve.</typeparam>
+        /// <param name="uid">Entity UID to check.</param>
+        /// <param name="ent">
+        /// <see cref="Entity{T}"/> if the components exists.
+        /// If the components do not exist, Owner will be
+        /// <see cref="EntityUid.Invalid"/> and the components will be null
+        /// if they are a class, or the default value of <see cref="T1"/>,
+        /// <see cref="T2"/>, <see cref="T3"/> if they are a struct.
+        /// </param>
+        /// <returns>If the components existed in the entity.</returns>
+        [Pure]
+        bool TryEnt<T1, T2, T3>(EntityUid? uid, out Entity<T1, T2, T3> ent)
+            where T1 : IComponent?
+            where T2 : IComponent?
+            where T3 : IComponent?;
+
+        /// <summary>
+        ///     Returns the given <see cref="uid"/> paired with its components
+        ///     of type <see cref="T1"/>, <see cref="T2"/>, <see cref="T3"/>,
+        ///     and <see cref="T4"/>.
+        /// </summary>
+        /// <typeparam name="T1">A trait or type of component to retrieve.</typeparam>
+        /// <typeparam name="T2">A trait or type of component to retrieve.</typeparam>
+        /// <typeparam name="T3">A trait or type of component to retrieve.</typeparam>
+        /// <typeparam name="T4">A trait or type of component to retrieve.</typeparam>
+        /// <param name="uid">Entity UID to check.</param>
+        /// <param name="ent">
+        /// <see cref="Entity{T}"/> if the components exists.
+        /// If the components do not exist, Owner will be
+        /// <see cref="EntityUid.Invalid"/> and the components will be null
+        /// if they are a class, or the default value of <see cref="T1"/>,
+        /// <see cref="T2"/>, <see cref="T3"/>, and <see cref="T4"/>
+        /// if they are a struct.
+        /// </param>
+        /// <returns>If the components existed in the entity.</returns>
+        [Pure]
+        bool TryEnt<T1, T2, T3, T4>(EntityUid? uid, out Entity<T1, T2, T3, T4> ent)
+            where T1 : IComponent?
+            where T2 : IComponent?
+            where T3 : IComponent?
+            where T4 : IComponent?;
 
         /// <summary>
         /// Tries to run <see cref="CopyComponents"/> without throwing if the component doesn't exist.
